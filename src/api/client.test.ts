@@ -75,7 +75,8 @@ describe("apiClient token expiry", () => {
       .mockResolvedValueOnce(
         json(403, {
           hasError: true,
-          message: { general: ["Invalid token header"] },
+          // A PyJWT message that none of the text rules match: only statusCode 1000 says "token".
+          message: { general: ["Signature verification failed"] },
           statusCode: 1000,
         }),
       )
@@ -91,6 +92,7 @@ describe("apiClient token expiry", () => {
     await apiClient.get("/api/v1/dashboard/profile/user-profile/");
 
     expect(refreshAccessToken).toHaveBeenCalledTimes(1);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
   });
 });
 

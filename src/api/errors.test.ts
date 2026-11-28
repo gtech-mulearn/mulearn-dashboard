@@ -1,4 +1,6 @@
 import { describe, expect, it } from "vitest";
+import { z } from "zod";
+import { ApiResponseSchema } from "@/lib/schemas/api-response";
 import { ApiError, parseApiError, toApiError } from "./errors";
 
 // Fixtures follow the backend envelope (backend issue 0019, docs/architecture/07-api-standards.md).
@@ -207,5 +209,111 @@ describe("toApiError", () => {
     expect(error.message).toBe("Failed to upload cover image");
     expect(error.data).toBe(data);
     expect(error.requestId).toBe(RID);
+  });
+});
+
+describe("the backend's real validation envelope", () => {
+  it("reads general and fields as the backend sends them", () => {
+    // backend building_blocks/tests/test_exception_handler.py: non_field_errors go to general,
+    // and fields are camelCase, nested and indexed.
+    const error = parseApiError(400, {
+      hasError: true,
+      statusCode: 400,
+      code: "validation_error",
+      message: {
+        general: ["Bad dates."],
+        fields: {
+          startsAt: ["Must be in the future."],
+          kids: [{ firstName: ["Required."] }],
+          "0": { firstName: ["This field is required."] },
+        },
+      },
+      response: {},
+      requestId: RID,
+    });
+
+    expect(error.message).toBe("Bad dates.");
+    expect(error.fieldErrors).toEqual({
+      startsAt: ["Must be in the future."],
+      "kids.0.firstName": ["Required."],
+      "0.firstName": ["This field is required."],
+    });
+  });
+
+  it("names the endpoint without its query string, which can carry codes", () => {
+    const error = parseApiError(
+      400,
+      {},
+      "/api/v1/connect/discord/?code=secret-oauth-code",
+    );
+
+    expect(error.endpoint).toBe("/api/v1/connect/discord/");
+  });
+});
+
+describe("ApiResponseSchema", () => {
+  const schema = ApiResponseSchema(z.object({}));
+
+  it("accepts today's messages and the new envelope", () => {
+    expect(
+      schema.safeParse({
+        hasError: false,
+        statusCode: 200,
+        message: { general: ["Done"] },
+        response: {},
+      }).success,
+    ).toBe(true);
+    expect(
+      schema.safeParse({
+        hasError: true,
+        statusCode: 400,
+        code: "validation_error",
+        message: {
+          general: [],
+          fields: { startsAt: ["Must be in the future."] },
+        },
+        response: {},
+        requestId: RID,
+      }).success,
+    ).toBe(true);
+    expect(
+      schema.safeParse({
+        hasError: true,
+        statusCode: 400,
+        message: { email: ["Invalid."] },
+        response: {},
+      }).success,
+    ).toBe(true);
+  });
+
+  it("still rejects a general that isn't a list, or fields that aren't an object", () => {
+    expect(
+      schema.safeParse({
+        hasError: true,
+        statusCode: 400,
+        message: { general: { a: 1 } },
+        response: {},
+      }).success,
+    ).toBe(false);
+    expect(
+      schema.safeParse({
+        hasError: true,
+        statusCode: 400,
+        message: { general: [], fields: [] },
+        response: {},
+      }).success,
+    ).toBe(false);
+  });
+
+  it("keeps general typed as a list of strings", () => {
+    const parsed = schema.parse({
+      hasError: false,
+      statusCode: 200,
+      message: { general: ["Done"] },
+      response: {},
+    });
+    const first: string | undefined = parsed.message?.general?.[0];
+
+    expect(first).toBe("Done");
   });
 });

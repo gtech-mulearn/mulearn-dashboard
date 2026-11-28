@@ -110,7 +110,8 @@ export function parseApiError(
       typeof envelope?.statusCode === "number"
         ? envelope.statusCode
         : undefined,
-    endpoint,
+    // Without its query string, which can carry codes and ids that don't belong in reports.
+    endpoint: endpoint?.split("?")[0],
     fieldErrors: Object.keys(fieldErrors).length > 0 ? fieldErrors : undefined,
   });
 }
