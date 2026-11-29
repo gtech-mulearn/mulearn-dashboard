@@ -15,13 +15,10 @@
 "use client";
 
 import { useMemo } from "react";
-// Direct import, listed in scripts/allowlists/feature-imports.txt: a shared hook
-// may not import a feature at all, even through its index
-// (docs/architecture/04-module-rules.md, rule 4).
-import { useCompanyAccess } from "@/features/company-jobs/hooks/use-company-access";
-import { useMentorApplicationStatus } from "@/features/mentor/onboarding/hooks/use-onboarding";
+// Company access and mentor status come from the dashboard layout: a shared hook
+// may not import a feature (docs/architecture/04-module-rules.md, rule 4).
+import { useShellData } from "@/components/dashboard/shell-data";
 import { usePermissions } from "@/hooks/use-permissions";
-import { ROLES } from "@/lib/auth/roles";
 import {
   type DynamicNavContext,
   NAV_ITEMS,
@@ -47,18 +44,14 @@ export function useFilteredNav(): UseFilteredNavReturn {
     isLoading: permissionsLoading,
   } = usePermissions();
 
-  const isMentor = hasRole([ROLES.MENTOR]);
-  const { data: mentorStatus, isLoading: mentorStatusLoading } =
-    useMentorApplicationStatus(isMentor);
-
-  const isMentorVerified = isMentor
-    ? mentorStatus?.status === "APPROVED"
-    : false;
-
   // Owners, co-admins and company mentors all get company entries, but only
   // the owner holds the Company role.
-  const { role: companyAccess, isLoading: companyAccessLoading } =
-    useCompanyAccess();
+  const {
+    isMentorVerified,
+    mentorStatusLoading,
+    companyAccess,
+    companyAccessLoading,
+  } = useShellData();
 
   const dynamicContext: DynamicNavContext = useMemo(
     () => ({ isMentorVerified, companyAccess }),
@@ -105,10 +98,9 @@ export function useFilteredNav(): UseFilteredNavReturn {
     };
   }, [can, hasRole, roles, dynamicContext]);
 
+  // mentorStatusLoading is already false for anyone who isn't a Mentor.
   const isLoading =
-    permissionsLoading ||
-    (isMentor && mentorStatusLoading) ||
-    companyAccessLoading;
+    permissionsLoading || mentorStatusLoading || companyAccessLoading;
 
   return {
     ...filtered,

@@ -1,14 +1,16 @@
 // The feature's public surface. Besides each folder's index, it names the deeper files that routes
 // and other features use: the mentor pages the routes render (sessions, mentees, opportunities,
 // task requests, profile, session verification), the onboarding form and hooks, the admin grants
-// sheet and verify call, and the task IG dropdown. MentorVerificationPanel is the Mentor tab of the
-// unified Role Verification page (app/.../management/role-verification).
+// sheet and verify call, the persona switcher the dashboard topbar shows, and the task IG dropdown.
+// MentorVerificationPanel is the Mentor tab of the unified Role Verification page
+// (app/.../management/role-verification).
 export { verifyMentor } from "./admin/api/mentor-verify.api";
 export { MentorGrantsSheet } from "./admin/components/mentor-grants-sheet";
 export { MentorVerificationPanel } from "./admin/components/mentor-verification-page";
 export * from "./api";
 export * from "./components";
 export { scheduleHasOverlap } from "./components/availability-slot-picker";
+export { PersonaSwitcher } from "./components/persona-switcher";
 export * from "./hooks";
 export { isMentorDeactivatedError } from "./lib/mentor-deactivated";
 export { MenteesPage } from "./mentees/components/mentees-page";

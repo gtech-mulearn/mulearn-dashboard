@@ -7,10 +7,6 @@ campus | src/features/home/components/enabler-home.tsx | @/features/campus/compo
 campus-manage | src/features/home/components/campus/top-students-card.tsx | @/features/campus-manage/types
 campus-manage | src/features/home/components/enabler-home.tsx | @/features/campus-manage/hooks
 channels | src/app/(dashboard)/dashboard/management/channels/page.tsx | @/features/channels/components/channel-page
-company-jobs | src/components/dashboard/app-sidebar.tsx | @/features/company-jobs/hooks/use-company-access
-company-jobs | src/components/dashboard/app-sidebar.tsx | @/features/company-jobs/hooks/use-company-profile
-company-jobs | src/components/dashboard/app-topbar.tsx | @/features/company-jobs/hooks
-company-jobs | src/hooks/use-filtered-nav.ts | @/features/company-jobs/hooks/use-company-access
 company-tasks | src/app/(dashboard)/dashboard/company/tasks/page.tsx | @/features/company-tasks/components/tasks-page
 events | src/features/home/components/events-slider-card.tsx | @/features/events/hooks
 grit-meter | src/app/(dashboard)/dashboard/management/system/features/page.tsx | @/features/grit-meter/components/grit-meter-item
@@ -29,8 +25,6 @@ manage-locations | src/features/search/components/CampusesSearchClient.tsx | @/f
 manage-roles | src/app/(dashboard)/dashboard/management/manage-roles/page.tsx | @/features/manage-roles/components/roles-table
 manage-users | src/app/(dashboard)/dashboard/management/manage-users/page.tsx | @/features/manage-users/components/manage-user-page
 manage-users | src/features/profile/components/edit-profile-modal.tsx | @/features/manage-users/components
-mentor | src/components/dashboard/app-topbar.tsx | @/features/mentor/components/persona-switcher
-mentor | src/hooks/use-filtered-nav.ts | @/features/mentor/onboarding/hooks/use-onboarding
 mujourney | src/app/(dashboard)/dashboard/mujourney/[muid]/mujourney-client.tsx | @/features/mujourney/hooks
 mujourney | src/app/(dashboard)/dashboard/mujourney/[muid]/mujourney-client.tsx | @/features/mujourney/schemas
 mujourney | src/app/(dashboard)/dashboard/profile/profile-client.tsx | @/features/mujourney/hooks/query-keys
