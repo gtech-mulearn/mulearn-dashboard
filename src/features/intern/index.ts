@@ -52,6 +52,8 @@ export {
   useWeeklyReviewsPrefill,
 } from "./hooks/use-intern";
 export {
+  useAllManageInterns,
+  useAllManageWeeklyReviews,
   useBulkImportInterns,
   useCreateTask,
   useDeactivateIntern,

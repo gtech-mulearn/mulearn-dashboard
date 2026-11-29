@@ -37,6 +37,8 @@ export const internKeys = {
   manage: () => [...internKeys.all, "manage"] as const,
   manageInterns: (params: TInternQueryParams) =>
     [...internKeys.manage(), "interns", params] as const,
+  manageInternsAll: (params: TInternQueryParams) =>
+    [...internKeys.manage(), "interns", "all", params] as const,
   manageStatus: () => [...internKeys.manage(), "status"] as const,
   manageTasks: (params: TInternQueryParams) =>
     [...internKeys.manage(), "tasks", params] as const,
@@ -48,6 +50,8 @@ export const internKeys = {
     [...internKeys.manage(), "timesheets", params] as const,
   manageReviews: (params: TInternQueryParams) =>
     [...internKeys.manage(), "reviews", params] as const,
+  manageReviewsAll: (params: TInternQueryParams) =>
+    [...internKeys.manage(), "reviews", "all", params] as const,
   manageMinutes: (params: TInternQueryParams) =>
     [...internKeys.manage(), "minutes", params] as const,
   manageTaskDetail: (id: string) =>

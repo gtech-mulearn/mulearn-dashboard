@@ -26,6 +26,23 @@ export function useManageInternsList(params?: TInternQueryParams) {
   });
 }
 
+/**
+ * Every onboarded intern, paged 100 rows at a time until the last page. Cached as `{ data }`,
+ * the same shape as one page, so callers and the role patch in useUpdateIntern treat it alike.
+ */
+export function useAllManageInterns(
+  params?: Omit<TInternQueryParams, "page" | "perPage" | "page_size">,
+  enabled = true,
+) {
+  return useQuery({
+    queryKey: internKeys.manageInternsAll(params ?? {}),
+    queryFn: async () => ({
+      data: await manageInternsApi.getAllInterns(params),
+    }),
+    enabled,
+  });
+}
+
 export function useOnboardIntern() {
   const queryClient = useQueryClient();
   return useMutation({
@@ -384,6 +401,20 @@ export function useManageWeeklyReviews(
   return useQuery({
     queryKey: internKeys.manageReviews(params ?? {}),
     queryFn: () => manageInternsApi.getWeeklyReviews(params),
+    enabled,
+  });
+}
+
+/** Every weekly review matching the filters, paged 100 rows at a time (for totals). */
+export function useAllManageWeeklyReviews(
+  params?: Omit<TInternQueryParams, "page" | "perPage" | "page_size">,
+  enabled = true,
+) {
+  return useQuery({
+    queryKey: internKeys.manageReviewsAll(params ?? {}),
+    queryFn: async () => ({
+      data: await manageInternsApi.getAllWeeklyReviews(params),
+    }),
     enabled,
   });
 }

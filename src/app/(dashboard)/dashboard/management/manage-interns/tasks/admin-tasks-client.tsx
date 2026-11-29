@@ -28,10 +28,10 @@ import type { TInternTask, TUpdateTaskPayload } from "@/features/intern";
 import {
   getComplexityColor,
   getTaskGuild,
+  useAllManageInterns,
   useCreateTask,
   useDeleteTask,
   useGuilds,
-  useManageInternsList,
   useManageTaskDetail,
   useManageTasks,
   useTaskCategories,
@@ -145,9 +145,10 @@ export function AdminTasksPageClient() {
   // Form state
   const [form, setForm] = useState({ ...blankForm });
 
-  // Fetch onboarded interns for local search
+  // Every onboarded intern, 100 rows at a time, for the local search below: the backend's
+  // search covers full name, guild and status but not MUID (ManageInternAPI).
   const { data: internsData, isLoading: isInternsLoading } =
-    useManageInternsList({ page: 1, perPage: 1000 });
+    useAllManageInterns();
   const [assigneeQuery, setAssigneeQuery] = useState("");
   const [isAssigneeFocused, setIsAssigneeFocused] = useState(false);
 
