@@ -89,7 +89,21 @@ describe("DashboardShellData", () => {
     expect(data.companyProfile).toBe(profile);
   });
 
-  it("passes on co-admin access and its loading state without fetching the profile", () => {
+  it("passes on co-admin access without fetching the profile", () => {
+    signIn([ROLES.STUDENT]);
+    vi.mocked(useCompanyAccess).mockReturnValue({
+      role: "co_admin",
+      isLoading: false,
+    } as never);
+
+    const data = shellData();
+
+    expect(useCompanyProfile).toHaveBeenCalledWith({ enabled: false });
+    expect(data.companyAccess).toBe("co_admin");
+    expect(data.companyProfile).toBeUndefined();
+  });
+
+  it("passes on company access while it is still settling", () => {
     signIn([ROLES.STUDENT]);
     vi.mocked(useCompanyAccess).mockReturnValue({
       role: null,
@@ -98,7 +112,7 @@ describe("DashboardShellData", () => {
 
     const data = shellData();
 
-    expect(useCompanyProfile).toHaveBeenCalledWith({ enabled: false });
+    expect(data.companyAccess).toBeNull();
     expect(data.companyAccessLoading).toBe(true);
   });
 
