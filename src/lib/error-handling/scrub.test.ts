@@ -131,3 +131,66 @@ describe("scrubPII values", () => {
     ).toEqual({ note: "[REDACTED_EMAIL]" });
   });
 });
+
+describe("scrubPII, more keys", () => {
+  it("redacts API keys, private keys, credentials, JWTs, birth dates and SSNs", () => {
+    const keys = [
+      "api_key",
+      "apiKey",
+      "x-api-key",
+      "private_key",
+      "privateKey",
+      "credentials",
+      "user_credential",
+      "jwt",
+      "id_jwt",
+      "dob",
+      "user_dob",
+      "date_of_birth",
+      "ssn",
+      "user_ssn",
+      "ssn_last4",
+    ];
+    expect(scrubPII(Object.fromEntries(keys.map((k) => [k, "v"])))).toEqual(
+      Object.fromEntries(keys.map((k) => [k, "[REDACTED]"])),
+    );
+  });
+
+  it("keeps keys that merely contain those letters", () => {
+    const context = {
+      classNames: "a b",
+      className: "a",
+      business_name: "Acme",
+      adobe: "x",
+      keyboard: "en",
+    };
+    expect(scrubPII(context)).toEqual(context);
+  });
+
+  it("redacts URL-encoded muids in values", () => {
+    expect(scrubPII({ note: "awin%40mulearn" })).toEqual({
+      note: "[REDACTED_MUID]",
+    });
+  });
+});
+
+describe("scrubPII on huge strings", () => {
+  it.each([
+    ["letters", "a".repeat(100_000)],
+    ["at signs", "a@".repeat(50_000)],
+    ["dots", "a.".repeat(50_000)],
+    ["percent-40", "a%40".repeat(25_000)],
+  ])("finishes fast on 100k characters of %s", (_label, input) => {
+    const start = performance.now();
+    const scrubbed = scrubPII({ value: input }).value as string;
+    expect(performance.now() - start).toBeLessThan(50);
+    expect(scrubbed.length).toBeLessThan(input.length);
+    expect(scrubbed.endsWith("[TRUNCATED]")).toBe(true);
+  });
+
+  it("checks the kept part for emails", () => {
+    expect(
+      scrubPII({ value: `jane@example.org ${"a".repeat(20_000)}` }),
+    ).toEqual({ value: "[REDACTED_EMAIL]" });
+  });
+});

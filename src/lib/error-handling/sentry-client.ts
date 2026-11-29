@@ -9,44 +9,61 @@ import {
   init,
 } from "@sentry/nextjs";
 import { apiErrorTags } from "./api-error-tags";
-import { type Scrubbable, scrubPII } from "./scrub";
+import { type Scrubbable, scrubPII, truncateText } from "./scrub";
 import { scrubUrl } from "./scrub-url";
 import type { ErrorLogContext } from "./types";
 
 type SentryOptions = Parameters<typeof init>[0];
 type Integration = { name: string };
 
-/** Free-text patterns and their replacements, applied in order. */
+// Keys whose value is a credential. "code" and "auth" count only on their own or in the named
+// forms, so status_code, zipcode and author are left alone.
+const CREDENTIAL_KEY =
+  "\\w{0,30}(?:token|passw|secret|csrf|api_?key|private_?key|credential|jwt)\\w{0,30}" +
+  "|(?:\\w{0,30}_)?session(?:_?id|_?key|_?token)?|(?:\\w{0,30}_)?otp(?:_?code)?" +
+  "|code|auth(?:_?code|_?token|orization)?|oauth[ _]?code";
+
+/**
+ * Free-text patterns and their replacements, applied in order. Every quantifier is bounded, and
+ * the text is cut to MAX_TEXT_LENGTH first, so redaction stays fast on huge strings.
+ */
 const REDACTIONS: [RegExp, string][] = [
-  [/\bBearer\s+[\w.~+/=-]+/gi, "Bearer [REDACTED]"],
-  [/\beyJ[\w-]*\.[\w-]+\.[\w-]+/g, "[REDACTED_JWT]"],
-  // key=value pairs whose key names a credential: access_token=…, otp=…, sessionid=…
+  [/\b(Bearer|Basic)\s+[\w.~+/=-]{1,2000}/gi, "$1 [REDACTED]"],
+  [/\beyJ[\w-]{0,2000}\.[\w-]{1,2000}\.[\w-]{1,2000}/g, "[REDACTED_JWT]"],
+  // key=value, key: value and "key":"value" pairs whose key names a credential.
   [
-    /\b(\w*(?:token|passw|secret|otp|session|csrf|auth|code)\w*)=[^\s&#"']+/gi,
-    "$1=[REDACTED]",
+    new RegExp(
+      `(["']?)\\b(${CREDENTIAL_KEY})\\1(\\s{0,5}[:=]\\s{0,5})(?:"[^"]{0,500}"|'[^']{0,500}'|[^\\s&#"',;}]{1,500})`,
+      "gi",
+    ),
+    "$1$2$1$3[REDACTED]",
   ],
   [
-    /[^\s@/:?#&="'<>%]+%40[^\s@/?#&="'<>]+\.[^\s@/?#&="'<>]+/g,
+    /[^\s@/:?#&="'<>%]{1,64}%40[^\s@/?#&="'<>]{1,255}\.[^\s@/?#&="'<>]{1,63}/g,
     "[REDACTED_EMAIL]",
   ],
-  [/[^\s@/:?#"'<>]+@[^\s@/:?#"'<>]+\.[^\s@/:?#"'<>]+/g, "[REDACTED_EMAIL]"],
-  [/[^\s@/:?#&="'<>%]+(?:@|%40)mulearn\b/gi, "[REDACTED_MUID]"],
+  [
+    /[^\s@/:?#"'<>]{1,64}@[^\s@/:?#"'<>]{1,255}\.[^\s@/:?#"'<>]{1,63}/g,
+    "[REDACTED_EMAIL]",
+  ],
+  [/[^\s@/:?#&="'<>%]{1,64}(?:@|%40)mulearn\b/gi, "[REDACTED_MUID]"],
   [
     /\b[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}\b/gi,
     "[REDACTED_ID]",
   ],
   // Ten or more digits, optionally split by spaces or dashes: phone numbers and the like.
-  [/\d(?:[\s-]?\d){9,}/g, "[REDACTED_NUMBER]"],
+  [/\d(?:[\s-]?\d){9,40}/g, "[REDACTED_NUMBER]"],
 ];
 
 /**
- * Free text (an error message, a breadcrumb) without credentials (bearer tokens, JWTs,
- * `token=…` pairs), emails (plain or URL-encoded), muids, uuids or phone-length numbers.
+ * Free text (an error message, a breadcrumb), cut to MAX_TEXT_LENGTH, without credentials
+ * (bearer tokens, JWTs, credential key/value pairs), emails (plain or URL-encoded), muids, uuids
+ * or phone-length numbers.
  */
 export function redactText(text: string): string {
   return REDACTIONS.reduce(
     (result, [pattern, replacement]) => result.replace(pattern, replacement),
-    text,
+    truncateText(text),
   );
 }
 

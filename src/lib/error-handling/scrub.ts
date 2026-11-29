@@ -9,21 +9,31 @@ export type Scrubbable = Record<string, unknown>;
 
 // A key is personal when, lowercased with "_" and "-" removed, it contains one of these.
 const PII_KEY_PARTS =
-  /token|passw|secret|muid|phone|mobile|email|session|cookie|csrf|authorization|address|ssn|creditcard|cardnumber/;
-// Also personal: an OTP, and a person's name. A bare "name" stays (browser, OS and error names),
-// and so do filename, pathname and hostname.
+  /token|passw|secret|muid|phone|mobile|email|session|cookie|csrf|authorization|address|creditcard|cardnumber|apikey|privatekey|credential|jwt|dateofbirth/;
+// Also personal, matched against the whole normalised key: an OTP, a date of birth or an SSN at
+// either end (not inside, which would catch classNames and business_name), and a person's name.
+// A bare "name" stays (browser, OS and error names), and so do filename, pathname and hostname.
 const PII_KEY_WHOLE =
-  /^(?:otp.*|.*otp|(?:full|first|last|middle|given|family|sur|user|display)name)$/;
+  /^(?:(?:otp|dob|ssn).*|.*(?:otp|dob|ssn)|(?:full|first|last|middle|given|family|sur|user|display)name)$/;
 
 function isPersonalKey(key: string): boolean {
   const k = key.toLowerCase().replace(/[_-]/g, "");
   return PII_KEY_PARTS.test(k) || PII_KEY_WHOLE.test(k);
 }
 
-// The domain may not contain "/" or ":", so Firefox and Safari stack frames (`Page@https://…`)
-// aren't taken for emails.
-const EMAIL_TEST = /[^\s@]+@[^\s@/:]+\.[^\s@/:]+/;
-const MUID_TEST = /\S@mulearn\b/i;
+/** Longest string a report keeps; the rest is cut, so scrubbing stays fast on huge inputs. */
+export const MAX_TEXT_LENGTH = 2_000;
+
+export function truncateText(text: string): string {
+  return text.length > MAX_TEXT_LENGTH
+    ? `${text.slice(0, MAX_TEXT_LENGTH)}…[TRUNCATED]`
+    : text;
+}
+
+// Bounded quantifiers keep these linear. The domain may not contain "/" or ":", so Firefox and
+// Safari stack frames (`Page@https://…`) aren't taken for emails.
+const EMAIL_TEST = /[^\s@]{1,64}@[^\s@/:]{1,255}\.[^\s@/:]/;
+const MUID_TEST = /\S(?:@|%40)mulearn\b/i;
 
 function isPlainObject(value: unknown): value is Scrubbable {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -31,8 +41,10 @@ function isPlainObject(value: unknown): value is Scrubbable {
 
 function scrubValue(value: unknown): unknown {
   if (typeof value === "string") {
-    if (EMAIL_TEST.test(value)) return "[REDACTED_EMAIL]";
-    if (MUID_TEST.test(value)) return "[REDACTED_MUID]";
+    const text = truncateText(value);
+    if (EMAIL_TEST.test(text)) return "[REDACTED_EMAIL]";
+    if (MUID_TEST.test(text)) return "[REDACTED_MUID]";
+    return text;
   }
   if (Array.isArray(value)) return value.map(scrubValue);
   if (isPlainObject(value)) return scrubPII(value);

@@ -387,3 +387,57 @@ describe("scrubEvent stack frames", () => {
     expect(JSON.stringify(frames)).not.toMatch(/XYZ|awin|dpl/);
   });
 });
+
+describe("redactText, credential pairs", () => {
+  it.each([
+    ["code=abc123 used", "code=[REDACTED] used"],
+    ["auth_code=x", "auth_code=[REDACTED]"],
+    ["otp_code=123456", "otp_code=[REDACTED]"],
+    ["oauth code: q1w2", "oauth code: [REDACTED]"],
+    ["auth=abc", "auth=[REDACTED]"],
+    ["auth_token=abc", "auth_token=[REDACTED]"],
+    ["token: abc", "token: [REDACTED]"],
+    ["password: hunter2!", "password: [REDACTED]"],
+    [
+      "api_key=k1 and private_key: k2",
+      "api_key=[REDACTED] and private_key: [REDACTED]",
+    ],
+    [
+      '{"access_token":"opaque","page":2}',
+      '{"access_token":[REDACTED],"page":2}',
+    ],
+    ["{'sessionid': 'abc def'}", "{'sessionid': [REDACTED]}"],
+  ])("redacts %s", async (input, expected) => {
+    const { redactText } = await load();
+    expect(redactText(input)).toBe(expected);
+  });
+
+  it.each([
+    "status_code=500",
+    "error_code=E1",
+    "zipcode=123",
+    "author=Jane",
+    "footprint=3",
+    "authority: high",
+    '{"status_code":500}',
+  ])("keeps %s", async (input) => {
+    const { redactText } = await load();
+    expect(redactText(input)).toBe(input);
+  });
+});
+
+describe("redactText on huge strings", () => {
+  it.each([
+    ["letters", "a".repeat(100_000)],
+    ["at signs", "a@".repeat(50_000)],
+    ["percent-40", "a%40".repeat(25_000)],
+    ["word characters", "token_".repeat(16_000)],
+  ])("finishes fast on 100k characters of %s", async (_label, input) => {
+    const { redactText } = await load();
+    const start = performance.now();
+    const redacted = redactText(input);
+    expect(performance.now() - start).toBeLessThan(50);
+    expect(redacted.length).toBeLessThan(2_100);
+    expect(redacted.endsWith("[TRUNCATED]")).toBe(true);
+  });
+});
