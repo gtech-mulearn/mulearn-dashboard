@@ -119,6 +119,52 @@ describe("with NEXT_PUBLIC_SENTRY_DSN set", () => {
     expect(JSON.stringify(hint)).not.toContain("9876543210");
   });
 
+  it("tags a reported API error, and attaches no body", async () => {
+    const { errorLogger } = await load();
+    const { parseApiError } = await import("@/api/errors");
+    const error = parseApiError(
+      409,
+      {
+        hasError: true,
+        code: "conflict",
+        requestId: "req_abc123",
+        message: { general: ["Already a member"] },
+        response: { email: "jane@example.org", phone: "9876543210" },
+      },
+      "/api/v1/dashboard/lc/42/join/?invite=xyz",
+    );
+
+    errorLogger.logError(error, { digest: "d1" });
+
+    await vi.waitFor(() =>
+      expect(sentry.captureException).toHaveBeenCalledTimes(1),
+    );
+    const [reported, hint] = sentry.captureException.mock.calls[0];
+    expect(reported).toBe(error);
+    expect(hint.tags).toEqual({
+      endpoint: "/api/v1/dashboard/lc/:id/join/",
+      status: "409",
+      code: "conflict",
+      requestId: "req_abc123",
+    });
+    expect(hint.contexts).toEqual({ details: { digest: "d1" } });
+    const text = JSON.stringify(hint);
+    for (const value of ["jane", "9876543210", "xyz", "Already a member"]) {
+      expect(text).not.toContain(value);
+    }
+  });
+
+  it("adds no tags to errors that aren't API errors", async () => {
+    const { errorLogger } = await load();
+
+    errorLogger.logError(new Error("boom"));
+
+    await vi.waitFor(() =>
+      expect(sentry.captureException).toHaveBeenCalledTimes(1),
+    );
+    expect(sentry.captureException.mock.calls[0][1].tags).toBeUndefined();
+  });
+
   it("stays inert on the server even with the DSN set", async () => {
     const { isErrorReportingEnabled } = await load();
     vi.stubGlobal("window", undefined);

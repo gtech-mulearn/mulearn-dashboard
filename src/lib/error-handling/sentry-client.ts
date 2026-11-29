@@ -8,8 +8,10 @@ import {
   type ErrorEvent,
   init,
 } from "@sentry/nextjs";
+import { apiErrorTags } from "./api-error-tags";
 import { type Scrubbable, scrubPII } from "./scrub";
 import { scrubUrl } from "./scrub-url";
+import type { ErrorLogContext } from "./types";
 
 type SentryOptions = Parameters<typeof init>[0];
 type Integration = { name: string };
@@ -124,11 +126,22 @@ export function sentryOptions(dsn: string): SentryOptions {
 
 /** What the error-logging adapter needs from the SDK once it has started. */
 export interface StartedSentry {
-  captureException: typeof captureException;
+  report(error: Error, context?: ErrorLogContext): void;
+}
+
+/**
+ * Sends one error, with its (already scrubbed) context and, for a failed API call, its endpoint,
+ * status, code, kind and request id as tags (issue 0028). Never a request or response body.
+ */
+function report(error: Error, context?: ErrorLogContext): void {
+  captureException(error, {
+    contexts: context ? { details: context } : undefined,
+    tags: apiErrorTags(error),
+  });
 }
 
 /** Starts the SDK with the options above. */
 export function startSentry(dsn: string): StartedSentry {
   init(sentryOptions(dsn));
-  return { captureException };
+  return { report };
 }

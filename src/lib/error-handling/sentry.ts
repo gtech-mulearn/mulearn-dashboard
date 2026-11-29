@@ -40,10 +40,6 @@ export async function initErrorReporting(): Promise<void> {
 export class SentryLogger implements LoggerAdapter {
   log(error: Error, context?: ErrorLogContext): void {
     if (!isErrorReportingEnabled()) return;
-    void loadSentry().then((Sentry) => {
-      Sentry?.captureException(error, {
-        contexts: context ? { details: context } : undefined,
-      });
-    });
+    void loadSentry().then((sentry) => sentry?.report(error, context));
   }
 }
