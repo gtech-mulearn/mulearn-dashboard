@@ -199,9 +199,11 @@ export function proxy(request: NextRequest) {
     // a stuck loading screen.
     //
     // Recover when the accessToken cookie is missing OR holds an expired/
-    // malformed JWT. The cookie's own lifetime (1 day) outlives the JWT's
-    // expiry, so a present-but-expired cookie is the common reload case — it
-    // must trigger recovery too, not slip through to a render that loops.
+    // malformed JWT. The cookie and its JWT both last 15 minutes
+    // (src/lib/auth/token-cookies.ts), but clock skew, and older 24-hour
+    // cookies still in some browsers, mean a present-but-expired cookie still
+    // happens — it must trigger recovery too, not slip through to a render that
+    // loops.
     const accessToken = request.cookies.get("accessToken")?.value;
     if (!accessToken || isAccessTokenExpired(accessToken)) {
       const refreshUrl = new URL("/api/auth/refresh", request.url);

@@ -1,0 +1,103 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+const cookieStore = {
+  get: vi.fn(),
+  set: vi.fn(),
+  delete: vi.fn(),
+};
+vi.mock("next/headers", () => ({
+  cookies: () => Promise.resolve(cookieStore),
+}));
+
+vi.mock("./base-url.server", () => ({
+  getBaseUrl: () => "https://api.test",
+}));
+
+const refreshAccessTokenServer = vi.fn();
+vi.mock("./refresh.server", () => ({
+  refreshAccessTokenServer: (token: string) => refreshAccessTokenServer(token),
+}));
+
+const { serverApiClient } = await import("./server");
+
+const NOW = new Date("2026-11-29T10:00:00.000Z");
+
+function json(status: number, body: unknown) {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { "Content-Type": "application/json" },
+  });
+}
+
+let fetchMock: ReturnType<typeof vi.fn>;
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  vi.useFakeTimers();
+  vi.setSystemTime(NOW);
+  cookieStore.get.mockImplementation((name: string) =>
+    name === "refreshToken"
+      ? { value: "refresh-token" }
+      : { value: "stale-access" },
+  );
+  fetchMock = vi.fn();
+  vi.stubGlobal("fetch", fetchMock);
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+  vi.unstubAllGlobals();
+});
+
+describe("serverApiClient — refresh after a 401", () => {
+  it("re-sets the access cookie readable for 15 minutes, like sign-in", async () => {
+    fetchMock
+      .mockResolvedValueOnce(json(401, {}))
+      .mockResolvedValueOnce(json(200, { response: { ok: true } }));
+    refreshAccessTokenServer.mockResolvedValue("fresh-access");
+
+    const data = await serverApiClient.get("/api/v1/thing/");
+
+    expect(data).toEqual({ ok: true });
+    expect(cookieStore.set.mock.calls).toEqual([
+      [
+        "accessToken",
+        "fresh-access",
+        {
+          httpOnly: false,
+          secure: false,
+          sameSite: "lax",
+          path: "/",
+          expires: new Date(NOW.getTime() + 15 * 60 * 1000),
+        },
+      ],
+      [
+        "isAuthenticated",
+        "true",
+        {
+          httpOnly: false,
+          secure: false,
+          sameSite: "lax",
+          path: "/",
+          expires: new Date(NOW.getTime() + 24 * 60 * 60 * 1000),
+        },
+      ],
+    ]);
+    expect(fetchMock.mock.calls[1][1].headers.Authorization).toBe(
+      "Bearer fresh-access",
+    );
+  });
+
+  it("treats a cookie store that refuses writes (Server Components) as a failed refresh", async () => {
+    fetchMock.mockResolvedValueOnce(json(401, {}));
+    refreshAccessTokenServer.mockResolvedValue("fresh-access");
+    cookieStore.set.mockImplementationOnce(() => {
+      throw new Error("Cookies can only be modified in a Server Action");
+    });
+
+    await expect(serverApiClient.get("/api/v1/thing/")).rejects.toMatchObject({
+      status: 401,
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+});
