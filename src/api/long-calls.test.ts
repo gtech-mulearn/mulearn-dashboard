@@ -64,4 +64,18 @@ describe("long calls", () => {
     expect(downloads).toBeGreaterThan(0);
     expect(unmarked).toEqual([]);
   });
+
+  // Known long calls that aren't blob downloads, each marked by name.
+  const NAMED_LONG_CALLS: Array<[file: string, fn: string]> = [
+    ["features/company-jobs/api/jobs.api.ts", "fetchCompanyImpactReport"],
+  ];
+
+  it.each(NAMED_LONG_CALLS)("give %s %s the long-call limit", (file, fn) => {
+    const text = readFileSync(path.join(SRC, file), "utf8");
+    const start = text.indexOf(`function ${fn}(`);
+    expect(start).toBeGreaterThan(-1);
+    const body = enclosingObject(text, text.indexOf("{\n", start) + 1);
+
+    expect(body).toMatch(/timeoutMs:\s*LONG_CALL_TIMEOUT_MS/);
+  });
 });

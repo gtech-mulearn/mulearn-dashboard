@@ -45,6 +45,14 @@ export const UPLOAD_TOO_LARGE_MESSAGE = `This upload is too large (${MAX_REQUEST
 export const TIMEOUT_MESSAGE = "This is taking too long. Please try again.";
 
 /**
+ * The message for a POST, PUT, PATCH or DELETE that took too long. Nothing stops the backend's
+ * request when the client gives up, so the change may still be made: trying again blindly could
+ * make it twice.
+ */
+export const MUTATION_TIMEOUT_MESSAGE =
+  "This is taking longer than expected. It may still go through: check before trying again.";
+
+/**
  * Gateway statuses that mean the backend didn't answer in time. nginx cuts reads at 10 s on `/api/`
  * and 30 s on admin paths (backend ADR-006) and answers 504; a worker killed mid-request is a 502.
  */

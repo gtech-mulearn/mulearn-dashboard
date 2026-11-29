@@ -1,7 +1,7 @@
 import { toast } from "sonner";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "@/api";
-import { TIMEOUT_MESSAGE } from "@/api/errors";
+import { MUTATION_TIMEOUT_MESSAGE, TIMEOUT_MESSAGE } from "@/api/errors";
 import {
   getApiResponseError,
   getRequestId,
@@ -79,6 +79,16 @@ describe("getApiResponseError", () => {
       message: TIMEOUT_MESSAGE,
       requestId: RID,
     });
+  });
+
+  it("says a timed-out mutation may still go through", () => {
+    const timedOut = new ApiError(504, MUTATION_TIMEOUT_MESSAGE, undefined, {
+      kind: "timeout",
+    });
+
+    expect(getApiResponseError(timedOut, { fallback: "Failed to save" })).toBe(
+      MUTATION_TIMEOUT_MESSAGE,
+    );
   });
 
   it("keeps the backend's message for other 5xx errors", () => {
@@ -190,6 +200,19 @@ describe("toastApiError", () => {
     );
 
     expect(vi.mocked(toast.error).mock.calls).toEqual([[TIMEOUT_MESSAGE]]);
+  });
+
+  it("toasts a timed-out mutation as possibly still going through", () => {
+    toastApiError(
+      new ApiError(504, MUTATION_TIMEOUT_MESSAGE, undefined, {
+        kind: "timeout",
+      }),
+      { fallback: "Failed to assign roles" },
+    );
+
+    expect(vi.mocked(toast.error).mock.calls).toEqual([
+      [MUTATION_TIMEOUT_MESSAGE],
+    ]);
   });
 
   it("looks exactly as before without a request id", () => {

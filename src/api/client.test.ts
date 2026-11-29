@@ -7,9 +7,9 @@ vi.mock("./refresh.client", () => ({
     refreshAccessToken(failedWith),
 }));
 
-const { apiClient, ApiError, authedFetch, toApiError } = await import(
-  "./client"
-);
+const { apiClient, ApiError, authedFetch, LONG_CALL_TIMEOUT_MS, toApiError } =
+  await import("./client");
+const { MUTATION_TIMEOUT_MESSAGE, TIMEOUT_MESSAGE } = await import("./errors");
 
 const RID = "req_0193a1b2c3d4e5f60718293a4b5c6d7e";
 
@@ -534,7 +534,7 @@ describe("timeouts", () => {
   it("aborts an unmarked call at 12 s with a timeout ApiError", async () => {
     fetchMock.mockImplementation(hangUntilAborted);
 
-    const call = track(apiClient.get("/api/v1/dashboard/user/info/?x=1"));
+    const call = track(apiClient.get("/api/v1/leaderboard/students/?x=1"));
 
     await vi.advanceTimersByTimeAsync(11_999);
     expect(call.settled).toBe(false);
@@ -547,7 +547,7 @@ describe("timeouts", () => {
     expect(error.status).toBe(504);
     expect(error.message).toBe("This is taking too long. Please try again.");
     expect(error.code).toBeUndefined();
-    expect(error.endpoint).toBe("/api/v1/dashboard/user/info/");
+    expect(error.endpoint).toBe("/api/v1/leaderboard/students/");
     expect(fetchMock).toHaveBeenCalledTimes(1);
     expect((fetchMock.mock.calls[0][1] as RequestInit).signal?.aborted).toBe(
       true,
@@ -558,8 +558,7 @@ describe("timeouts", () => {
     fetchMock.mockImplementation(hangUntilAborted);
 
     const call = track(
-      apiClient.get("/api/v1/dashboard/user/csv/", undefined, {
-        responseType: "blob",
+      apiClient.get("/api/v1/leaderboard/students/", undefined, {
         timeoutMs: 32_000,
       }),
     );
@@ -590,13 +589,193 @@ describe("timeouts", () => {
     expect((call.error as InstanceType<typeof ApiError>).kind).toBe("timeout");
   });
 
-  it("times out a response whose body stops arriving", async () => {
+  it("gives an unmarked /api/v1/dashboard/ call the 32 s admin limit", async () => {
+    fetchMock.mockImplementation(hangUntilAborted);
+
+    const call = track(
+      apiClient.get("/api/v1/dashboard/company/admin-summary/"),
+    );
+
+    await vi.advanceTimersByTimeAsync(31_999);
+    expect(call.settled).toBe(false);
+    await vi.advanceTimersByTimeAsync(1);
+
+    const error = call.error as InstanceType<typeof ApiError>;
+    expect(error.kind).toBe("timeout");
+    expect(error.message).toBe(TIMEOUT_MESSAGE);
+  });
+
+  it("lets an explicit timeoutMs win over the path's default", async () => {
+    fetchMock.mockImplementation(hangUntilAborted);
+
+    const call = track(
+      apiClient.get("/api/v1/dashboard/company/admin-summary/", undefined, {
+        timeoutMs: 5_000,
+      }),
+    );
+
+    await vi.advanceTimersByTimeAsync(5_000);
+
+    expect((call.error as InstanceType<typeof ApiError>).kind).toBe("timeout");
+  });
+
+  it("gives a JSON mutation outside /dashboard/ 32 s, and says it may still go through", async () => {
+    fetchMock.mockImplementation(hangUntilAborted);
+
+    const call = track(apiClient.post("/api/v1/register/", { name: "Asha" }));
+
+    await vi.advanceTimersByTimeAsync(31_999);
+    expect(call.settled).toBe(false);
+    await vi.advanceTimersByTimeAsync(1);
+
+    const error = call.error as InstanceType<typeof ApiError>;
+    expect(error.kind).toBe("timeout");
+    expect(error.message).toBe(MUTATION_TIMEOUT_MESSAGE);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("gives an upload timeout the mutation message", async () => {
+    fetchMock.mockImplementation(hangUntilAborted);
+
+    const call = track(
+      apiClient.post("/api/v1/dashboard/ig/create/", formWith(1), undefined, {
+        isFormData: true,
+      }),
+    );
+    await vi.advanceTimersByTimeAsync(120_000);
+
+    expect((call.error as InstanceType<typeof ApiError>).message).toBe(
+      MUTATION_TIMEOUT_MESSAGE,
+    );
+  });
+
+  it("gives a gateway 504 on a mutation the mutation message, keeping the code", async () => {
+    fetchMock.mockResolvedValueOnce(
+      json(504, {
+        hasError: true,
+        statusCode: 504,
+        code: "upstream_timeout",
+        message: { general: ["Upstream timed out."] },
+        response: {},
+      }),
+    );
+
+    const error = (await apiClient
+      .patch("/api/v1/dashboard/roles/bulk-assign/", { users: [] })
+      .catch((caught: unknown) => caught)) as InstanceType<typeof ApiError>;
+
+    expect(error.kind).toBe("timeout");
+    expect(error.code).toBe("upstream_timeout");
+    expect(error.message).toBe(MUTATION_TIMEOUT_MESSAGE);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("gives a gateway 502 page on a mutation the mutation message", async () => {
+    fetchMock.mockResolvedValueOnce(
+      new Response("<html>502</html>", { status: 502 }),
+    );
+
+    const error = (await apiClient
+      .delete("/api/v1/register/x/")
+      .catch((caught: unknown) => caught)) as InstanceType<typeof ApiError>;
+
+    expect(error.kind).toBe("timeout");
+    expect(error.message).toBe(MUTATION_TIMEOUT_MESSAGE);
+  });
+
+  it("does not cut a blob download whose body keeps arriving", async () => {
+    // Headers at once, then a chunk every 20 s for 100 s: longer than 32 s in all, never idle 32 s.
+    const encoder = new TextEncoder();
+    fetchMock.mockResolvedValueOnce(
+      new Response(
+        new ReadableStream<Uint8Array>({
+          start(controller) {
+            let sent = 0;
+            const tick = () => {
+              controller.enqueue(encoder.encode(`row${sent}\n`));
+              sent++;
+              if (sent < 5) setTimeout(tick, 20_000);
+              else controller.close();
+            };
+            setTimeout(tick, 20_000);
+          },
+        }),
+        { status: 200, headers: { "Content-Type": "text/csv" } },
+      ),
+    );
+
+    const call = track(
+      apiClient.get<Blob>("/api/v1/dashboard/error-log/x/", undefined, {
+        responseType: "blob",
+        timeoutMs: LONG_CALL_TIMEOUT_MS,
+      }),
+    );
+    await vi.advanceTimersByTimeAsync(100_000);
+
+    expect(call.error).toBeUndefined();
+    expect(call.settled).toBe(true);
+    const blob = call.value as Blob;
+    expect(await blob.text()).toBe("row0\nrow1\nrow2\nrow3\nrow4\n");
+    expect(blob.type).toBe("text/csv");
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("cuts a blob download whose headers never arrive at its limit", async () => {
+    fetchMock.mockImplementation(hangUntilAborted);
+
+    const call = track(
+      apiClient.get("/api/v1/dashboard/user/csv/", undefined, {
+        responseType: "blob",
+        timeoutMs: LONG_CALL_TIMEOUT_MS,
+      }),
+    );
+    await vi.advanceTimersByTimeAsync(31_999);
+    expect(call.settled).toBe(false);
+    await vi.advanceTimersByTimeAsync(1);
+
+    expect((call.error as InstanceType<typeof ApiError>).kind).toBe("timeout");
+    expect((fetchMock.mock.calls[0][1] as RequestInit).signal?.aborted).toBe(
+      true,
+    );
+  });
+
+  it("cuts a blob download whose body goes quiet for the whole limit", async () => {
+    const encoder = new TextEncoder();
+    fetchMock.mockResolvedValueOnce(
+      new Response(
+        new ReadableStream<Uint8Array>({
+          start(controller) {
+            setTimeout(
+              () => controller.enqueue(encoder.encode("row\n")),
+              10_000,
+            );
+          },
+        }),
+        { status: 200 },
+      ),
+    );
+
+    const call = track(
+      apiClient.get("/api/v1/dashboard/user/csv/", undefined, {
+        responseType: "blob",
+        timeoutMs: LONG_CALL_TIMEOUT_MS,
+      }),
+    );
+    // 10 s to the first chunk, then 32 s of silence.
+    await vi.advanceTimersByTimeAsync(41_999);
+    expect(call.settled).toBe(false);
+    await vi.advanceTimersByTimeAsync(1);
+
+    expect((call.error as InstanceType<typeof ApiError>).kind).toBe("timeout");
+  });
+
+  it("times out a JSON response whose body stops arriving", async () => {
     // Headers arrive, the body never finishes.
     fetchMock.mockResolvedValueOnce(
       new Response(new ReadableStream({ start() {} }), { status: 200 }),
     );
 
-    const call = track(apiClient.get("/api/v1/dashboard/user/info/"));
+    const call = track(apiClient.get("/api/v1/leaderboard/students/"));
 
     await vi.advanceTimersByTimeAsync(12_000);
 
@@ -606,7 +785,7 @@ describe("timeouts", () => {
   it("clears the timer when the call succeeds", async () => {
     fetchMock.mockResolvedValueOnce(ok());
 
-    await apiClient.get("/api/v1/dashboard/user/info/");
+    await apiClient.get("/api/v1/leaderboard/students/");
 
     expect(vi.getTimerCount()).toBe(0);
   });
@@ -662,7 +841,7 @@ describe("timeouts", () => {
       )
       .mockResolvedValueOnce(ok());
 
-    await apiClient.get("/api/v1/dashboard/user/info/");
+    await apiClient.get("/api/v1/leaderboard/students/");
 
     expect(refreshAccessToken).toHaveBeenCalledTimes(1);
     expect(fetchMock).toHaveBeenCalledTimes(2);
@@ -687,7 +866,7 @@ describe("timeouts", () => {
       )
       .mockImplementationOnce(hangUntilAborted);
 
-    const call = track(apiClient.get("/api/v1/dashboard/user/info/"));
+    const call = track(apiClient.get("/api/v1/leaderboard/students/"));
     await vi.advanceTimersByTimeAsync(12_000);
 
     expect((call.error as InstanceType<typeof ApiError>).kind).toBe("timeout");
@@ -699,7 +878,7 @@ describe("timeouts", () => {
   it("never refreshes the token for an aborted call", async () => {
     fetchMock.mockImplementation(hangUntilAborted);
 
-    const call = track(apiClient.get("/api/v1/dashboard/user/info/"));
+    const call = track(apiClient.get("/api/v1/leaderboard/students/"));
     await vi.advanceTimersByTimeAsync(12_000);
 
     expect((call.error as InstanceType<typeof ApiError>).kind).toBe("timeout");
@@ -721,7 +900,7 @@ describe("timeouts", () => {
     );
 
     const error = (await apiClient
-      .get("/api/v1/dashboard/user/info/")
+      .get("/api/v1/leaderboard/students/")
       .catch((caught: unknown) => caught)) as InstanceType<typeof ApiError>;
 
     expect(error.status).toBe(504);
@@ -767,10 +946,10 @@ describe("timeouts", () => {
       .mockResolvedValueOnce(new Response("", { status: 503 }));
 
     const internal = (await apiClient
-      .get("/api/v1/dashboard/user/info/")
+      .get("/api/v1/leaderboard/students/")
       .catch((caught: unknown) => caught)) as InstanceType<typeof ApiError>;
     const unavailable = (await apiClient
-      .get("/api/v1/dashboard/user/info/")
+      .get("/api/v1/leaderboard/students/")
       .catch((caught: unknown) => caught)) as InstanceType<typeof ApiError>;
 
     expect(internal.kind).toBeUndefined();
@@ -783,7 +962,7 @@ describe("timeouts", () => {
     fetchMock.mockRejectedValueOnce(failure);
 
     const error = await apiClient
-      .get("/api/v1/dashboard/user/info/")
+      .get("/api/v1/leaderboard/students/")
       .catch((caught: unknown) => caught);
 
     expect(error).toBe(failure);
