@@ -35,6 +35,28 @@ afterEach(() => {
 });
 
 describe("SectionErrorBoundary", () => {
+  it("shows a compact fallback for small slots, with a working retry", () => {
+    let fail = true;
+    function Banner() {
+      if (fail) throw new Error("banner crashed");
+      return <p>banner</p>;
+    }
+    renderWithClient(
+      <SectionErrorBoundary name="banner" variant="inline">
+        <Banner />
+      </SectionErrorBoundary>,
+    );
+
+    expect(
+      screen.queryByText("Section Failed to Load"),
+    ).not.toBeInTheDocument();
+    expect(screen.getByText("Error")).toBeInTheDocument();
+
+    fail = false;
+    fireEvent.click(screen.getByRole("button", { name: "Retry" }));
+    expect(screen.getByText("banner")).toBeInTheDocument();
+  });
+
   it("renders its children unchanged when nothing fails", () => {
     const { container } = renderWithClient(
       <SectionErrorBoundary name="healthy">

@@ -111,7 +111,7 @@ export function HomePage() {
 
   return (
     <div className="space-y-5">
-      <SectionErrorBoundary name="verification-banner">
+      <SectionErrorBoundary name="verification-banner" variant="inline">
         <VerificationStatusBanner roles={userInfo?.roles ?? []} />
       </SectionErrorBoundary>
       {isDualRole && (

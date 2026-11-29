@@ -38,7 +38,7 @@ export function MuLearnerHome() {
     <div className="space-y-5">
       {/* Desktop: Quick Actions at the top */}
       <div className="hidden lg:block">
-        <SectionErrorBoundary name="quick-actions">
+        <SectionErrorBoundary name="quick-actions" variant="inline">
           <QuickActionRow circleCount={circleCount} jobCount={jobCount} />
         </SectionErrorBoundary>
       </div>
@@ -57,7 +57,7 @@ export function MuLearnerHome() {
 
           {/* Mobile: Quick Actions directly below HeroCard */}
           <div className="block lg:hidden">
-            <SectionErrorBoundary name="quick-actions">
+            <SectionErrorBoundary name="quick-actions" variant="inline">
               <QuickActionRow circleCount={circleCount} jobCount={jobCount} />
             </SectionErrorBoundary>
           </div>

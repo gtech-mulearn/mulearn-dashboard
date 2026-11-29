@@ -145,6 +145,9 @@ vi.mock("./mentor/mentor-setup-prompt", () => ({
   MentorSetupPrompt: stub("setup-prompt"),
 }));
 
+// Slots wrapped with variant="inline" (a banner and a row of actions).
+const COMPACT_SLOTS = new Set(["verification-banner", "quick-actions"]);
+
 function renderPage(ui: ReactNode) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
@@ -240,12 +243,25 @@ describe.each(views)("$name", ({ ui, widgets }) => {
     renderPage(ui());
 
     // QuickActionRow renders twice (desktop + mobile), each in its own boundary.
-    expect(
-      screen.getAllByText("Section Failed to Load").length,
-    ).toBeGreaterThan(0);
-    expect(
-      screen.getAllByRole("button", { name: /Retry Loading/ }).length,
-    ).toBeGreaterThan(0);
+    if (COMPACT_SLOTS.has(failing)) {
+      // Small slots get the compact fallback, not the 300px card.
+      expect(screen.getAllByText("Error").length).toBeGreaterThan(0);
+      expect(
+        screen.getAllByRole("button", { name: "Retry" }).length,
+      ).toBeGreaterThan(0);
+      expect(
+        screen.queryByText("Section Failed to Load"),
+      ).not.toBeInTheDocument();
+    } else {
+      expect(
+        screen.getAllByText("Section Failed to Load").length,
+      ).toBeGreaterThan(0);
+      expect(
+        screen.getAllByRole("button", { name: /Retry Loading/ }).length,
+      ).toBeGreaterThan(0);
+    }
+    // The failing widget is replaced, not shown next to its fallback.
+    expect(screen.queryByText(`widget:${failing}`)).not.toBeInTheDocument();
     for (const w of widgets.filter((name) => name !== failing)) {
       expect(screen.getAllByText(`widget:${w}`).length).toBeGreaterThan(0);
     }
