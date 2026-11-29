@@ -4,6 +4,7 @@
  * 📍 src/features/tasks/hooks/query-keys.ts
  */
 
+import type { TaskTypeParams } from "../api/task-type.api";
 import type { TaskListParams } from "../types/tasks.types";
 
 export const tasksKeys = {
@@ -18,4 +19,12 @@ export const tasksKeys = {
 // mentor task mutations that invalidate ["mentor-tasks"] still refresh it (moved for issue 0010).
 export const taskLevelKeys = {
   list: () => ["mentor-tasks", "levels"] as const,
+};
+
+// Task types. `all` keeps the value the task-type hooks already use, so their mutations, which
+// invalidate ["task-types"], refresh the export query too.
+export const taskTypeKeys = {
+  all: ["task-types"] as const,
+  allRows: (params: Omit<TaskTypeParams, "page" | "perPage">) =>
+    [...taskTypeKeys.all, "all", params] as const,
 };

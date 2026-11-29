@@ -8,6 +8,7 @@ export type { TaskTypeListData, TaskTypeParams } from "./task-type.api";
 export {
   createTaskType,
   deleteTaskType,
+  fetchAllTaskTypes,
   fetchTaskTypes,
   updateTaskType,
 } from "./task-type.api";

@@ -10,6 +10,7 @@ import {
   createDepartment,
   type DepartmentParams,
   deleteDepartment,
+  fetchAllDepartments,
   fetchDepartments,
   updateDepartment,
 } from "../api/departments.api";
@@ -26,6 +27,23 @@ export const useDepartments = (
     queryKey: [DEPT_KEY, params],
     queryFn: () => fetchDepartments(params),
     placeholderData: keepPreviousData,
+    ...options,
+  });
+  useOrgQueryErrorToast(query.error, "Failed to load departments.");
+  return query;
+};
+
+/**
+ * Every department matching the search, for the CSV export (run with `enabled: false` and
+ * `refetch()`). Pages 100 rows at a time; the key sits under DEPT_KEY so mutations refresh it.
+ */
+export const useAllDepartments = (
+  params: Omit<DepartmentParams, "page" | "perPage">,
+  options?: { enabled?: boolean },
+) => {
+  const query = useQuery({
+    queryKey: [DEPT_KEY, "all", params],
+    queryFn: () => fetchAllDepartments(params),
     ...options,
   });
   useOrgQueryErrorToast(query.error, "Failed to load departments.");

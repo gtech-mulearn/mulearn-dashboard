@@ -14,6 +14,8 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
+import { useDebounce } from "@/hooks/use-debounce";
+import { MAX_PAGE_SIZE } from "@/lib/fetch-all-pages";
 import { useOrgsList } from "../../hooks/use-organizations";
 import { useVerifyOrganization } from "../../hooks/use-verification";
 import {
@@ -55,13 +57,20 @@ export function VerifyActionDialog({
   mode,
 }: VerifyActionDialogProps) {
   const [orgId, setOrgId] = useState("");
+  const [orgSearch, setOrgSearch] = useState("");
+  const debouncedOrgSearch = useDebounce(orgSearch);
   const mutation = useVerifyOrganization();
 
-  // Only an approval needs the destination list.
-  const { data: orgsData, isLoading: isLoadingOrgs } = useOrgsList({
+  // Only an approval needs the destination list. The picker shows the first 100
+  // by title and searches the backend (title, code, place) for the rest.
+  const {
+    data: orgsData,
+    isLoading: isLoadingOrgs,
+    isFetching: isFetchingOrgs,
+  } = useOrgsList({
     pageIndex: 1,
-    perPage: 1000,
-    search: "",
+    perPage: MAX_PAGE_SIZE,
+    search: debouncedOrgSearch,
     sortBy: "title",
     org_type: org?.org_type || "College",
     enabled: isOpen && !!org && mode === "approve",
@@ -75,6 +84,7 @@ export function VerifyActionDialog({
 
   const handleClose = () => {
     setOrgId("");
+    setOrgSearch("");
     onClose();
   };
 
@@ -161,6 +171,8 @@ export function VerifyActionDialog({
                 options={orgOptions}
                 value={orgId}
                 onValueChange={setOrgId}
+                onSearchChange={setOrgSearch}
+                loading={isFetchingOrgs && !isLoadingOrgs}
                 placeholder={
                   isLoadingOrgs
                     ? "Loading organizations..."

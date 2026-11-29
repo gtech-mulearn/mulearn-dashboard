@@ -18,6 +18,7 @@ export {
   type DepartmentListData,
   type DepartmentParams,
   deleteDepartment,
+  fetchAllDepartments,
   fetchDepartments,
   updateDepartment,
 } from "./departments.api";

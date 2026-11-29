@@ -19,6 +19,7 @@ export {
 
 // Department hooks
 export {
+  useAllDepartments,
   useCreateDepartment,
   useDeleteDepartment,
   useDepartments,

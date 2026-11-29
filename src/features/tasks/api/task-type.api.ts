@@ -1,5 +1,6 @@
 import { apiClient } from "@/api";
 import { endpoints } from "@/api/endpoints";
+import { fetchAllPages } from "@/lib/fetch-all-pages";
 import {
   type CreateTaskTypeInput,
   MutationResponseSchema,
@@ -51,6 +52,15 @@ export async function fetchTaskTypes(
       data: [],
       pagination: { count: 0, totalPages: 1, isNext: false, isPrev: false },
     }
+  );
+}
+
+/** Every task type matching the search, fetched 100 rows at a time (for the CSV export). */
+export async function fetchAllTaskTypes(
+  params: Omit<TaskTypeParams, "page" | "perPage">,
+): Promise<TaskTypeData[]> {
+  return fetchAllPages((page, perPage) =>
+    fetchTaskTypes({ ...params, page, perPage }),
   );
 }
 
