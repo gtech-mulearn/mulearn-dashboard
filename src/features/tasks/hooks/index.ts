@@ -1,5 +1,6 @@
 export { useTaskLevels } from "./use-task-levels";
 export {
+  useAllTaskTypes,
   useCreateTaskType,
   useDeleteTaskType,
   useTaskTypes,

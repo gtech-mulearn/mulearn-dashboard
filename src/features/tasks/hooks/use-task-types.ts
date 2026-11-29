@@ -4,11 +4,13 @@ import { getApiResponseError } from "@/hooks/use-get-error";
 import {
   createTaskType,
   deleteTaskType,
+  fetchAllTaskTypes,
   fetchTaskTypes,
   type TaskTypeParams,
   updateTaskType,
 } from "../api/task-type.api";
 import type { UpdateTaskTypeInput } from "../schemas/task-type.schema";
+import { taskTypeKeys } from "./query-keys";
 import { useTaskQueryErrorToast } from "./task-error";
 
 export const useTaskTypes = (
@@ -19,6 +21,24 @@ export const useTaskTypes = (
     queryKey: ["task-types", params],
     queryFn: () => fetchTaskTypes(params),
     placeholderData: (prev) => prev,
+    ...options,
+  });
+
+  useTaskQueryErrorToast(query.error, "Failed to load task types.");
+  return query;
+};
+
+/**
+ * Every task type matching the search, for the CSV export (run with `enabled: false` and
+ * `refetch()`). Pages 100 rows at a time.
+ */
+export const useAllTaskTypes = (
+  params: Omit<TaskTypeParams, "page" | "perPage">,
+  options?: { enabled?: boolean },
+) => {
+  const query = useQuery({
+    queryKey: taskTypeKeys.allRows(params),
+    queryFn: () => fetchAllTaskTypes(params),
     ...options,
   });
 

@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useDebounce } from "@/hooks/use-debounce";
 import {
+  useAllTaskTypes,
   useCreateTaskType,
   useDeleteTaskType,
   useTaskTypes,
@@ -34,13 +35,9 @@ export default function TaskTypeView() {
     sortBy: sort,
   });
 
-  const { refetch: refetchCsv } = useTaskTypes(
-    {
-      page: 1,
-      perPage: 1000,
-      search: debouncedSearch,
-      sortBy: sort,
-    },
+  // CSV fetch (lazy): every matching task type, 100 rows per request
+  const { refetch: refetchCsv } = useAllTaskTypes(
+    { search: debouncedSearch, sortBy: sort },
     { enabled: false },
   );
 
@@ -136,9 +133,9 @@ export default function TaskTypeView() {
   const handleCsvDownload = async () => {
     setIsCsvDownloading(true);
     try {
-      // Fetch up to 1000 items matching current search and sort
+      // Fetch every item matching current search and sort
       const { data: allData } = await refetchCsv();
-      if (!allData?.data) {
+      if (!allData) {
         // Fetch failure is surfaced by useTaskQueryErrorToast inside useTaskTypes
         return;
       }
@@ -152,7 +149,7 @@ export default function TaskTypeView() {
       ];
       const csvRows = [
         headers.join(","),
-        ...allData.data.map((item) =>
+        ...allData.map((item) =>
           [
             `"${item.title.replace(/"/g, '""')}"`,
             `"${item.updated_at}"`,
