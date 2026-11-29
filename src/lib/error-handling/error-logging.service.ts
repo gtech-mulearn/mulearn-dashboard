@@ -1,44 +1,8 @@
-export interface ErrorLogContext {
-  componentStack?: string;
-  digest?: string;
-  [key: string]: unknown;
-}
+import { scrubPII } from "./scrub";
+import { isErrorReportingEnabled, SentryLogger } from "./sentry";
+import type { ErrorLogContext, LoggerAdapter } from "./types";
 
-export interface LoggerAdapter {
-  log(error: Error, context?: ErrorLogContext): void;
-}
-
-const PII_KEYS = new Set([
-  "email",
-  "password",
-  "phone",
-  "address",
-  "ssn",
-  "token",
-  "accessToken",
-  "refreshToken",
-  "authorization",
-  "cookie",
-  "secret",
-  "creditCard",
-  "cardNumber",
-]);
-
-function scrubPII(context: ErrorLogContext): ErrorLogContext {
-  const cleaned: ErrorLogContext = {};
-  for (const [key, value] of Object.entries(context)) {
-    if (PII_KEYS.has(key.toLowerCase()) || PII_KEYS.has(key)) {
-      cleaned[key] = "[REDACTED]";
-    } else if (typeof value === "string" && /\S+@\S+\.\S+/.test(value)) {
-      cleaned[key] = "[REDACTED_EMAIL]";
-    } else if (value && typeof value === "object" && !Array.isArray(value)) {
-      cleaned[key] = scrubPII(value as ErrorLogContext);
-    } else {
-      cleaned[key] = value;
-    }
-  }
-  return cleaned;
-}
+export type { ErrorLogContext, LoggerAdapter } from "./types";
 
 class ConsoleLogger implements LoggerAdapter {
   log(error: Error, context?: ErrorLogContext): void {
@@ -64,6 +28,7 @@ class ErrorLoggingService {
 
   private constructor() {
     this.registerAdapter(new ConsoleLogger());
+    if (isErrorReportingEnabled()) this.registerAdapter(new SentryLogger());
   }
 
   public static getInstance(): ErrorLoggingService {

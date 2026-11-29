@@ -1,6 +1,9 @@
 // src/api/errors.ts
 // Shared API error utilities used by both client-side and server-side API gateways.
 
+import { errorLogger } from "@/lib/error-handling/error-logging.service";
+import { scrubUrl } from "@/lib/error-handling/scrub-url";
+
 /** What the backend's envelope adds to an error (backend issue 0019). All optional. */
 export interface ApiErrorDetails {
   /** A stable error code clients can branch on, such as `validation_error`. */
@@ -137,19 +140,38 @@ export async function toApiError(
   return error;
 }
 
+/** Share of schema mismatches reported to the error-logging service (issue 0026). */
+export const SCHEMA_MISMATCH_SAMPLE_RATE = 0.1;
+
+/** The dotted field paths of zod-style issues, never their values. */
+function issuePaths(issues: unknown): string[] {
+  if (!Array.isArray(issues)) return [];
+  const paths = issues.map((issue) => {
+    const path = isRecord(issue) && Array.isArray(issue.path) ? issue.path : [];
+    return path.length > 0 ? path.map(String).join(".") : "(root)";
+  });
+  return [...new Set(paths)];
+}
+
 /**
  * Log an API response/schema validation mismatch.
  *
- * Logged UNCONDITIONALLY (including production) so silent backend shape drift is
- * visible in monitoring instead of being swallowed in dev-only branches. The
- * gateways still return the raw payload by default (lenient), but callers can
- * opt into strict mode (`strictSchema: true`) to turn a mismatch into an
- * `ApiError`. See src/api/client.ts / server.ts.
+ * In development the full issues go to the console. Everywhere, a 10% sample is reported to the
+ * error-logging service with the endpoint (no query string, ids replaced) and the failing field
+ * paths, never the values, so silent backend shape drift shows up in error reports. The gateways
+ * still return the raw payload by default (lenient), but callers can opt into strict mode
+ * (`strictSchema: true`) to turn a mismatch into an `ApiError`. See src/api/client.ts / server.ts.
  */
 export function logSchemaMismatch(endpoint: string, issues: unknown): void {
   if (process.env.NODE_ENV === "development") {
     console.error(`⚠️ API schema mismatch [${endpoint}]`, issues);
   }
+  if (Math.random() >= SCHEMA_MISMATCH_SAMPLE_RATE) return;
+  const safeEndpoint = scrubUrl(endpoint);
+  errorLogger.logError(new Error(`API schema mismatch: ${safeEndpoint}`), {
+    endpoint: safeEndpoint,
+    fields: issuePaths(issues),
+  });
 }
 
 /**

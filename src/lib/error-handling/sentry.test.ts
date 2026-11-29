@@ -1,0 +1,258 @@
+import type { Breadcrumb, ErrorEvent } from "@sentry/nextjs";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+
+const sentry = vi.hoisted(() => ({
+  init: vi.fn(),
+  captureException: vi.fn(),
+}));
+vi.mock("@sentry/nextjs", () => sentry);
+
+const DSN = "https://public@o0.ingest.sentry.invalid/1";
+
+/** A fresh copy of the modules, so the logger singleton sees the env stubbed by the test. */
+async function load() {
+  vi.resetModules();
+  const service = await import("./error-logging.service");
+  const adapter = await import("./sentry");
+  const client = await import("./sentry-client");
+  return { ...service, ...adapter, ...client };
+}
+
+beforeEach(() => {
+  sentry.init.mockReset();
+  sentry.captureException.mockReset();
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  vi.spyOn(console, "group").mockImplementation(() => {});
+  vi.spyOn(console, "table").mockImplementation(() => {});
+  vi.spyOn(console, "groupEnd").mockImplementation(() => {});
+});
+
+afterEach(() => {
+  vi.unstubAllEnvs();
+  vi.restoreAllMocks();
+});
+
+describe("with NEXT_PUBLIC_SENTRY_DSN unset", () => {
+  it.each([
+    undefined,
+    "",
+  ])("never loads or calls Sentry (DSN %j)", async (value) => {
+    vi.stubEnv("NEXT_PUBLIC_SENTRY_DSN", value);
+    const { errorLogger, initErrorReporting, isErrorReportingEnabled } =
+      await load();
+
+    expect(isErrorReportingEnabled()).toBe(false);
+    await initErrorReporting();
+    errorLogger.logError(new Error("boom"), { email: "a@b.co" });
+    await new Promise((resolve) => setTimeout(resolve, 0));
+
+    expect(sentry.init).not.toHaveBeenCalled();
+    expect(sentry.captureException).not.toHaveBeenCalled();
+  });
+});
+
+describe("with NEXT_PUBLIC_SENTRY_DSN set", () => {
+  beforeEach(() => {
+    vi.stubEnv("NEXT_PUBLIC_SENTRY_DSN", DSN);
+  });
+
+  it("initialises once, reporting errors only, with no trace headers", async () => {
+    const { initErrorReporting } = await load();
+
+    await initErrorReporting();
+    await initErrorReporting();
+
+    expect(sentry.init).toHaveBeenCalledTimes(1);
+    const options = sentry.init.mock.calls[0][0];
+    expect(options.dsn).toBe(DSN);
+    expect(options.dataCollection).toEqual({
+      userInfo: false,
+      cookies: false,
+      httpHeaders: false,
+      httpBodies: [],
+      urlQueryParams: false,
+    });
+    // An empty list means no backend call gets a sentry-trace or baggage header.
+    expect(options.tracePropagationTargets).toEqual([]);
+    expect(options.tracesSampleRate).toBeUndefined();
+    expect(options.tracesSampler).toBeUndefined();
+    expect(options.replaysSessionSampleRate).toBeUndefined();
+    expect(options.replaysOnErrorSampleRate).toBeUndefined();
+
+    const kept = options
+      .integrations(
+        [
+          "BrowserTracing",
+          "BrowserSession",
+          "Console",
+          "Replay",
+          "GlobalHandlers",
+          "Breadcrumbs",
+          "LinkedErrors",
+        ].map((name) => ({ name })),
+      )
+      .map((i: { name: string }) => i.name);
+    expect(kept).toEqual(["GlobalHandlers", "Breadcrumbs", "LinkedErrors"]);
+  });
+
+  it("reports a logged error without personal fields", async () => {
+    const { errorLogger } = await load();
+    const error = new Error("boom");
+
+    errorLogger.logError(error, {
+      componentStack: "at Page",
+      email: "a@b.co",
+      profile: { phone: "9876543210", name: "x" },
+    });
+
+    await vi.waitFor(() =>
+      expect(sentry.captureException).toHaveBeenCalledTimes(1),
+    );
+    const [reported, hint] = sentry.captureException.mock.calls[0];
+    expect(reported).toBe(error);
+    expect(hint.contexts.details).toEqual({
+      componentStack: "at Page",
+      email: "[REDACTED]",
+      profile: { phone: "[REDACTED]", name: "x" },
+    });
+    expect(JSON.stringify(hint)).not.toContain("a@b.co");
+    expect(JSON.stringify(hint)).not.toContain("9876543210");
+  });
+
+  it("stays inert on the server even with the DSN set", async () => {
+    const { isErrorReportingEnabled } = await load();
+    vi.stubGlobal("window", undefined);
+    try {
+      expect(isErrorReportingEnabled()).toBe(false);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+});
+
+describe("scrubEvent", () => {
+  it("drops bodies, cookies, headers and the user, and strips URLs", async () => {
+    const { scrubEvent } = await load();
+    const event = {
+      message: "failed for a@b.co",
+      request: {
+        url: "https://app.mulearn.org/profile/jane@mulearn?tab=karma",
+        query_string: "tab=karma",
+        data: { password: "p" },
+        cookies: { sessionid: "s" },
+        headers: { Authorization: "Bearer t", Referer: "https://x/?q=1" },
+        env: { REMOTE_ADDR: "1.2.3.4" },
+      },
+      user: { email: "a@b.co", ip_address: "1.2.3.4" },
+      extra: { token: "t", note: "a@b.co" },
+      contexts: { details: { refreshToken: "r", ok: true } },
+      tags: { email: "a@b.co", route: "/x" },
+      exception: {
+        values: [{ type: "Error", value: "User a@b.co exists" }],
+      },
+      breadcrumbs: [
+        { category: "console", message: "a@b.co" },
+        { category: "fetch", data: { url: "/api/v1/x/?email=a@b.co" } },
+      ],
+    } as unknown as ErrorEvent;
+
+    const scrubbed = scrubEvent(event) as ErrorEvent;
+
+    expect(scrubbed.request).toEqual({
+      url: "https://app.mulearn.org/profile/:id",
+    });
+    expect(scrubbed.user).toBeUndefined();
+    expect(scrubbed.extra).toEqual({
+      token: "[REDACTED]",
+      note: "[REDACTED_EMAIL]",
+    });
+    expect(scrubbed.contexts).toEqual({
+      details: { refreshToken: "[REDACTED]", ok: true },
+    });
+    expect(scrubbed.tags).toEqual({ email: "[REDACTED]", route: "/x" });
+    expect(scrubbed.message).toBe("failed for [REDACTED_EMAIL]");
+    expect(scrubbed.exception?.values?.[0].value).toBe(
+      "User [REDACTED_EMAIL] exists",
+    );
+    expect(scrubbed.breadcrumbs).toEqual([
+      { category: "fetch", data: { url: "/api/v1/x/" } },
+    ]);
+    const text = JSON.stringify(scrubbed);
+    for (const secret of [
+      "a@b.co",
+      "Bearer",
+      "sessionid",
+      "1.2.3.4",
+      "karma",
+    ]) {
+      expect(text).not.toContain(secret);
+    }
+  });
+});
+
+describe("scrubBreadcrumb", () => {
+  it("drops console breadcrumbs", async () => {
+    const { scrubBreadcrumb } = await load();
+    expect(scrubBreadcrumb({ category: "console", message: "hi" })).toBeNull();
+  });
+
+  it("strips query strings and ids from fetch, xhr and navigation breadcrumbs", async () => {
+    const { scrubBreadcrumb } = await load();
+
+    expect(
+      scrubBreadcrumb({
+        category: "fetch",
+        data: {
+          url: "https://api.invalid/api/v1/dashboard/user/reset-password/aB3xY9zQ/?email=a@b.co",
+          method: "GET",
+          status_code: 400,
+        },
+      }),
+    ).toEqual({
+      category: "fetch",
+      data: {
+        url: "https://api.invalid/api/v1/dashboard/user/reset-password/:id/",
+        method: "GET",
+        status_code: 400,
+      },
+    });
+    expect(
+      scrubBreadcrumb({
+        category: "xhr",
+        data: { url: "/api/v1/x/?q=1" },
+      }),
+    ).toEqual({ category: "xhr", data: { url: "/api/v1/x/" } });
+    expect(
+      scrubBreadcrumb({
+        category: "navigation",
+        data: { from: "/login?next=/a", to: "/profile/jane@mulearn?tab=1" },
+      }),
+    ).toEqual({
+      category: "navigation",
+      data: { from: "/login", to: "/profile/:id" },
+    });
+  });
+
+  it("redacts personal data from other breadcrumbs' messages", async () => {
+    const { scrubBreadcrumb } = await load();
+    const crumb: Breadcrumb = {
+      category: "ui.click",
+      message: "button for a@b.co",
+    };
+    expect(scrubBreadcrumb(crumb)).toEqual({
+      category: "ui.click",
+      message: "button for [REDACTED_EMAIL]",
+    });
+  });
+});
+
+describe("redactText", () => {
+  it("removes emails and phone-length digit runs from free text", async () => {
+    const { redactText } = await load();
+    expect(
+      redactText("User a.b@c.org with phone +91 9876543210 already exists"),
+    ).toBe(
+      "User [REDACTED_EMAIL] with phone +[REDACTED_NUMBER] already exists",
+    );
+  });
+});
