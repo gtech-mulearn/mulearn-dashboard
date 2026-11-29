@@ -10,12 +10,13 @@
 import { type ReactNode, Suspense } from "react";
 import { UnauthorizedHandler } from "@/components/auth";
 import { AppSidebar } from "@/components/dashboard/app-sidebar";
-import { AppTopbar } from "@/components/dashboard/app-topbar";
 import { DashboardOverlays } from "@/components/dashboard/dashboard-overlays";
 import { DashboardSidebarProvider } from "@/components/dashboard/sidebar-provider";
 import { DashboardContent } from "@/components/layout/dashboard-content";
 import { getTourState } from "@/features/tour";
 import { getLatestChangelogEntry, shouldShowWhatsNew } from "@/lib/whats-new";
+import { DashboardShellData } from "./dashboard-shell-data";
+import { DashboardTopbar } from "./dashboard-topbar";
 import { OnboardingGuard } from "./onboarding-guard";
 import {
   dismissWhatsNew,
@@ -44,18 +45,21 @@ export default async function DashboardLayout({
         <UnauthorizedHandler />
       </Suspense>
       <DashboardSidebarProvider>
-        <main className="min-h-screen bg-muted/40">
-          <AppTopbar />
-          <AppSidebar />
-          <DashboardContent>{children}</DashboardContent>
-          <DashboardOverlays
-            entry={entry}
-            whatsNewOpen={shouldShow}
-            onWhatsNewSeen={markWhatsNewSeen}
-            onWhatsNewDismiss={dismissWhatsNew}
-            tourInitialState={tourState}
-          />
-        </main>
+        {/* Company and mentor data for the shell; the tour in DashboardOverlays reads it too. */}
+        <DashboardShellData>
+          <main className="min-h-screen bg-muted/40">
+            <DashboardTopbar />
+            <AppSidebar />
+            <DashboardContent>{children}</DashboardContent>
+            <DashboardOverlays
+              entry={entry}
+              whatsNewOpen={shouldShow}
+              onWhatsNewSeen={markWhatsNewSeen}
+              onWhatsNewDismiss={dismissWhatsNew}
+              tourInitialState={tourState}
+            />
+          </main>
+        </DashboardShellData>
       </DashboardSidebarProvider>
     </OnboardingGuard>
   );

@@ -4,7 +4,7 @@ import { LogOut, Settings, UserRound } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { useTheme } from "next-themes";
-import { useCallback, useEffect, useState } from "react";
+import { type ReactNode, useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { ThemeToggle } from "@/app/theme-toggle";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
@@ -19,17 +19,13 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { SidebarTrigger } from "@/components/ui/sidebar";
 import { Skeleton } from "@/components/ui/skeleton";
-import { useCompanyProfile } from "@/features/company-jobs/hooks";
-// Direct import, listed in scripts/allowlists/feature-imports.txt: the topbar
-// is a shared layer, which may not import a feature at all, even through its
-// index (docs/architecture/04-module-rules.md, rule 4).
-import { PersonaSwitcher } from "@/features/mentor/components/persona-switcher";
 import { GameProgressBar } from "@/features/mujourney/components/GameProgressBar";
 import { NotificationPopover } from "@/features/notification";
 import { ReplayPageTourButton } from "@/features/tour/components/replay-page-tour-button";
 import { announceSignedOut, authStore, ROLES } from "@/lib/auth";
 import { useUserInfo } from "@/lib/auth/use-user-info";
 import { useUIStore } from "@/stores/ui-store";
+import { useShellData } from "./shell-data";
 
 function getInitials(name: string) {
   return name
@@ -40,7 +36,16 @@ function getInitials(name: string) {
     .toUpperCase();
 }
 
-export function AppTopbar() {
+interface AppTopbarProps {
+  /**
+   * The mentor persona switcher, shown to Mentors. The dashboard layout passes
+   * it in: the topbar is a shared layer and may not import the mentor feature
+   * (docs/architecture/04-module-rules.md, rule 4).
+   */
+  personaSwitcher?: ReactNode;
+}
+
+export function AppTopbar({ personaSwitcher }: AppTopbarProps) {
   const [mounted, setMounted] = useState(false);
   const [isLogoutDialogOpen, setIsLogoutDialogOpen] = useState(false);
   const { data, isLoading, dataUpdatedAt } = useUserInfo();
@@ -70,11 +75,11 @@ export function AppTopbar() {
   }, []);
 
   // Company accounts: show the company profile (name + logo) in the topbar,
-  // not the logged-in creator's personal details. Gated so the company
-  // profile is only fetched for users with the Company role.
+  // not the logged-in creator's personal details. The dashboard layout fetches
+  // the company profile for users with the Company role only (see ./shell-data).
   const isCompany = data?.roles?.includes(ROLES.COMPANY) ?? false;
   const isMentor = data?.roles?.includes(ROLES.MENTOR) ?? false;
-  const { profile: companyProfile } = useCompanyProfile({ enabled: isCompany });
+  const { companyProfile } = useShellData();
 
   const displayName =
     isCompany && companyProfile?.name ? companyProfile.name : data?.full_name;
@@ -111,7 +116,7 @@ export function AppTopbar() {
         <div className="hidden md:flex">
           <GameProgressBar />
         </div>
-        {mounted && isMentor && <PersonaSwitcher />}
+        {mounted && isMentor && personaSwitcher}
         <ThemeToggle />
         {/* Signed-in users only: its queries are private, and a 401 for a
             visitor on a public page would redirect them to /login. */}

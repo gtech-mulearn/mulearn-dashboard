@@ -23,18 +23,13 @@ import {
   useSidebar,
 } from "@/components/ui/sidebar";
 import { VersionBadge } from "@/components/ui/version-badge";
-// Direct imports, listed in scripts/allowlists/feature-imports.txt: the sidebar
-// is a shared layer, which may not import a feature at all, even through its
-// index (docs/architecture/04-module-rules.md, rule 4). They stay until the
-// shell gets its company data from the dashboard layout.
-import { useCompanyAccess } from "@/features/company-jobs/hooks/use-company-access";
-import { useCompanyProfile } from "@/features/company-jobs/hooks/use-company-profile";
 import { ReplayTourButton } from "@/features/tour";
 import { useFilteredNav } from "@/hooks/use-filtered-nav";
 import { announceSignedOut, authStore } from "@/lib/auth";
 import { isCompanyFeatureItem, type NavItem } from "@/lib/nav-config";
 import { cn } from "@/lib/utils";
 import { useUIStore } from "@/stores/ui-store";
+import { useShellData } from "./shell-data";
 
 export function AppSidebar() {
   const pathname = usePathname();
@@ -46,12 +41,10 @@ export function AppSidebar() {
   const isCollapsed = state === "collapsed";
 
   // Only an owner's company can be unverified: co-admin and company-mentor
-  // access exists for verified companies only.
-  const { role: companyRole } = useCompanyAccess();
-  const isCompanyOwner = companyRole === "owner";
-  const { profile: companyProfile } = useCompanyProfile({
-    enabled: isCompanyOwner,
-  });
+  // access exists for verified companies only. The dashboard layout provides
+  // the company data (see ./shell-data), fetching the profile for owners only.
+  const { companyAccess, companyProfile } = useShellData();
+  const isCompanyOwner = companyAccess === "owner";
   const isCompanyUnverified =
     !!companyProfile && companyProfile.status !== "verified";
 
