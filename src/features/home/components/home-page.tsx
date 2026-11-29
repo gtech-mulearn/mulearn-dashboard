@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { SectionErrorBoundary } from "@/components/layout/section-error-boundary";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useUserInfo } from "@/features/auth";
 import { usePermissions } from "@/hooks/use-permissions";
@@ -110,7 +111,9 @@ export function HomePage() {
 
   return (
     <div className="space-y-5">
-      <VerificationStatusBanner roles={userInfo?.roles ?? []} />
+      <SectionErrorBoundary name="verification-banner">
+        <VerificationStatusBanner roles={userInfo?.roles ?? []} />
+      </SectionErrorBoundary>
       {isDualRole && (
         <DualRoleToggle view={dualView} onChange={setDualView} roles={roles} />
       )}

@@ -2,6 +2,7 @@
 
 import { format } from "date-fns";
 import { useState } from "react";
+import { SectionErrorBoundary } from "@/components/layout/section-error-boundary";
 import { useUserInfo, useUserProfile } from "@/features/auth";
 import { useDashboardInterestGroups } from "@/features/interest-groups";
 import { useDashboardCalendar, useLearnerHomeSummary } from "../hooks";
@@ -37,41 +38,55 @@ export function MuLearnerHome() {
     <div className="space-y-5">
       {/* Desktop: Quick Actions at the top */}
       <div className="hidden lg:block">
-        <QuickActionRow circleCount={circleCount} jobCount={jobCount} />
+        <SectionErrorBoundary name="quick-actions">
+          <QuickActionRow circleCount={circleCount} jobCount={jobCount} />
+        </SectionErrorBoundary>
       </div>
 
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-[1fr_296px]">
         <div className="space-y-5">
-          <HeroCard
-            name={displayName}
-            karma={summary?.stats.total_karma ?? 0}
-            rank={rank}
-            activeCircles={circleCount}
-            streakDays={summary?.stats.streak_days ?? 0}
-          />
+          <SectionErrorBoundary name="hero">
+            <HeroCard
+              name={displayName}
+              karma={summary?.stats.total_karma ?? 0}
+              rank={rank}
+              activeCircles={circleCount}
+              streakDays={summary?.stats.streak_days ?? 0}
+            />
+          </SectionErrorBoundary>
 
           {/* Mobile: Quick Actions directly below HeroCard */}
           <div className="block lg:hidden">
-            <QuickActionRow circleCount={circleCount} jobCount={jobCount} />
+            <SectionErrorBoundary name="quick-actions">
+              <QuickActionRow circleCount={circleCount} jobCount={jobCount} />
+            </SectionErrorBoundary>
           </div>
 
           <div className="grid grid-cols-1 gap-5 lg:grid-cols-[3fr_2fr]">
-            <LearningCirclesCard
-              userInterestGroups={userProfile?.interest_groups}
-            />
-            <InterestGroupsCard groups={groups} isLoading={loadingGroups} />
+            <SectionErrorBoundary name="learning-circles">
+              <LearningCirclesCard
+                userInterestGroups={userProfile?.interest_groups}
+              />
+            </SectionErrorBoundary>
+            <SectionErrorBoundary name="interest-groups">
+              <InterestGroupsCard groups={groups} isLoading={loadingGroups} />
+            </SectionErrorBoundary>
           </div>
         </div>
         {/* Right column: Calendar + Top Performers */}
         <div className="self-start lg:sticky lg:top-5 space-y-5">
           <div className="hidden lg:block">
-            <EventCalendarCard
-              events={flattenDashboardCalendar(calendarData)}
-              isLoading={loadingCalendar}
-              onMonthChange={setCalendarMonth}
-            />
+            <SectionErrorBoundary name="event-calendar">
+              <EventCalendarCard
+                events={flattenDashboardCalendar(calendarData)}
+                isLoading={loadingCalendar}
+                onMonthChange={setCalendarMonth}
+              />
+            </SectionErrorBoundary>
           </div>
-          <KarmaEarnersCard />
+          <SectionErrorBoundary name="karma-earners">
+            <KarmaEarnersCard />
+          </SectionErrorBoundary>
         </div>
       </div>
     </div>

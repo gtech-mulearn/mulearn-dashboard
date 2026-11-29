@@ -14,6 +14,7 @@ import { useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 
+import { SectionErrorBoundary } from "@/components/layout/section-error-boundary";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -405,10 +406,12 @@ export function MentorHome() {
 
   return (
     <div className="space-y-5">
-      <MentorHeroCard
-        nextSession={nextSessionForHero}
-        isVerified={isVerified}
-      />
+      <SectionErrorBoundary name="mentor-hero">
+        <MentorHeroCard
+          nextSession={nextSessionForHero}
+          isVerified={isVerified}
+        />
+      </SectionErrorBoundary>
 
       {application?.pendingApplication && (
         <div
@@ -424,20 +427,26 @@ export function MentorHome() {
         </div>
       )}
 
-      <MentorStatCards
-        statCards={statCards}
-        isLoading={overviewLoading || sessionsLoading}
-      />
+      <SectionErrorBoundary name="mentor-stats">
+        <MentorStatCards
+          statCards={statCards}
+          isLoading={overviewLoading || sessionsLoading}
+        />
+      </SectionErrorBoundary>
 
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
-        <UpcomingSessionsCard
-          sessions={upcomingSessions}
-          isLoading={sessionsLoading}
-        />
-        <SessionRequestsCard
-          sessions={pendingGlobalSessions}
-          isLoading={sessionsLoading}
-        />
+        <SectionErrorBoundary name="upcoming-sessions">
+          <UpcomingSessionsCard
+            sessions={upcomingSessions}
+            isLoading={sessionsLoading}
+          />
+        </SectionErrorBoundary>
+        <SectionErrorBoundary name="session-requests">
+          <SessionRequestsCard
+            sessions={pendingGlobalSessions}
+            isLoading={sessionsLoading}
+          />
+        </SectionErrorBoundary>
       </div>
 
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-2">
@@ -475,92 +484,98 @@ export function MentorHome() {
             </CardContent>
           </Card>
         </Link>
-        <EventCalendarCard
-          events={flattenDashboardCalendar(calendarData)}
-          isLoading={loadingCalendar}
-          onMonthChange={setCalendarMonth}
-        />
+        <SectionErrorBoundary name="event-calendar">
+          <EventCalendarCard
+            events={flattenDashboardCalendar(calendarData)}
+            isLoading={loadingCalendar}
+            onMonthChange={setCalendarMonth}
+          />
+        </SectionErrorBoundary>
       </div>
 
       {/* Weekly Availability */}
-      <Card
-        id="weekly-availability"
-        className="rounded-2xl border bg-card shadow-sm scroll-mt-20"
-      >
-        <CardHeader className="flex-row items-center justify-between px-5 py-4">
-          <div className="flex items-center gap-2.5">
-            <div className="flex size-9 items-center justify-center rounded-xl bg-primary/10">
-              <CalendarCheck2 className="size-4 text-primary" />
-            </div>
-            <div>
-              <CardTitle className="text-base font-bold text-foreground">
-                Weekly Availability
-              </CardTitle>
-              <p className="text-[11px] text-muted-foreground">
-                Set the hours you&apos;re open for sessions each week
-              </p>
-            </div>
-          </div>
-          {isDirty && (
-            <div className="flex items-center gap-2">
-              <Button
-                type="button"
-                variant="ghost"
-                size="sm"
-                onClick={handleDiscard}
-                disabled={isSaving}
-                className="rounded-full px-3 text-muted-foreground cursor-pointer"
-              >
-                Discard
-              </Button>
-              <Button
-                type="button"
-                size="sm"
-                onClick={handleSave}
-                disabled={isSaving || hasOverlap}
-                title={
-                  hasOverlap ? "Resolve overlapping slots to save" : undefined
-                }
-                className="rounded-full px-4 cursor-pointer"
-              >
-                {isSaving && (
-                  <Loader2 className="mr-1.5 size-3.5 animate-spin" />
-                )}
-                Save changes
-              </Button>
-            </div>
-          )}
-        </CardHeader>
-        <CardContent className="px-5 pb-5 pt-0">
-          {schedLoading ? (
-            <div className="grid grid-cols-2 gap-2 md:grid-cols-7">
-              {["mon", "tue", "wed", "thu", "fri", "sat", "sun"].map(
-                (d, index) => (
-                  <div
-                    key={d}
-                    className={`h-20 animate-pulse rounded-2xl border bg-muted ${index >= 2 ? "hidden md:block" : ""}`}
-                  />
-                ),
-              )}
-            </div>
-          ) : (
-            <>
-              <AvailabilitySlotPicker
-                value={localSchedule}
-                onChange={setLocalSchedule}
-                disabled={isSaving}
-              />
-              {hasOverlap && (
-                <p className="mt-3 text-xs font-medium text-destructive">
-                  Some slots overlap. Adjust the highlighted times to save.
+      <SectionErrorBoundary name="weekly-availability">
+        <Card
+          id="weekly-availability"
+          className="rounded-2xl border bg-card shadow-sm scroll-mt-20"
+        >
+          <CardHeader className="flex-row items-center justify-between px-5 py-4">
+            <div className="flex items-center gap-2.5">
+              <div className="flex size-9 items-center justify-center rounded-xl bg-primary/10">
+                <CalendarCheck2 className="size-4 text-primary" />
+              </div>
+              <div>
+                <CardTitle className="text-base font-bold text-foreground">
+                  Weekly Availability
+                </CardTitle>
+                <p className="text-[11px] text-muted-foreground">
+                  Set the hours you&apos;re open for sessions each week
                 </p>
-              )}
-            </>
-          )}
-        </CardContent>
-      </Card>
+              </div>
+            </div>
+            {isDirty && (
+              <div className="flex items-center gap-2">
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  onClick={handleDiscard}
+                  disabled={isSaving}
+                  className="rounded-full px-3 text-muted-foreground cursor-pointer"
+                >
+                  Discard
+                </Button>
+                <Button
+                  type="button"
+                  size="sm"
+                  onClick={handleSave}
+                  disabled={isSaving || hasOverlap}
+                  title={
+                    hasOverlap ? "Resolve overlapping slots to save" : undefined
+                  }
+                  className="rounded-full px-4 cursor-pointer"
+                >
+                  {isSaving && (
+                    <Loader2 className="mr-1.5 size-3.5 animate-spin" />
+                  )}
+                  Save changes
+                </Button>
+              </div>
+            )}
+          </CardHeader>
+          <CardContent className="px-5 pb-5 pt-0">
+            {schedLoading ? (
+              <div className="grid grid-cols-2 gap-2 md:grid-cols-7">
+                {["mon", "tue", "wed", "thu", "fri", "sat", "sun"].map(
+                  (d, index) => (
+                    <div
+                      key={d}
+                      className={`h-20 animate-pulse rounded-2xl border bg-muted ${index >= 2 ? "hidden md:block" : ""}`}
+                    />
+                  ),
+                )}
+              </div>
+            ) : (
+              <>
+                <AvailabilitySlotPicker
+                  value={localSchedule}
+                  onChange={setLocalSchedule}
+                  disabled={isSaving}
+                />
+                {hasOverlap && (
+                  <p className="mt-3 text-xs font-medium text-destructive">
+                    Some slots overlap. Adjust the highlighted times to save.
+                  </p>
+                )}
+              </>
+            )}
+          </CardContent>
+        </Card>
+      </SectionErrorBoundary>
 
-      <MyIgsCard />
+      <SectionErrorBoundary name="my-igs">
+        <MyIgsCard />
+      </SectionErrorBoundary>
     </div>
   );
 }

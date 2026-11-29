@@ -2,6 +2,7 @@
 
 import { format } from "date-fns";
 import { useState } from "react";
+import { SectionErrorBoundary } from "@/components/layout/section-error-boundary";
 import { useCompanyOnboardingStatus, useUserInfo } from "@/features/auth";
 import { useCompanyProfile, useJobs } from "@/features/company-jobs";
 import { ROLES } from "@/lib/auth";
@@ -47,29 +48,39 @@ export function CompanyHome() {
 
   return (
     <div className="space-y-5">
-      <CompanyHeroCard
-        jobsPosted={jobsPosted}
-        isLoading={jobsLoading || profileLoading}
-        isVerified={isVerified}
-      />
-      <CompanyStatCards
-        quickStats={quickStats}
-        isLoading={summaryLoading}
-        isVerified={isVerified}
-      />
+      <SectionErrorBoundary name="company-hero">
+        <CompanyHeroCard
+          jobsPosted={jobsPosted}
+          isLoading={jobsLoading || profileLoading}
+          isVerified={isVerified}
+        />
+      </SectionErrorBoundary>
+      <SectionErrorBoundary name="company-stats">
+        <CompanyStatCards
+          quickStats={quickStats}
+          isLoading={summaryLoading}
+          isVerified={isVerified}
+        />
+      </SectionErrorBoundary>
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-[1fr_296px]">
-        <ActiveJobListingsCard isVerified={isVerified} />
+        <SectionErrorBoundary name="job-listings">
+          <ActiveJobListingsCard isVerified={isVerified} />
+        </SectionErrorBoundary>
         <div className="space-y-5">
-          <EventCalendarCard
-            events={flattenDashboardCalendar(calendarData)}
-            isLoading={loadingCalendar}
-            onMonthChange={setCalendarMonth}
-          />
-          <TalentPoolCard
-            talentPool={summary?.talent_pool}
-            isLoading={summaryLoading}
-            isVerified={isVerified}
-          />
+          <SectionErrorBoundary name="event-calendar">
+            <EventCalendarCard
+              events={flattenDashboardCalendar(calendarData)}
+              isLoading={loadingCalendar}
+              onMonthChange={setCalendarMonth}
+            />
+          </SectionErrorBoundary>
+          <SectionErrorBoundary name="talent-pool">
+            <TalentPoolCard
+              talentPool={summary?.talent_pool}
+              isLoading={summaryLoading}
+              isVerified={isVerified}
+            />
+          </SectionErrorBoundary>
         </div>
       </div>
     </div>

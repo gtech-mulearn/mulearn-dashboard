@@ -2,6 +2,7 @@
 
 import { format } from "date-fns";
 import { useState } from "react";
+import { SectionErrorBoundary } from "@/components/layout/section-error-boundary";
 import { WeeklyKarmaCard } from "@/features/campus/components";
 import {
   useCampusLeaderboard,
@@ -46,40 +47,54 @@ export function EnablerHome() {
 
   return (
     <div className="space-y-5">
-      <CampusStatCards
-        statCards={summary?.stat_cards}
-        isLoading={summaryLoading}
-      />
+      <SectionErrorBoundary name="campus-stats">
+        <CampusStatCards
+          statCards={summary?.stat_cards}
+          isLoading={summaryLoading}
+        />
+      </SectionErrorBoundary>
 
       <div className="grid grid-cols-1 gap-5 md:grid-cols-3">
-        <MemberFunnelCard
-          funnelData={summary?.member_funnel}
-          campusLabel={campusLabel}
-          isLoading={summaryLoading}
-        />
-        <EventCalendarCard
-          events={flattenDashboardCalendar(calendarData)}
-          isLoading={loadingCalendar}
-          onMonthChange={setCalendarMonth}
-        />
-        <CircleHealthCard
-          items={summary?.circle_health}
-          isLoading={summaryLoading}
-        />
+        <SectionErrorBoundary name="member-funnel">
+          <MemberFunnelCard
+            funnelData={summary?.member_funnel}
+            campusLabel={campusLabel}
+            isLoading={summaryLoading}
+          />
+        </SectionErrorBoundary>
+        <SectionErrorBoundary name="event-calendar">
+          <EventCalendarCard
+            events={flattenDashboardCalendar(calendarData)}
+            isLoading={loadingCalendar}
+            onMonthChange={setCalendarMonth}
+          />
+        </SectionErrorBoundary>
+        <SectionErrorBoundary name="circle-health">
+          <CircleHealthCard
+            items={summary?.circle_health}
+            isLoading={summaryLoading}
+          />
+        </SectionErrorBoundary>
       </div>
 
-      <WeeklyKarmaCard data={weeklyKarmaData} />
+      <SectionErrorBoundary name="weekly-karma">
+        <WeeklyKarmaCard data={weeklyKarmaData} />
+      </SectionErrorBoundary>
 
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-[3fr_2fr]">
-        <TopStudentsCard
-          items={leaderboardData?.items}
-          isLoading={loadingLeaderboard}
-          campusName={summary?.campus.college_name ?? overview?.collegeName}
-        />
-        <RecentActivityCard
-          items={summary?.recent_activity}
-          isLoading={summaryLoading}
-        />
+        <SectionErrorBoundary name="top-students">
+          <TopStudentsCard
+            items={leaderboardData?.items}
+            isLoading={loadingLeaderboard}
+            campusName={summary?.campus.college_name ?? overview?.collegeName}
+          />
+        </SectionErrorBoundary>
+        <SectionErrorBoundary name="recent-activity">
+          <RecentActivityCard
+            items={summary?.recent_activity}
+            isLoading={summaryLoading}
+          />
+        </SectionErrorBoundary>
       </div>
     </div>
   );
