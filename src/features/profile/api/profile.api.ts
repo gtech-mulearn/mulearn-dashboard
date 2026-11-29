@@ -217,18 +217,20 @@ export async function updateProfileImage(
   const rawData = await response.json().catch(() => null);
 
   if (!response.ok || rawData?.hasError) {
-    const errorMsg =
+    const backendMessage =
       rawData?.message?.general?.[0] ??
-      (typeof rawData?.message === "string" ? rawData?.message : null) ??
-      "An error occurred while updating profile image.";
+      (typeof rawData?.message === "string" ? rawData?.message : null);
 
+    // The backend's own message wins; without one, a 413 or 429 says why it failed.
     const error = await toApiError(
       response,
       endpoints.user.updateProfileImage,
-      {
-        data: rawData,
-        message: errorMsg,
-      },
+      backendMessage
+        ? { data: rawData, message: backendMessage }
+        : {
+            data: rawData,
+            fallback: "An error occurred while updating profile image.",
+          },
     );
     error.status = response.status || 400;
     throw error;
@@ -288,6 +290,7 @@ export async function uploadCoverPic(cover: File): Promise<string | null> {
         413,
         "Cover image is too large for the server. Please use a smaller file (under 5 MB).",
         rawData,
+        { kind: "upload_too_large", endpoint: endpoints.user.coverPic },
       );
     }
     const message =

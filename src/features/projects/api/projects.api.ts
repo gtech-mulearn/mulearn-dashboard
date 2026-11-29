@@ -1,6 +1,5 @@
 import { apiClient, authedFetch, toApiError } from "@/api/client";
 import { endpoints } from "@/api/endpoints";
-import { getApiResponseError } from "@/hooks/use-get-error";
 import {
   type AddMemberRequest,
   CommentMutationResponseSchema,
@@ -115,13 +114,15 @@ async function postMultipart(
     method,
     body: fd,
   });
-  const raw = await res.json();
+  // A proxy's 413 or 429 page isn't JSON: read it as no body, so it still becomes an ApiError.
+  const raw = await res.json().catch(() => null);
   if (!res.ok) {
-    const msg = getApiResponseError(raw, {
+    // parseApiError reads the backend's message; without one, a 413 or 429 says why it failed.
+    throw await toApiError(res, url, {
+      data: raw,
       fallback:
         "Something went wrong while saving the project. Please try again.",
     });
-    throw await toApiError(res, url, { data: raw, message: msg });
   }
   return ProjectDetailResponseSchema.parse(raw).response.Project;
 }
