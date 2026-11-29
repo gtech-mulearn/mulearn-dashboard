@@ -6,7 +6,9 @@ vi.mock("./refresh.client", () => ({
   refreshAccessToken: () => refreshAccessToken(),
 }));
 
-const { apiClient, ApiError } = await import("./client");
+const { apiClient, ApiError, authedFetch, toApiError } = await import(
+  "./client"
+);
 
 const RID = "req_0193a1b2c3d4e5f60718293a4b5c6d7e";
 
@@ -145,5 +147,266 @@ describe("apiClient errors", () => {
 
     expect(error.message).toBe("Event not found.");
     expect(error.code).toBeUndefined();
+  });
+});
+
+const MB = 1024 * 1024;
+
+/** A FormData whose files add up to `sizes` megabytes, one file per size. */
+function formWith(...sizes: number[]) {
+  const form = new FormData();
+  form.append("title", "Launch");
+  sizes.forEach((size, index) => {
+    form.append(
+      `file${index}`,
+      new File([new Uint8Array(size * MB)], `file${index}.png`, {
+        type: "image/png",
+      }),
+    );
+  });
+  return form;
+}
+
+const ok = () =>
+  json(200, {
+    hasError: false,
+    statusCode: 200,
+    message: { general: [] },
+    response: {},
+  });
+
+describe("upload size limit", () => {
+  it("refuses a 12 MB form through apiClient before fetch is called", async () => {
+    const error = (await apiClient
+      .post("/api/v1/dashboard/ig/create/", formWith(12), undefined, {
+        isFormData: true,
+      })
+      .catch((caught: unknown) => caught)) as InstanceType<typeof ApiError>;
+
+    expect(error).toBeInstanceOf(ApiError);
+    expect(error.status).toBe(413);
+    expect(error.kind).toBe("upload_too_large");
+    expect(error.message).toBe("This upload is too large (10 MB maximum)");
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(refreshAccessToken).not.toHaveBeenCalled();
+  });
+
+  it("counts every file in the form, not just the first", async () => {
+    const error = (await apiClient
+      .post("/api/v1/dashboard/ig/create/", formWith(4, 4, 4), undefined, {
+        isFormData: true,
+      })
+      .catch((caught: unknown) => caught)) as InstanceType<typeof ApiError>;
+
+    expect(error.kind).toBe("upload_too_large");
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("refuses a 12 MB form through authedFetch before fetch is called", async () => {
+    const error = (await authedFetch("/api/v1/dashboard/profile/cover/", {
+      method: "POST",
+      body: formWith(12),
+    }).catch((caught: unknown) => caught)) as InstanceType<typeof ApiError>;
+
+    expect(error).toBeInstanceOf(ApiError);
+    expect(error.status).toBe(413);
+    expect(error.kind).toBe("upload_too_large");
+    expect(error.message).toBe("This upload is too large (10 MB maximum)");
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(refreshAccessToken).not.toHaveBeenCalled();
+  });
+
+  it("sends a 9 MB form through apiClient", async () => {
+    fetchMock.mockResolvedValueOnce(ok());
+
+    await apiClient.post(
+      "/api/v1/dashboard/ig/create/",
+      formWith(9),
+      undefined,
+      {
+        isFormData: true,
+      },
+    );
+
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("sends a 9 MB form through authedFetch", async () => {
+    fetchMock.mockResolvedValueOnce(ok());
+
+    const res = await authedFetch("/api/v1/dashboard/profile/cover/", {
+      method: "POST",
+      body: formWith(9),
+    });
+
+    expect(res.status).toBe(200);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("gives a 413 from the server the same kind, without a retry", async () => {
+    // nginx answers a body over client_max_body_size with an HTML page, not an envelope.
+    fetchMock.mockResolvedValueOnce(
+      new Response("<html>413 Request Entity Too Large</html>", {
+        status: 413,
+        headers: { "Content-Type": "text/html" },
+      }),
+    );
+
+    const error = (await apiClient
+      .post("/api/v1/dashboard/ig/create/", formWith(1), undefined, {
+        isFormData: true,
+      })
+      .catch((caught: unknown) => caught)) as InstanceType<typeof ApiError>;
+
+    expect(error.status).toBe(413);
+    expect(error.kind).toBe("upload_too_large");
+    expect(error.message).toBe("This upload is too large (10 MB maximum)");
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("gives a 413 read through toApiError the same kind", async () => {
+    const error = await toApiError(
+      new Response("<html>413</html>", { status: 413 }),
+      "/api/v1/dashboard/profile/cover/",
+    );
+
+    expect(error.kind).toBe("upload_too_large");
+    expect(error.message).toBe("This upload is too large (10 MB maximum)");
+  });
+});
+
+describe("429 responses", () => {
+  const throttled = (headers: Record<string, string> = {}, body?: unknown) =>
+    new Response(body === undefined ? "" : JSON.stringify(body), {
+      status: 429,
+      headers: { "Content-Type": "application/json", ...headers },
+    });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("reads Retry-After in seconds", async () => {
+    fetchMock.mockResolvedValueOnce(throttled({ "Retry-After": "12" }));
+
+    const error = (await apiClient
+      .get("/api/v1/public/college/x/")
+      .catch((caught: unknown) => caught)) as InstanceType<typeof ApiError>;
+
+    expect(error.status).toBe(429);
+    expect(error.kind).toBe("rate_limited");
+    expect(error.retryAfter).toBe(12);
+    expect(error.message).toBe("Too many attempts, try again in 12 seconds");
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(refreshAccessToken).not.toHaveBeenCalled();
+  });
+
+  it("reads Retry-After as an HTTP date", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-11-29T10:00:00Z"));
+    fetchMock.mockResolvedValueOnce(
+      throttled({ "Retry-After": "Sun, 29 Nov 2026 10:01:30 GMT" }),
+    );
+
+    const error = (await apiClient
+      .get("/api/v1/public/college/x/")
+      .catch((caught: unknown) => caught)) as InstanceType<typeof ApiError>;
+
+    expect(error.kind).toBe("rate_limited");
+    expect(error.retryAfter).toBe(90);
+    expect(error.message).toBe("Too many attempts, try again in 90 seconds");
+  });
+
+  it("waits 30 s when the header is missing", async () => {
+    fetchMock.mockResolvedValueOnce(throttled());
+
+    const error = (await apiClient
+      .get("/api/v1/public/college/x/")
+      .catch((caught: unknown) => caught)) as InstanceType<typeof ApiError>;
+
+    expect(error.kind).toBe("rate_limited");
+    expect(error.retryAfter).toBe(30);
+    expect(error.message).toBe("Too many attempts, try again in 30 seconds");
+  });
+
+  it("waits 30 s when the header can't be read", async () => {
+    fetchMock.mockResolvedValueOnce(throttled({ "Retry-After": "soon" }));
+
+    const error = (await apiClient
+      .get("/api/v1/public/college/x/")
+      .catch((caught: unknown) => caught)) as InstanceType<typeof ApiError>;
+
+    expect(error.retryAfter).toBe(30);
+  });
+
+  it("keeps the backend's message, as for the open-collaboration limit", async () => {
+    const message =
+      "You already have 5 open/pending collaboration posts. Resolve those before posting more.";
+    fetchMock.mockResolvedValueOnce(
+      throttled(
+        {},
+        {
+          hasError: true,
+          statusCode: 429,
+          message: { general: [message] },
+          response: {},
+        },
+      ),
+    );
+
+    const error = (await apiClient
+      .post("/api/v1/dashboard/company/collaborations/", { title: "x" })
+      .catch((caught: unknown) => caught)) as InstanceType<typeof ApiError>;
+
+    expect(error.status).toBe(429);
+    expect(error.kind).toBe("rate_limited");
+    expect(error.retryAfter).toBe(30);
+    expect(error.message).toBe(message);
+  });
+
+  it("keeps DRF's throttle message from a legacy view", async () => {
+    fetchMock.mockResolvedValueOnce(
+      throttled(
+        { "Retry-After": "5" },
+        { detail: "Request was throttled. Expected available in 5 seconds." },
+      ),
+    );
+
+    const error = (await apiClient
+      .get("/api/v1/public/college/x/")
+      .catch((caught: unknown) => caught)) as InstanceType<typeof ApiError>;
+
+    expect(error.retryAfter).toBe(5);
+    expect(error.message).toBe(
+      "Request was throttled. Expected available in 5 seconds.",
+    );
+  });
+
+  it("gives a 429 read through toApiError the kind and the wait", async () => {
+    const error = await toApiError(
+      throttled({ "Retry-After": "7" }),
+      "/api/v1/dashboard/profile/cover/",
+    );
+
+    expect(error.kind).toBe("rate_limited");
+    expect(error.retryAfter).toBe(7);
+  });
+
+  it("leaves other errors without a kind", async () => {
+    fetchMock.mockResolvedValueOnce(
+      json(400, {
+        hasError: true,
+        statusCode: 400,
+        message: { general: ["Event not found."] },
+        response: {},
+      }),
+    );
+
+    const error = (await apiClient
+      .get("/api/v1/public/events/x/")
+      .catch((caught: unknown) => caught)) as InstanceType<typeof ApiError>;
+
+    expect(error.kind).toBeUndefined();
+    expect(error.retryAfter).toBeUndefined();
   });
 });

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 import { ApiResponseSchema } from "@/lib/schemas/api-response";
-import { ApiError, parseApiError, toApiError } from "./errors";
+import { ApiError, parseApiError, parseRetryAfter, toApiError } from "./errors";
 
 // Fixtures follow the backend envelope (backend issue 0019, docs/architecture/07-api-standards.md).
 const RID = "req_0193a1b2c3d4e5f60718293a4b5c6d7e";
@@ -189,13 +189,37 @@ describe("toApiError", () => {
     ]);
   });
 
-  it("falls back when the body isn't JSON, such as a proxy's 413 page", async () => {
+  it("falls back when the body isn't JSON, such as a proxy's 502 page", async () => {
+    const error = await toApiError(
+      new Response("<html>Bad gateway</html>", { status: 502 }),
+    );
+
+    expect(error.status).toBe(502);
+    expect(error.message).toBe("Something went wrong. Please try again.");
+    expect(error.kind).toBeUndefined();
+  });
+
+  it("names a proxy's 413 page as an upload over the limit", async () => {
     const error = await toApiError(
       new Response("<html>Too large</html>", { status: 413 }),
     );
 
     expect(error.status).toBe(413);
-    expect(error.message).toBe("Something went wrong. Please try again.");
+    expect(error.kind).toBe("upload_too_large");
+    expect(error.message).toBe("This upload is too large (10 MB maximum)");
+  });
+
+  it("keeps a caller's fallback for a 413 or a 429", async () => {
+    const tooLarge = await toApiError(new Response("", { status: 413 }), "", {
+      fallback: "Upload failed.",
+    });
+    const throttled = await toApiError(new Response("", { status: 429 }), "", {
+      fallback: "Upload failed.",
+    });
+
+    expect(tooLarge.message).toBe("Upload failed.");
+    expect(throttled.message).toBe("Upload failed.");
+    expect(throttled.retryAfter).toBe(30);
   });
 
   it("uses a body the caller already read, and the caller's own message", async () => {
@@ -315,5 +339,29 @@ describe("ApiResponseSchema", () => {
     const first: string | undefined = parsed.message?.general?.[0];
 
     expect(first).toBe("Done");
+  });
+});
+
+describe("parseRetryAfter", () => {
+  const now = Date.parse("2026-11-29T10:00:00Z");
+
+  it("reads whole seconds", () => {
+    expect(parseRetryAfter("45", now)).toBe(45);
+  });
+
+  it("reads an HTTP date, rounding up", () => {
+    expect(parseRetryAfter("Sun, 29 Nov 2026 10:00:10 GMT", now)).toBe(10);
+  });
+
+  it("never says less than a second", () => {
+    expect(parseRetryAfter("0", now)).toBe(1);
+    expect(parseRetryAfter("Sun, 29 Nov 2026 09:00:00 GMT", now)).toBe(1);
+  });
+
+  it("uses 30 s when missing or unreadable", () => {
+    expect(parseRetryAfter(null, now)).toBe(30);
+    expect(parseRetryAfter("", now)).toBe(30);
+    expect(parseRetryAfter("-5", now)).toBe(30);
+    expect(parseRetryAfter("later", now)).toBe(30);
   });
 });

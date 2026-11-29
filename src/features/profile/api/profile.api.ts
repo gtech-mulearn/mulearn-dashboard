@@ -288,6 +288,7 @@ export async function uploadCoverPic(cover: File): Promise<string | null> {
         413,
         "Cover image is too large for the server. Please use a smaller file (under 5 MB).",
         rawData,
+        { kind: "upload_too_large", endpoint: endpoints.user.coverPic },
       );
     }
     const message =

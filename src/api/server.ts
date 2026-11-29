@@ -160,7 +160,7 @@ async function request<T>(
       }
     }
 
-    throw parseApiError(res.status, rawData, endpoint);
+    throw parseApiError(res.status, rawData, endpoint, undefined, res.headers);
   }
 
   if (options.schema) {

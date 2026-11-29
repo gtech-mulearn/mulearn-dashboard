@@ -115,7 +115,8 @@ async function postMultipart(
     method,
     body: fd,
   });
-  const raw = await res.json();
+  // A proxy's 413 or 429 page isn't JSON: read it as no body, so it still becomes an ApiError.
+  const raw = await res.json().catch(() => null);
   if (!res.ok) {
     const msg = getApiResponseError(raw, {
       fallback:

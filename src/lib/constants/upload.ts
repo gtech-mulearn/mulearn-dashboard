@@ -1,14 +1,19 @@
 /**
- * Image upload limits.
+ * Upload limits.
  *
- * The binding constraint is nginx's `client_max_body_size` on the API host,
- * which rejects oversized requests with a 413 before Django sees them. The
- * backend repo sets no override, so nginx's 1 MB default applies.
- *
- * If ops raises `client_max_body_size`, change MAX_IMAGE_UPLOAD_MB here — it is
- * the single source of truth for every image upload in the app.
+ * MAX_IMAGE_UPLOAD_MB is the limit for one image. It matches the backend's own
+ * per-image checks (5 MB, e.g. UserProfileCoverView.MAX_COVER_SIZE_BYTES) and is
+ * the single source of truth for every image picker in the app.
  */
 export const MAX_IMAGE_UPLOAD_MB = 5;
+
+/**
+ * The limit for a whole request body: nginx's `client_max_body_size 10m` in
+ * front of the backend (backend issue 0033, ADR-006), which answers 413 above
+ * it. `apiClient` and `authedFetch` add up the files in a FormData and refuse
+ * the request before sending it when they come to more than this (issue 0043).
+ */
+export const MAX_REQUEST_BODY_MB = 10;
 
 const MAX_IMAGE_UPLOAD_BYTES = MAX_IMAGE_UPLOAD_MB * 1024 * 1024;
 
