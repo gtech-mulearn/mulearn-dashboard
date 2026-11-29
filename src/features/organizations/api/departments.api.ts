@@ -1,5 +1,6 @@
 import { apiClient } from "@/api/client";
 import { endpoints } from "@/api/endpoints";
+import { fetchAllPages } from "@/lib/fetch-all-pages";
 import {
   type DepartmentFormValues,
   type DepartmentItem,
@@ -47,6 +48,15 @@ export async function fetchDepartments(
       data: [],
       pagination: { count: 0, totalPages: 1, isNext: false, isPrev: false },
     }
+  );
+}
+
+/** Every department matching the search, fetched 100 rows at a time (for the CSV export). */
+export async function fetchAllDepartments(
+  params: Omit<DepartmentParams, "page" | "perPage">,
+): Promise<DepartmentItem[]> {
+  return fetchAllPages((page, perPage) =>
+    fetchDepartments({ ...params, page, perPage }),
   );
 }
 

@@ -11,6 +11,7 @@ import THead from "@/components/dashboard/table/Thead";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import {
+  useAllDepartments,
   useCreateDepartment,
   useDeleteDepartment,
   useDepartments,
@@ -35,9 +36,9 @@ export default function DepartmentsView() {
     sortBy: sort,
   });
 
-  // CSV fetch (lazy)
-  const { refetch: refetchCsv } = useDepartments(
-    { page: 1, perPage: 1000, search: searchInput, sortBy: sort },
+  // CSV fetch (lazy): every matching department, 100 rows per request
+  const { refetch: refetchCsv } = useAllDepartments(
+    { search: searchInput, sortBy: sort },
     { enabled: false },
   );
 
@@ -122,14 +123,14 @@ export default function DepartmentsView() {
     setIsCsvDownloading(true);
     try {
       const { data: allData } = await refetchCsv();
-      if (!allData?.data?.length) {
+      if (!allData?.length) {
         toast.error("No data available to export");
         return;
       }
       const headers = ["Sl.no", "Name"];
       const csvRows = [
         headers.join(","),
-        ...allData.data.map((item, idx) =>
+        ...allData.map((item, idx) =>
           [`${idx + 1}`, `"${item.title.replace(/"/g, '""')}"`].join(","),
         ),
       ];
