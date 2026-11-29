@@ -59,7 +59,14 @@ export const manageInternsApi = {
     params?: Omit<TInternQueryParams, "page" | "perPage" | "page_size">,
   ): Promise<TManageInternItem[]> => {
     return fetchAllPages((page, perPage) =>
-      manageInternsApi.getInternsList({ ...params, page, perPage }),
+      // A pk tiebreak keeps pages stable: created_at ties for whole bulk imports, and the
+      // backend adds the tiebreak only when sortBy is sent (get_paginated_queryset).
+      manageInternsApi.getInternsList({
+        sortBy: "-created_at",
+        ...params,
+        page,
+        perPage,
+      }),
     );
   },
 
@@ -206,7 +213,14 @@ export const manageInternsApi = {
     params?: Omit<TInternQueryParams, "page" | "perPage" | "page_size">,
   ): Promise<TWeeklyReview[]> => {
     return fetchAllPages((page, perPage) =>
-      manageInternsApi.getWeeklyReviews({ ...params, page, perPage }),
+      // A pk tiebreak keeps pages stable: created_at ties for whole bulk imports, and the
+      // backend adds the tiebreak only when sortBy is sent (get_paginated_queryset).
+      manageInternsApi.getWeeklyReviews({
+        sortBy: "-created_at",
+        ...params,
+        page,
+        perPage,
+      }),
     );
   },
 

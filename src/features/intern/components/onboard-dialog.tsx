@@ -75,7 +75,9 @@ export function OnboardDialog({
   const onboardMutation = useOnboardIntern();
 
   // Every onboarded intern, 100 rows at a time, so the user search can leave them all out.
-  const { data: internsListData } = useAllManageInterns();
+  // Only while the dialog is open: the page mounts it closed, and the full list takes a
+  // request per 100 interns.
+  const { data: internsListData } = useAllManageInterns(undefined, open);
 
   const excludedMuids = useMemo((): string[] => {
     return (internsListData?.data ?? [])

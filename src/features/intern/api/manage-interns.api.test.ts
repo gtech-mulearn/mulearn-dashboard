@@ -64,6 +64,9 @@ describe("manageInternsApi.getAllInterns", () => {
     for (const [url] of get.mock.calls) {
       expect(url).toMatch(/^\/api\/v1\/dashboard\/manage-interns\/interns\/\?/);
       expect(Number(paramsOf(url).get("perPage"))).toBe(100);
+      // created_at ties for whole bulk imports; sortBy makes the backend add a pk tiebreak,
+      // so pages don't skip or repeat rows (utils/utils.py get_paginated_queryset).
+      expect(paramsOf(url).get("sortBy")).toBe("-created_at");
     }
     expect(
       get.mock.calls.map(([url]) => paramsOf(url).get("pageIndex")),
@@ -94,6 +97,7 @@ describe("manageInternsApi.getAllWeeklyReviews", () => {
       expect(url).toMatch(/^\/api\/v1\/dashboard\/manage-interns\/reviews\/\?/);
       expect(Number(paramsOf(url).get("perPage"))).toBe(100);
       expect(paramsOf(url).get("search")).toBe("design");
+      expect(paramsOf(url).get("sortBy")).toBe("-created_at");
     }
   });
 });
