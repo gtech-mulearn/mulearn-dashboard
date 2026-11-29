@@ -87,10 +87,61 @@ describe("toastApiError", () => {
       action: { label: "Copy id" },
     });
 
-    const action = (options as { action: { onClick: () => void } }).action;
-    action.onClick();
+    const action = (
+      options as {
+        action: { onClick: (event: { preventDefault: () => void }) => void };
+      }
+    ).action;
+    action.onClick({ preventDefault: vi.fn() });
     await Promise.resolve();
     expect(writeText).toHaveBeenCalledWith(RID);
+  });
+
+  it("keeps the toast open when Copy id is clicked, so the id stays on screen", () => {
+    Object.assign(navigator, {
+      clipboard: { writeText: vi.fn().mockResolvedValue(undefined) },
+    });
+    toastApiError(apiError(RID));
+    const { action } = vi.mocked(toast.error).mock.calls[0][1] as {
+      action: { onClick: (event: { preventDefault: () => void }) => void };
+    };
+    const preventDefault = vi.fn();
+
+    action.onClick({ preventDefault });
+
+    expect(preventDefault).toHaveBeenCalledTimes(1);
+  });
+
+  it("says so when the clipboard can't be used", async () => {
+    Object.assign(navigator, {
+      clipboard: { writeText: vi.fn().mockRejectedValue(new Error("denied")) },
+    });
+    toastApiError(apiError(RID));
+    const { action } = vi.mocked(toast.error).mock.calls[0][1] as {
+      action: { onClick: (event: { preventDefault: () => void }) => void };
+    };
+
+    action.onClick({ preventDefault: vi.fn() });
+    await vi.waitFor(() =>
+      expect(toast.error).toHaveBeenLastCalledWith(
+        "Couldn't copy to the clipboard",
+      ),
+    );
+  });
+
+  it("confirms a copy", async () => {
+    Object.assign(navigator, {
+      clipboard: { writeText: vi.fn().mockResolvedValue(undefined) },
+    });
+    toastApiError(apiError(RID));
+    const { action } = vi.mocked(toast.error).mock.calls[0][1] as {
+      action: { onClick: (event: { preventDefault: () => void }) => void };
+    };
+
+    action.onClick({ preventDefault: vi.fn() });
+    await vi.waitFor(() =>
+      expect(toast.success).toHaveBeenCalledWith("Request id copied"),
+    );
   });
 
   it("looks exactly as before without a request id", () => {

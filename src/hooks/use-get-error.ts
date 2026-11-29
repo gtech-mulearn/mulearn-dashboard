@@ -111,7 +111,10 @@ export const toastApiError = (
     description: `Request id: ${requestId}`,
     action: {
       label: "Copy id",
-      onClick: () => {
+      onClick: (event) => {
+        // Sonner closes the toast after an action unless told not to. Keep it open, so the id is
+        // still on screen if copying fails (no clipboard over plain http, or permission denied).
+        event.preventDefault();
         void copyText(requestId, "Request id copied");
       },
     },
