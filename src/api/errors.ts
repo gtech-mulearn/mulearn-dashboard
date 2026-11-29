@@ -42,6 +42,9 @@ export const UPLOAD_TOO_LARGE_MESSAGE = `This upload is too large (${MAX_REQUEST
  */
 export const DEFAULT_RETRY_AFTER_SECONDS = 30;
 
+/** The longest wait shown or used: an absurd `Retry-After` never becomes a huge number. */
+export const MAX_RETRY_AFTER_SECONDS = 3600;
+
 /** The message for a 429 without one of its own. */
 export function rateLimitedMessage(seconds: number): string {
   return `Too many attempts, try again in ${seconds} second${seconds === 1 ? "" : "s"}`;
@@ -49,7 +52,8 @@ export function rateLimitedMessage(seconds: number): string {
 
 /**
  * Seconds to wait from a `Retry-After` value: whole seconds, or an HTTP date. At least 1, so a
- * past date never says "0 seconds"; DEFAULT_RETRY_AFTER_SECONDS when missing or unreadable.
+ * past date never says "0 seconds", and at most MAX_RETRY_AFTER_SECONDS;
+ * DEFAULT_RETRY_AFTER_SECONDS when missing or unreadable.
  */
 export function parseRetryAfter(
   value: string | null | undefined,
@@ -57,11 +61,15 @@ export function parseRetryAfter(
 ): number {
   const text = value?.trim();
   if (!text) return DEFAULT_RETRY_AFTER_SECONDS;
-  if (/^\d+$/.test(text)) return Math.max(1, Number(text));
+  if (/^\d+$/.test(text)) return clampWait(Number(text));
   // An HTTP date names its weekday and month; Date.parse alone would read "-5" as a year.
   const at = /[a-z]/i.test(text) ? Date.parse(text) : Number.NaN;
   if (Number.isNaN(at)) return DEFAULT_RETRY_AFTER_SECONDS;
-  return Math.max(1, Math.ceil((at - now) / 1000));
+  return clampWait(Math.ceil((at - now) / 1000));
+}
+
+function clampWait(seconds: number): number {
+  return Math.min(MAX_RETRY_AFTER_SECONDS, Math.max(1, seconds));
 }
 
 /**
@@ -158,13 +166,15 @@ export function parseApiError(
     kind === "rate_limited"
       ? parseRetryAfter(headers?.get("Retry-After"))
       : undefined;
+  // Without a message from the backend, a 413 or 429 says why it failed: that beats a caller's
+  // generic fallback ("Please try again"). A caller's explicit message (toApiError's `message`)
+  // still wins over everything.
   const lastResort =
-    fallback ??
-    (kind === "upload_too_large"
+    kind === "upload_too_large"
       ? UPLOAD_TOO_LARGE_MESSAGE
       : retryAfter !== undefined
         ? rateLimitedMessage(retryAfter)
-        : DEFAULT_ERROR_MESSAGE);
+        : (fallback ?? DEFAULT_ERROR_MESSAGE);
   const envelope = isRecord(data) ? data : null;
   const message =
     envelope && isRecord(envelope.message) ? envelope.message : null;

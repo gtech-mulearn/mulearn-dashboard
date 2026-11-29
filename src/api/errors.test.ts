@@ -1,7 +1,15 @@
 import { describe, expect, it } from "vitest";
 import { z } from "zod";
 import { ApiResponseSchema } from "@/lib/schemas/api-response";
-import { ApiError, parseApiError, parseRetryAfter, toApiError } from "./errors";
+import {
+  ApiError,
+  MAX_RETRY_AFTER_SECONDS,
+  parseApiError,
+  parseRetryAfter,
+  rateLimitedMessage,
+  toApiError,
+  UPLOAD_TOO_LARGE_MESSAGE,
+} from "./errors";
 
 // Fixtures follow the backend envelope (backend issue 0019, docs/architecture/07-api-standards.md).
 const RID = "req_0193a1b2c3d4e5f60718293a4b5c6d7e";
@@ -209,7 +217,7 @@ describe("toApiError", () => {
     expect(error.message).toBe("This upload is too large (10 MB maximum)");
   });
 
-  it("keeps a caller's fallback for a 413 or a 429", async () => {
+  it("says why a 413 or a 429 failed instead of a caller's generic fallback", async () => {
     const tooLarge = await toApiError(new Response("", { status: 413 }), "", {
       fallback: "Upload failed.",
     });
@@ -217,9 +225,24 @@ describe("toApiError", () => {
       fallback: "Upload failed.",
     });
 
-    expect(tooLarge.message).toBe("Upload failed.");
-    expect(throttled.message).toBe("Upload failed.");
+    expect(tooLarge.message).toBe(UPLOAD_TOO_LARGE_MESSAGE);
+    expect(throttled.message).toBe(rateLimitedMessage(30));
     expect(throttled.retryAfter).toBe(30);
+  });
+
+  it("keeps a caller's explicit message for a 413", async () => {
+    const error = await toApiError(new Response("", { status: 413 }), "", {
+      message: "Cover image is too large.",
+    });
+
+    expect(error.message).toBe("Cover image is too large.");
+    expect(error.kind).toBe("upload_too_large");
+  });
+
+  it("caps an absurd Retry-After", () => {
+    expect(parseRetryAfter("99999999999999999999", 0)).toBe(
+      MAX_RETRY_AFTER_SECONDS,
+    );
   });
 
   it("uses a body the caller already read, and the caller's own message", async () => {

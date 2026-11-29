@@ -8,9 +8,10 @@
 export const MAX_IMAGE_UPLOAD_MB = 5;
 
 /**
- * The limit for a whole request body: nginx's `client_max_body_size 10m` in
- * front of the backend (backend issue 0033, ADR-006), which answers 413 above
- * it. `apiClient` and `authedFetch` add up the files in a FormData and refuse
+ * The limit for a whole request body: the `client_max_body_size 10m` that
+ * backend issue 0033 (ADR-006) plans for nginx in front of the backend. That
+ * config isn't in place yet, so until it is the server's real limit may be
+ * lower, and a 413 can come under 10 MB. `apiClient` and `authedFetch` add up the files in a FormData and refuse
  * the request before sending it when they come to more than this (issue 0043).
  */
 export const MAX_REQUEST_BODY_MB = 10;

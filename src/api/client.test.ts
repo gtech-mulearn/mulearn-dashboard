@@ -339,16 +339,40 @@ describe("429 responses", () => {
     expect(error.retryAfter).toBe(30);
   });
 
-  it("keeps the backend's message, as for the open-collaboration limit", async () => {
+  it("keeps the backend's message for the open-collaboration limit, a 400 with statusCode 429", async () => {
+    // collaboration_views.py: get_failure_response(status_code=429) sets only the body's
+    // statusCode; the HTTP status stays 400, so it isn't treated as rate limiting.
     const message =
       "You already have 5 open/pending collaboration posts. Resolve those before posting more.";
+    fetchMock.mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          hasError: true,
+          statusCode: 429,
+          message: { general: [message] },
+          response: {},
+        }),
+        { status: 400, headers: { "Content-Type": "application/json" } },
+      ),
+    );
+
+    const error = (await apiClient
+      .post("/api/v1/dashboard/company/collaborations/", { title: "x" })
+      .catch((caught: unknown) => caught)) as InstanceType<typeof ApiError>;
+
+    expect(error.status).toBe(400);
+    expect(error.kind).toBeUndefined();
+    expect(error.message).toBe(message);
+  });
+
+  it("keeps the backend's message on a real HTTP 429 with a body", async () => {
     fetchMock.mockResolvedValueOnce(
       throttled(
         {},
         {
           hasError: true,
           statusCode: 429,
-          message: { general: [message] },
+          message: { general: ["Slow down, please."] },
           response: {},
         },
       ),
@@ -361,7 +385,7 @@ describe("429 responses", () => {
     expect(error.status).toBe(429);
     expect(error.kind).toBe("rate_limited");
     expect(error.retryAfter).toBe(30);
-    expect(error.message).toBe(message);
+    expect(error.message).toBe("Slow down, please.");
   });
 
   it("keeps DRF's throttle message from a legacy view", async () => {
