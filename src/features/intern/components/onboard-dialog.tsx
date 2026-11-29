@@ -34,9 +34,9 @@ import {
 import { Spinner } from "@/components/ui/spinner";
 import { type UserResult, useSearch } from "@/hooks/use-search";
 import {
+  useAllManageInterns,
   useBulkImportInterns,
   useDownloadImportTemplate,
-  useManageInternsList,
   useOnboardIntern,
 } from "../hooks/use-manage-interns";
 import type { TBulkImportResponse } from "../types";
@@ -74,10 +74,10 @@ export function OnboardDialog({
   const bulkImportMutation = useBulkImportInterns();
   const onboardMutation = useOnboardIntern();
 
-  const { data: internsListData } = useManageInternsList({
-    page: 1,
-    perPage: 1000,
-  });
+  // Every onboarded intern, 100 rows at a time, so the user search can leave them all out.
+  // Only while the dialog is open: the page mounts it closed, and the full list takes a
+  // request per 100 interns.
+  const { data: internsListData } = useAllManageInterns(undefined, open);
 
   const excludedMuids = useMemo((): string[] => {
     return (internsListData?.data ?? [])

@@ -1,4 +1,5 @@
 import { apiClient, endpoints } from "@/api";
+import { fetchAllPages } from "@/lib/fetch-all-pages";
 import type {
   TBulkImportResponse,
   TCreateTaskPayload,
@@ -47,6 +48,25 @@ export const manageInternsApi = {
     const qs = buildQueryString(params);
     return apiClient.get<TPaginatedData<TManageInternItem>>(
       `${endpoints.manageInterns.interns}${qs}`,
+    );
+  },
+
+  /**
+   * Every onboarded intern, fetched 100 rows at a time until the last page (for code that
+   * checks across all of them: the onboarding exclusion list, the task assignee picker).
+   */
+  getAllInterns: async (
+    params?: Omit<TInternQueryParams, "page" | "perPage" | "page_size">,
+  ): Promise<TManageInternItem[]> => {
+    return fetchAllPages((page, perPage) =>
+      // A pk tiebreak keeps pages stable: created_at ties for whole bulk imports, and the
+      // backend adds the tiebreak only when sortBy is sent (get_paginated_queryset).
+      manageInternsApi.getInternsList({
+        sortBy: "-created_at",
+        ...params,
+        page,
+        perPage,
+      }),
     );
   },
 
@@ -185,6 +205,22 @@ export const manageInternsApi = {
     const qs = buildQueryString(params);
     return apiClient.get<TPaginatedData<TWeeklyReview>>(
       `${endpoints.manageInterns.reviews}${qs}`,
+    );
+  },
+
+  /** Every weekly review matching the filters, fetched 100 rows at a time (for totals). */
+  getAllWeeklyReviews: async (
+    params?: Omit<TInternQueryParams, "page" | "perPage" | "page_size">,
+  ): Promise<TWeeklyReview[]> => {
+    return fetchAllPages((page, perPage) =>
+      // A pk tiebreak keeps pages stable: created_at ties for whole bulk imports, and the
+      // backend adds the tiebreak only when sortBy is sent (get_paginated_queryset).
+      manageInternsApi.getWeeklyReviews({
+        sortBy: "-created_at",
+        ...params,
+        page,
+        perPage,
+      }),
     );
   },
 

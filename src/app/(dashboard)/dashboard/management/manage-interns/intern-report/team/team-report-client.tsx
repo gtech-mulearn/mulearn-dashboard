@@ -12,16 +12,17 @@ import { MarkdownRenderer } from "@/components/ui/markdown-renderer";
 import { Spinner } from "@/components/ui/spinner";
 import {
   formatTasksCompleted,
-  useManageWeeklyReviews,
+  useAllManageWeeklyReviews,
 } from "@/features/intern";
 
 export function TeamReportPageClient() {
   const searchParams = useSearchParams();
   const teamName = searchParams.get("team") || "";
 
-  const { data: reviewsResponse, isLoading } = useManageWeeklyReviews({
-    page: 1,
-    perPage: 200, // retrieve a large chunk to filter
+  // Every review of the team, 100 rows at a time: the backend searches `team` with icontains
+  // (InternWeeklyReviewListAPI), which narrows the pages; the exact team match stays below.
+  const { data: reviewsResponse, isLoading } = useAllManageWeeklyReviews({
+    search: teamName || undefined,
   });
 
   const allReviews = reviewsResponse?.data || [];
@@ -225,7 +226,7 @@ export function TeamReportPageClient() {
                 rows={teamReviews as unknown as Data[]}
                 isLoading={isLoading}
                 page={1}
-                perPage={200}
+                perPage={Math.max(teamReviews.length, 1)}
                 columnOrder={tableColumns}
                 id={["id"]}
                 slNoCellClassName="font-black text-muted-foreground/20 w-16"
