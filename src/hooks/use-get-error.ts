@@ -1,8 +1,35 @@
+import { toast } from "sonner";
 import { ApiError } from "@/api";
 import { extractDjangoMessage } from "@/api/errors";
 
 export type ApiResponseErrorOptions = {
   fallback?: string;
+};
+
+/** The message for an error, and the backend's request id when it sent one (issue 0019). */
+export type ApiResponseErrorDetails = {
+  message: string;
+  requestId?: string;
+};
+
+/** The backend's request id on an ApiError, for support to find the request in the logs. */
+export const getRequestId = (error: unknown): string | undefined => {
+  if (!(error instanceof ApiError)) return undefined;
+  const requestId = error.requestId?.trim();
+  return requestId ? requestId : undefined;
+};
+
+/** Copies text to the clipboard, saying whether it worked. */
+export const copyText = async (
+  text: string,
+  what = "Copied",
+): Promise<void> => {
+  try {
+    await navigator.clipboard.writeText(text);
+    toast.success(what);
+  } catch {
+    toast.error("Couldn't copy to the clipboard");
+  }
 };
 
 const FIELD_NAME_PATTERN = /_/g;
@@ -43,9 +70,60 @@ const extractNestedValidationMessage = (data: unknown): string | null => {
   return messages.length > 0 ? messages.join(" | ") : null;
 };
 
-export const getApiResponseError = (
+/**
+ * A readable message for an error. Pass `withRequestId: true` to get the backend's request id too,
+ * as `{ message, requestId }`; without it, the message alone, as before.
+ */
+export function getApiResponseError(
   error: unknown,
-  options: ApiResponseErrorOptions = {},
+  options: ApiResponseErrorOptions & { withRequestId: true },
+): ApiResponseErrorDetails;
+export function getApiResponseError(
+  error: unknown,
+  options?: ApiResponseErrorOptions & { withRequestId?: false },
+): string;
+export function getApiResponseError(
+  error: unknown,
+  options: ApiResponseErrorOptions & { withRequestId?: boolean } = {},
+): string | ApiResponseErrorDetails {
+  const message = messageFor(error, options);
+  return options.withRequestId
+    ? { message, requestId: getRequestId(error) }
+    : message;
+}
+
+/**
+ * Shows an error toast: the message and, when the backend sent one, the request id with a button
+ * to copy it. Without a request id it looks exactly like `toast.error(message)`. Pass `message` to
+ * show your own text instead of the error's.
+ */
+export const toastApiError = (
+  error: unknown,
+  options: ApiResponseErrorOptions & { message?: string } = {},
+): void => {
+  const message = options.message ?? messageFor(error, options);
+  const requestId = getRequestId(error);
+  if (!requestId) {
+    toast.error(message);
+    return;
+  }
+  toast.error(message, {
+    description: `Request id: ${requestId}`,
+    action: {
+      label: "Copy id",
+      onClick: (event) => {
+        // Sonner closes the toast after an action unless told not to. Keep it open, so the id is
+        // still on screen if copying fails (no clipboard over plain http, or permission denied).
+        event.preventDefault();
+        void copyText(requestId, "Request id copied");
+      },
+    },
+  });
+};
+
+const messageFor = (
+  error: unknown,
+  options: ApiResponseErrorOptions,
 ): string => {
   const { fallback = "An unexpected error occurred" } = options;
 

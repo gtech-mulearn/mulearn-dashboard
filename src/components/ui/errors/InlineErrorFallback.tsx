@@ -6,6 +6,7 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
+import { RequestId } from "./RequestId";
 
 interface InlineErrorFallbackProps {
   error: unknown;
@@ -38,6 +39,7 @@ export function InlineErrorFallback({
           </TooltipContent>
         </Tooltip>
       </TooltipProvider>
+      <RequestId error={error} variant="inline" />
       <Button
         onClick={resetErrorBoundary}
         variant="ghost"
