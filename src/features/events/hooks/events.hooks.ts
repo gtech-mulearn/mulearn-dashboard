@@ -4,7 +4,7 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { ApiError } from "@/api/errors";
 import { useDebounce } from "@/hooks/use-debounce";
-import { getApiResponseError } from "@/hooks/use-get-error";
+import { getApiResponseError, toastApiError } from "@/hooks/use-get-error";
 import { authStore } from "@/lib/auth";
 import { eventsApi } from "../api";
 import type { ApprovalTier } from "../lib/events.policy";
@@ -272,9 +272,7 @@ export function usePatchEvent(eventId: string) {
       await queryClient.invalidateQueries({ queryKey: eventKeys.all });
     },
     onError: (error) => {
-      toast.error(
-        getApiResponseError(error, { fallback: "Failed to update event" }),
-      );
+      toastApiError(error, { fallback: "Failed to update event" });
     },
   });
 }
@@ -290,9 +288,7 @@ export function useDeleteEvent(eventId: string) {
       queryClient.invalidateQueries({ queryKey: eventKeys.manage() });
     },
     onError: (error) => {
-      toast.error(
-        getApiResponseError(error, { fallback: "Failed to cancel event" }),
-      );
+      toastApiError(error, { fallback: "Failed to cancel event" });
     },
   });
 }
@@ -309,9 +305,7 @@ export function usePublishEvent(eventId: string) {
       });
     },
     onError: (error) => {
-      toast.error(
-        getApiResponseError(error, { fallback: "Failed to publish event" }),
-      );
+      toastApiError(error, { fallback: "Failed to publish event" });
     },
   });
 }
@@ -332,9 +326,7 @@ export function useAddCoOwner(eventId: string) {
       });
     },
     onError: (error) => {
-      toast.error(
-        getApiResponseError(error, { fallback: "Failed to add co-owner" }),
-      );
+      toastApiError(error, { fallback: "Failed to add co-owner" });
     },
   });
 }
@@ -355,9 +347,7 @@ export function useRemoveCoOwner(eventId: string) {
       });
     },
     onError: (error) => {
-      toast.error(
-        getApiResponseError(error, { fallback: "Failed to remove co-owner" }),
-      );
+      toastApiError(error, { fallback: "Failed to remove co-owner" });
     },
   });
 }
@@ -378,11 +368,9 @@ export function useInviteCollaborator(eventId: string) {
       });
     },
     onError: (error) => {
-      toast.error(
-        getApiResponseError(error, {
-          fallback: "Failed to invite collaborator",
-        }),
-      );
+      toastApiError(error, {
+        fallback: "Failed to invite collaborator",
+      });
     },
   });
 }
@@ -407,13 +395,14 @@ export function useAcceptCollaborator(eventId: string) {
         fallback: "Failed to accept collaborator",
       });
       if (isForbiddenPermissionError(error, message)) {
-        toast.error(
-          "Only the lead of the invited entity can accept this invitation.",
-        );
+        toastApiError(error, {
+          message:
+            "Only the lead of the invited entity can accept this invitation.",
+        });
         return;
       }
 
-      toast.error(message);
+      toastApiError(error, { message });
     },
   });
 }
@@ -445,13 +434,14 @@ export function useAcceptCollaboratorInvite() {
         fallback: "Failed to accept collaborator",
       });
       if (isForbiddenPermissionError(error, message)) {
-        toast.error(
-          "Only the lead of the invited entity can accept this invitation.",
-        );
+        toastApiError(error, {
+          message:
+            "Only the lead of the invited entity can accept this invitation.",
+        });
         return;
       }
 
-      toast.error(message);
+      toastApiError(error, { message });
     },
   });
 }
@@ -476,13 +466,14 @@ export function useRejectCollaborator(eventId: string) {
         fallback: "Failed to reject collaborator",
       });
       if (error instanceof ApiError && error.status === 403) {
-        toast.error(
-          "Only the lead of the invited entity can reject this invitation.",
-        );
+        toastApiError(error, {
+          message:
+            "Only the lead of the invited entity can reject this invitation.",
+        });
         return;
       }
 
-      toast.error(message);
+      toastApiError(error, { message });
     },
   });
 }
@@ -516,13 +507,14 @@ export function useRejectCollaboratorInvite() {
         fallback: "Failed to reject collaborator",
       });
       if (error instanceof ApiError && error.status === 403) {
-        toast.error(
-          "Only the lead of the invited entity can reject this invitation.",
-        );
+        toastApiError(error, {
+          message:
+            "Only the lead of the invited entity can reject this invitation.",
+        });
         return;
       }
 
-      toast.error(message);
+      toastApiError(error, { message });
     },
   });
 }
@@ -543,11 +535,9 @@ export function useRemoveCollaborator(eventId: string) {
       });
     },
     onError: (error) => {
-      toast.error(
-        getApiResponseError(error, {
-          fallback: "Failed to remove collaborator",
-        }),
-      );
+      toastApiError(error, {
+        fallback: "Failed to remove collaborator",
+      });
     },
   });
 }
@@ -625,9 +615,7 @@ export function useToggleInterest(eventId: string) {
           queryClient.setQueryData(queryKey, listData);
         }
       }
-      toast.error(
-        getApiResponseError(error, { fallback: "Failed to update interest" }),
-      );
+      toastApiError(error, { fallback: "Failed to update interest" });
     },
     onSettled: () => {
       queryClient.invalidateQueries({ queryKey: eventKeys.detail(eventId) });
@@ -654,9 +642,7 @@ export function useEventApproval(eventId: string) {
       await invalidate();
     },
     onError: (error) => {
-      toast.error(
-        getApiResponseError(error, { fallback: "Failed to approve event" }),
-      );
+      toastApiError(error, { fallback: "Failed to approve event" });
     },
   });
 
@@ -668,9 +654,7 @@ export function useEventApproval(eventId: string) {
       await invalidate();
     },
     onError: (error) => {
-      toast.error(
-        getApiResponseError(error, { fallback: "Failed to reject event" }),
-      );
+      toastApiError(error, { fallback: "Failed to reject event" });
     },
   });
 
@@ -709,11 +693,9 @@ export function useAdminFeature(eventId: string) {
       await queryClient.invalidateQueries({ queryKey: eventKeys.lists() });
     },
     onError: (error) => {
-      toast.error(
-        getApiResponseError(error, {
-          fallback: "Failed to update featured status",
-        }),
-      );
+      toastApiError(error, {
+        fallback: "Failed to update featured status",
+      });
     },
   });
 }

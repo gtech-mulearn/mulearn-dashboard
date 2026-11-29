@@ -26,7 +26,7 @@ import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { useEventTemplates } from "@/features/company-jobs";
-import { getApiResponseError } from "@/hooks/use-get-error";
+import { getApiResponseError, toastApiError } from "@/hooks/use-get-error";
 import { usePermissions } from "@/hooks/use-permissions";
 import { eventsApi } from "../api";
 import {
@@ -788,7 +788,9 @@ export function EventCreateWizard({ open, onClose }: EventCreateWizardProps) {
         const errMsg = getApiResponseError(err, {
           fallback: "Failed to publish event",
         });
-        toast.error(`Event saved as draft, but failed to publish: ${errMsg}`);
+        toastApiError(err, {
+          message: `Event saved as draft, but failed to publish: ${errMsg}`,
+        });
         resetWizard();
         onClose();
       } else {
@@ -798,7 +800,7 @@ export function EventCreateWizard({ open, onClose }: EventCreateWizardProps) {
               ? "Failed to publish event"
               : "Failed to create event",
         });
-        toast.error(errMsg);
+        toastApiError(err, { message: errMsg });
       }
     }
   };

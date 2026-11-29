@@ -1,5 +1,6 @@
 import { AlertTriangle, RotateCcw } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { RequestId } from "./RequestId";
 
 interface SectionErrorFallbackProps {
   error: unknown;
@@ -22,6 +23,7 @@ export function SectionErrorFallback({
         We couldn't load this part of the application. It might be a temporary
         issue.
       </p>
+      <RequestId error={error} className="-mt-4 mb-6" />
 
       {process.env.NODE_ENV === "development" && (
         <div className="w-full max-w-lg mb-6 p-2 bg-muted rounded text-xs overflow-auto max-h-32">
