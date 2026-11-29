@@ -12,7 +12,13 @@
 import type { z } from "zod";
 import { env } from "../../config/env";
 import { authStore } from "../lib/auth";
-import { ApiError, logSchemaMismatch, parseApiError } from "./errors";
+import { MAX_REQUEST_BODY_MB } from "../lib/constants/upload";
+import {
+  ApiError,
+  logSchemaMismatch,
+  parseApiError,
+  UPLOAD_TOO_LARGE_MESSAGE,
+} from "./errors";
 import { refreshAccessToken } from "./refresh.client";
 
 // Re-export so existing `import { ApiError } from "@/api/client"` still works.
@@ -48,6 +54,27 @@ function isTokenExpired(status: number, data: unknown): boolean {
     );
   }
   return false;
+}
+
+const MAX_REQUEST_BODY_BYTES = MAX_REQUEST_BODY_MB * 1024 * 1024;
+
+/**
+ * Refuse a FormData whose files and blobs add up to more than the backend's body limit, before
+ * it is sent (issue 0043): nginx would answer 413 only after the whole upload. Every value is
+ * counted, not just the first file. Text fields are small and not counted.
+ */
+function assertUploadWithinLimit(body: unknown, endpoint: string): void {
+  if (typeof FormData === "undefined" || !(body instanceof FormData)) return;
+  let bytes = 0;
+  for (const value of body.values()) {
+    if (typeof value !== "string") bytes += value.size;
+  }
+  if (bytes > MAX_REQUEST_BODY_BYTES) {
+    throw new ApiError(413, UPLOAD_TOO_LARGE_MESSAGE, undefined, {
+      kind: "upload_too_large",
+      endpoint: endpoint.split("?")[0],
+    });
+  }
 }
 
 function redirectToLogin() {
@@ -86,6 +113,7 @@ export async function authedFetch(
   endpoint: string,
   init: RequestInit,
 ): Promise<Response> {
+  assertUploadWithinLimit(init.body, endpoint);
   const url = `${API_BASE}${endpoint}`;
   const withAuth = (token: string | undefined): RequestInit => ({
     ...init,
@@ -122,6 +150,7 @@ async function request<T>(
   options: RequestOptions<T> & { authenticated: boolean },
 ): Promise<T> {
   const isFormData = options.isFormData === true;
+  if (isFormData) assertUploadWithinLimit(options.body, endpoint);
   const requestHeaders: Record<string, string> = isFormData
     ? {}
     : { ...BASE_HEADERS };
@@ -166,7 +195,7 @@ async function request<T>(
         throw new ApiError(401, "Session expired", errData);
       }
     }
-    throw parseApiError(res.status, errData, endpoint);
+    throw parseApiError(res.status, errData, endpoint, undefined, res.headers);
   }
 
   // ── JSON branch ───────────────────────────────────────────
@@ -188,7 +217,7 @@ async function request<T>(
 
   // Permission 403 (not token expiry) — throw as normal error
   if (res.status === 403 && options.skipAuthRedirectOn403) {
-    throw parseApiError(403, rawData, endpoint);
+    throw parseApiError(403, rawData, endpoint, undefined, res.headers);
   }
 
   // Business error (hasError true even on 200)
@@ -198,7 +227,13 @@ async function request<T>(
     "hasError" in rawData &&
     rawData.hasError === true
   ) {
-    const error = parseApiError(res.status, rawData, endpoint);
+    const error = parseApiError(
+      res.status,
+      rawData,
+      endpoint,
+      undefined,
+      res.headers,
+    );
     const backendMsg = error.message;
     if (process.env.NODE_ENV === "development") {
       console.error(
@@ -210,7 +245,13 @@ async function request<T>(
   }
 
   if (!res.ok) {
-    const error = parseApiError(res.status, rawData, endpoint);
+    const error = parseApiError(
+      res.status,
+      rawData,
+      endpoint,
+      undefined,
+      res.headers,
+    );
     const backendMsg = error.message;
     if (process.env.NODE_ENV === "development") {
       console.error(

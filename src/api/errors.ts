@@ -3,6 +3,17 @@
 
 import { errorLogger } from "@/lib/error-handling/error-logging.service";
 import { scrubUrl } from "@/lib/error-handling/scrub-url";
+import { MAX_REQUEST_BODY_MB } from "../lib/constants/upload";
+
+/**
+ * What kind of failure an ApiError is, when the client can say more than its status. Shared by
+ * issues 0022 (`timeout`), 0042 (`unavailable`) and 0043 (`upload_too_large`, `rate_limited`).
+ */
+export type ApiErrorKind =
+  | "timeout"
+  | "unavailable"
+  | "upload_too_large"
+  | "rate_limited";
 
 /** What the backend's envelope adds to an error (backend issue 0019). All optional. */
 export interface ApiErrorDetails {
@@ -16,9 +27,52 @@ export interface ApiErrorDetails {
   endpoint?: string;
   /** Field errors from `message.fields`, nested ones under dotted keys (`address.city`). */
   fieldErrors?: Record<string, string[]>;
+  /** What kind of failure this is, when the client knows (see ApiErrorKind). */
+  kind?: ApiErrorKind;
+  /** For a 429: seconds to wait before trying again, from `Retry-After`. */
+  retryAfter?: number;
 }
 
 export const DEFAULT_ERROR_MESSAGE = "Something went wrong. Please try again.";
+
+/** The message for a request body over the backend's limit, refused here or by nginx (413). */
+export const UPLOAD_TOO_LARGE_MESSAGE = `This upload is too large (${MAX_REQUEST_BODY_MB} MB maximum)`;
+
+/**
+ * The wait for a 429 whose `Retry-After` can't be read. The browser sees the header only once
+ * the backend exposes it to CORS, which it doesn't yet (no CORS_EXPOSE_HEADERS).
+ */
+export const DEFAULT_RETRY_AFTER_SECONDS = 30;
+
+/** The longest wait shown or used: an absurd `Retry-After` never becomes a huge number. */
+export const MAX_RETRY_AFTER_SECONDS = 3600;
+
+/** The message for a 429 without one of its own. */
+export function rateLimitedMessage(seconds: number): string {
+  return `Too many attempts, try again in ${seconds} second${seconds === 1 ? "" : "s"}`;
+}
+
+/**
+ * Seconds to wait from a `Retry-After` value: whole seconds, or an HTTP date. At least 1, so a
+ * past date never says "0 seconds", and at most MAX_RETRY_AFTER_SECONDS;
+ * DEFAULT_RETRY_AFTER_SECONDS when missing or unreadable.
+ */
+export function parseRetryAfter(
+  value: string | null | undefined,
+  now: number = Date.now(),
+): number {
+  const text = value?.trim();
+  if (!text) return DEFAULT_RETRY_AFTER_SECONDS;
+  if (/^\d+$/.test(text)) return clampWait(Number(text));
+  // An HTTP date names its weekday and month; Date.parse alone would read "-5" as a year.
+  const at = /[a-z]/i.test(text) ? Date.parse(text) : Number.NaN;
+  if (Number.isNaN(at)) return DEFAULT_RETRY_AFTER_SECONDS;
+  return clampWait(Math.ceil((at - now) / 1000));
+}
+
+function clampWait(seconds: number): number {
+  return Math.min(MAX_RETRY_AFTER_SECONDS, Math.max(1, seconds));
+}
 
 /**
  * Represents an HTTP error from the API layer.
@@ -30,6 +84,8 @@ export class ApiError extends Error {
   statusCode?: number;
   endpoint?: string;
   fieldErrors?: Record<string, string[]>;
+  kind?: ApiErrorKind;
+  retryAfter?: number;
 
   constructor(
     public status: number,
@@ -43,6 +99,8 @@ export class ApiError extends Error {
     this.statusCode = details.statusCode;
     this.endpoint = details.endpoint;
     this.fieldErrors = details.fieldErrors;
+    this.kind = details.kind;
+    this.retryAfter = details.retryAfter;
   }
 }
 
@@ -88,13 +146,37 @@ function flattenFields(
  * their messages exactly. When it finds none, the first non-field error is used, then the first
  * field error, then `fallback`. The envelope's `code`, `requestId` and `statusCode` are read when
  * present, and `message.fields` becomes `fieldErrors` (ADR-006, 06-backend-contract.md).
+ *
+ * A 413 gets `kind: "upload_too_large"`, and a 429 `kind: "rate_limited"` with `retryAfter` read
+ * from the response's `headers` (issue 0043). Without a message of their own and without a
+ * `fallback`, they say so instead of the generic message.
  */
 export function parseApiError(
   status: number,
   data: unknown,
   endpoint?: string,
-  fallback: string = DEFAULT_ERROR_MESSAGE,
+  fallback?: string,
+  headers?: Headers,
 ): ApiError {
+  const kind: ApiErrorKind | undefined =
+    status === 413
+      ? "upload_too_large"
+      : status === 429
+        ? "rate_limited"
+        : undefined;
+  const retryAfter =
+    kind === "rate_limited"
+      ? parseRetryAfter(headers?.get("Retry-After"))
+      : undefined;
+  // Without a message from the backend, a 413 or 429 says why it failed: that beats a caller's
+  // generic fallback ("Please try again"). A caller's explicit message (toApiError's `message`)
+  // still wins over everything.
+  const lastResort =
+    kind === "upload_too_large"
+      ? UPLOAD_TOO_LARGE_MESSAGE
+      : retryAfter !== undefined
+        ? rateLimitedMessage(retryAfter)
+        : (fallback ?? DEFAULT_ERROR_MESSAGE);
   const envelope = isRecord(data) ? data : null;
   const message =
     envelope && isRecord(envelope.message) ? envelope.message : null;
@@ -104,7 +186,7 @@ export function parseApiError(
       : { fieldErrors: {}, nonField: [] as string[] };
   const firstField = Object.values(fieldErrors)[0]?.[0];
   const text =
-    extractDjangoMessage(data) ?? nonField[0] ?? firstField ?? fallback;
+    extractDjangoMessage(data) ?? nonField[0] ?? firstField ?? lastResort;
   return new ApiError(status, text, data, {
     code: typeof envelope?.code === "string" ? envelope.code : undefined,
     requestId:
@@ -116,6 +198,8 @@ export function parseApiError(
     // Without its query string, which can carry codes and ids that don't belong in reports.
     endpoint: endpoint?.split("?")[0],
     fieldErrors: Object.keys(fieldErrors).length > 0 ? fieldErrors : undefined,
+    kind,
+    retryAfter,
   });
 }
 
@@ -135,6 +219,7 @@ export async function toApiError(
     data,
     endpoint,
     options.fallback,
+    response.headers,
   );
   if (options.message !== undefined) error.message = options.message;
   return error;

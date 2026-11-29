@@ -1,8 +1,8 @@
 import { NextRequest } from "next/server";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 /**
- * These tests pin ONE property: this handler must never emit an absolute
+ * The first block pins ONE property: this handler must never emit an absolute
  * `Location`.
  *
  * On Netlify's Next runtime, `request.url` inside a route handler is rebuilt
@@ -98,5 +98,77 @@ describe("refresh route — redirects stay on the caller's origin", () => {
 
     expectSameOriginRedirect(res.headers.get("location"));
     expect(res.headers.get("location")).toBe("/dashboard");
+  });
+});
+
+describe("refresh route — cookie options", () => {
+  const NOW = new Date("2026-11-29T10:00:00.000Z");
+
+  beforeEach(() => {
+    vi.useFakeTimers();
+    vi.setSystemTime(NOW);
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("sets a readable 15-minute access cookie and a 1-day session flag", async () => {
+    cookieStore.get.mockReturnValue({ value: "refresh-token" });
+    refreshAccessTokenServer.mockResolvedValue("new-access-token");
+
+    await GET(requestFor("dashboard"));
+
+    expect(cookieStore.set.mock.calls).toEqual([
+      [
+        "accessToken",
+        "new-access-token",
+        {
+          httpOnly: false,
+          secure: false,
+          sameSite: "lax",
+          path: "/",
+          expires: new Date(NOW.getTime() + 15 * 60 * 1000),
+        },
+      ],
+      [
+        "isAuthenticated",
+        "true",
+        {
+          httpOnly: false,
+          secure: false,
+          sameSite: "lax",
+          path: "/",
+          expires: new Date(NOW.getTime() + 24 * 60 * 60 * 1000),
+        },
+      ],
+    ]);
+    expect(cookieStore.delete).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    [
+      "the refreshToken is missing",
+      () => cookieStore.get.mockReturnValue(undefined),
+    ],
+    [
+      "the refresh call fails",
+      () => {
+        cookieStore.get.mockReturnValue({ value: "refresh-token" });
+        refreshAccessTokenServer.mockRejectedValue(new Error("backend down"));
+      },
+    ],
+  ])("clears access, refresh and the session flag when %s", async (_, arrange) => {
+    arrange();
+
+    await GET(requestFor("dashboard"));
+
+    const lax = { secure: false, sameSite: "lax", path: "/" };
+    expect(cookieStore.delete.mock.calls).toEqual([
+      [{ name: "accessToken", ...lax }],
+      [{ name: "refreshToken", ...lax }],
+      [{ name: "isAuthenticated", ...lax }],
+    ]);
+    expect(cookieStore.set).not.toHaveBeenCalled();
   });
 });

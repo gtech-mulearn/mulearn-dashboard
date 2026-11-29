@@ -23,6 +23,11 @@ import { cookies } from "next/headers";
 import { type NextRequest, NextResponse } from "next/server";
 import { refreshAccessTokenServer } from "@/api/refresh.server";
 import { sanitizeReturnPath } from "@/lib/auth/return-path";
+import {
+  clearServerSession,
+  REFRESH_TOKEN_COOKIE,
+  setServerAccessToken,
+} from "@/lib/auth/token-cookies";
 
 /**
  * Redirect to a path on whatever origin the browser is already on.
@@ -63,16 +68,12 @@ export async function GET(request: NextRequest) {
   const returnPath = sanitizeReturnPath(rawPath);
 
   const cookieStore = await cookies();
-  const refreshToken = cookieStore.get("refreshToken")?.value;
+  const refreshToken = cookieStore.get(REFRESH_TOKEN_COOKIE.name)?.value;
 
   // Clear every auth cookie before redirecting to /login. The proxy treats a
   // lingering (even expired) accessToken as "logged in" and bounces /login back
   // to /dashboard, so leaving it behind would create a redirect loop.
-  const clearAuthCookies = () => {
-    cookieStore.delete("accessToken");
-    cookieStore.delete("refreshToken");
-    cookieStore.delete("isAuthenticated");
-  };
+  const clearAuthCookies = () => clearServerSession(cookieStore);
 
   if (!refreshToken) {
     clearAuthCookies();
@@ -86,25 +87,9 @@ export async function GET(request: NextRequest) {
       throw new Error("No access token in refresh response");
     }
 
-    const isProduction = process.env.NODE_ENV === "production";
-
-    cookieStore.set("accessToken", newAccessToken, {
-      httpOnly: false,
-      // Must match authStore.setTokens' 15-minute accessToken lifetime —
-      // otherwise the cookie outlives the JWT it holds and browsers keep
-      // presenting an already-expired token until this cookie itself expires.
-      expires: new Date(Date.now() + 15 * 60 * 1000),
-      secure: isProduction,
-      sameSite: "lax",
-      path: "/",
-    });
-
-    cookieStore.set("isAuthenticated", "true", {
-      expires: new Date(Date.now() + 86_400_000),
-      secure: isProduction,
-      sameSite: "lax",
-      path: "/",
-    });
+    // Same options as sign-in (lib/auth/token-cookies.ts): a readable access
+    // cookie that expires with its 15-minute JWT, plus the session flag.
+    setServerAccessToken(cookieStore, newAccessToken);
 
     return redirectToPath(`/${returnPath}`);
   } catch {

@@ -8,6 +8,11 @@
 
 import { cookies } from "next/headers";
 import type { z } from "zod";
+import {
+  ACCESS_TOKEN_COOKIE,
+  REFRESH_TOKEN_COOKIE,
+  setServerAccessToken,
+} from "@/lib/auth/token-cookies";
 import { getBaseUrl } from "./base-url.server";
 import { ApiError, logSchemaMismatch, parseApiError } from "./errors";
 import { refreshAccessTokenServer } from "./refresh.server";
@@ -29,7 +34,7 @@ async function getAuthHeaders(): Promise<Record<string, string>> {
   const headers: Record<string, string> = { ...BASE_HEADERS };
 
   const cookieStore = await cookies();
-  const accessToken = cookieStore.get("accessToken")?.value;
+  const accessToken = cookieStore.get(ACCESS_TOKEN_COOKIE.name)?.value;
   if (accessToken) {
     headers.Authorization = `Bearer ${accessToken}`;
   }
@@ -39,7 +44,7 @@ async function getAuthHeaders(): Promise<Record<string, string>> {
 
 async function refreshAndSetToken(): Promise<string | null> {
   const cookieStore = await cookies();
-  const refreshToken = cookieStore.get("refreshToken")?.value;
+  const refreshToken = cookieStore.get(REFRESH_TOKEN_COOKIE.name)?.value;
 
   if (!refreshToken) return null;
 
@@ -47,22 +52,10 @@ async function refreshAndSetToken(): Promise<string | null> {
     const newAccessToken = await refreshAccessTokenServer(refreshToken);
 
     if (newAccessToken) {
-      const isProduction = process.env.NODE_ENV === "production";
-      // "lax", not "strict" — see the rationale in lib/auth/token-store.ts.
-      // Re-setting these as Strict here would silently re-break OAuth returns.
-      cookieStore.set("accessToken", newAccessToken, {
-        httpOnly: true,
-        expires: new Date(Date.now() + 86_400_000),
-        secure: isProduction,
-        sameSite: "lax",
-        path: "/",
-      });
-      cookieStore.set("isAuthenticated", "true", {
-        expires: new Date(Date.now() + 86_400_000),
-        secure: isProduction,
-        sameSite: "lax",
-        path: "/",
-      });
+      // Same options as sign-in (lib/auth/token-cookies.ts). Throws in a
+      // Server Component, where cookies are read-only; the catch below turns
+      // that into a failed refresh, as before.
+      setServerAccessToken(cookieStore, newAccessToken);
       return newAccessToken;
     }
 
@@ -160,7 +153,7 @@ async function request<T>(
       }
     }
 
-    throw parseApiError(res.status, rawData, endpoint);
+    throw parseApiError(res.status, rawData, endpoint, undefined, res.headers);
   }
 
   if (options.schema) {

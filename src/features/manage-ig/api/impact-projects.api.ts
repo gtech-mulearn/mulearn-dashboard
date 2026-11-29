@@ -1,6 +1,5 @@
 import { apiClient, authedFetch, toApiError } from "@/api/client";
 import { endpoints } from "@/api/endpoints";
-import { getApiResponseError } from "@/hooks/use-get-error";
 import type {
   ImpactProject,
   ImpactProjectCreate,
@@ -69,18 +68,14 @@ export async function uploadImpactProjectImage(
       body: fd,
     },
   );
-  const raw = await res.json();
+  // A proxy's 413 or 429 page isn't JSON: read it as no body, so it still becomes an ApiError.
+  const raw = await res.json().catch(() => null);
   if (!res.ok) {
-    const msg = getApiResponseError(raw, {
-      fallback: "Failed to upload image. Please try again.",
-    });
+    // parseApiError reads the backend's message; without one, a 413 or 429 says why it failed.
     throw await toApiError(
       res,
       endpoints.impactProjects.image(igId, projectId),
-      {
-        data: raw,
-        message: msg,
-      },
+      { data: raw, fallback: "Failed to upload image. Please try again." },
     );
   }
   return ImpactProjectImageResponseSchema.parse(raw).response.image;
