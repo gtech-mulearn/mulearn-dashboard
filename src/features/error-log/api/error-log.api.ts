@@ -16,7 +16,7 @@
  */
 
 import type { z } from "zod";
-import { apiClient } from "@/api/client";
+import { apiClient, LONG_CALL_TIMEOUT_MS } from "@/api/client";
 import { endpoints } from "@/api/endpoints";
 import {
   EmptyResponseSchema,
@@ -89,7 +89,7 @@ export async function downloadLogFile(type: LogType): Promise<Blob> {
   return apiClient.get<Blob>(
     endpoints.admin.errorLog.download(type),
     undefined,
-    { responseType: "blob" },
+    { responseType: "blob", timeoutMs: LONG_CALL_TIMEOUT_MS },
   );
 }
 

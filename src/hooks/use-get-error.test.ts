@@ -1,6 +1,7 @@
 import { toast } from "sonner";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "@/api";
+import { TIMEOUT_MESSAGE } from "@/api/errors";
 import {
   getApiResponseError,
   getRequestId,
@@ -56,6 +57,37 @@ describe("getApiResponseError", () => {
 
   it("keeps the fallback", () => {
     expect(getApiResponseError(null, { fallback: "Nope" })).toBe("Nope");
+  });
+
+  it("says a timed-out call is taking too long, whatever the body says", () => {
+    const timedOut = new ApiError(
+      504,
+      "Upstream timed out.",
+      {
+        hasError: true,
+        statusCode: 504,
+        code: "upstream_timeout",
+        message: { general: ["Upstream timed out."] },
+      },
+      { kind: "timeout", code: "upstream_timeout", requestId: RID },
+    );
+
+    expect(getApiResponseError(timedOut, { fallback: "Failed to load" })).toBe(
+      TIMEOUT_MESSAGE,
+    );
+    expect(getApiResponseError(timedOut, { withRequestId: true })).toEqual({
+      message: TIMEOUT_MESSAGE,
+      requestId: RID,
+    });
+  });
+
+  it("keeps the backend's message for other 5xx errors", () => {
+    const failed = new ApiError(500, "x", {
+      hasError: true,
+      message: { general: ["Database is down."] },
+    });
+
+    expect(getApiResponseError(failed)).toBe("Database is down.");
   });
 });
 
@@ -142,6 +174,22 @@ describe("toastApiError", () => {
     await vi.waitFor(() =>
       expect(toast.success).toHaveBeenCalledWith("Request id copied"),
     );
+  });
+
+  it("toasts a timed-out call as taking too long", () => {
+    toastApiError(
+      new ApiError(
+        504,
+        "x",
+        { message: { general: ["Gateway Timeout"] } },
+        {
+          kind: "timeout",
+        },
+      ),
+      { fallback: "Failed to update event" },
+    );
+
+    expect(vi.mocked(toast.error).mock.calls).toEqual([[TIMEOUT_MESSAGE]]);
   });
 
   it("looks exactly as before without a request id", () => {

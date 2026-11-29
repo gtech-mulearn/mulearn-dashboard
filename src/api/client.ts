@@ -19,6 +19,7 @@ import {
   ApiError,
   logSchemaMismatch,
   parseApiError,
+  TIMEOUT_MESSAGE,
   UPLOAD_TOO_LARGE_MESSAGE,
 } from "./errors";
 import { refreshAccessToken } from "./refresh.client";
@@ -79,6 +80,62 @@ function assertUploadWithinLimit(body: unknown, endpoint: string): void {
   }
 }
 
+// ─── Timeouts (issue 0022) ───────────────────────────────────────────────────
+// nginx cuts reads at 10 s on `/api/` and at 30 s on admin paths (backend ADR-006, issue 0033).
+// The client's limits sit a little above those, so the backend answers first when it can.
+
+/** The limit for a call that isn't marked: a little more than nginx's 10 s on `/api/`. */
+export const DEFAULT_TIMEOUT_MS = 12_000;
+
+/**
+ * The limit for a known long call (blob downloads, exports, reports), passed as `timeoutMs`: a
+ * little more than nginx's 30 s on admin paths.
+ */
+export const LONG_CALL_TIMEOUT_MS = 32_000;
+
+/**
+ * The limit for a FormData body (uploads and bulk imports) when the call sets none. Sending the body
+ * can take a long time on a slow connection, and nginx's read limit only starts once the body has
+ * arrived, so this allows a 10 MB upload at about 0.7 Mbps plus the 30 s admin limit.
+ */
+export const UPLOAD_TIMEOUT_MS = 120_000;
+
+function timeoutError(endpoint: string): ApiError {
+  // 504, as the gateway would answer: status checks treat it as the server failure it stands for.
+  return new ApiError(504, TIMEOUT_MESSAGE, undefined, {
+    kind: "timeout",
+    endpoint: endpoint.split("?")[0],
+  });
+}
+
+/**
+ * Runs one attempt (fetch and body read) under its own limit, and clears the timer however the
+ * attempt settles. At the limit the fetch is aborted, and the attempt fails with a timeout ApiError
+ * even if the body read swallowed the abort or never settles.
+ */
+async function withTimeout<R>(
+  timeoutMs: number,
+  endpoint: string,
+  attempt: (signal: AbortSignal) => Promise<R>,
+): Promise<R> {
+  const controller = new AbortController();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const deadline = new Promise<never>((_resolve, reject) => {
+    timer = setTimeout(() => {
+      reject(timeoutError(endpoint));
+      controller.abort();
+    }, timeoutMs);
+  });
+  try {
+    return await Promise.race([attempt(controller.signal), deadline]);
+  } catch (error) {
+    if (controller.signal.aborted) throw timeoutError(endpoint);
+    throw error;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
 function redirectToLogin() {
   if (typeof window !== "undefined") {
     window.location.href = "/login";
@@ -97,6 +154,12 @@ interface RequestOptions<T> {
   skipAuthRedirectOn403?: boolean;
   /** When true, a Zod parse failure throws instead of returning raw. */
   strictSchema?: boolean;
+  /**
+   * How long each attempt may take before it is aborted with a timeout ApiError. Defaults to
+   * DEFAULT_TIMEOUT_MS, or UPLOAD_TIMEOUT_MS for a FormData body. Known long calls pass
+   * LONG_CALL_TIMEOUT_MS.
+   */
+  timeoutMs?: number;
 }
 
 type ClientOptions = {
@@ -105,6 +168,8 @@ type ClientOptions = {
   isFormData?: boolean;
   skipAuthRedirectOn403?: boolean;
   strictSchema?: boolean;
+  /** See RequestOptions.timeoutMs. */
+  timeoutMs?: number;
 };
 
 /**
@@ -158,60 +223,69 @@ async function request<T>(
     ? {}
     : { ...BASE_HEADERS };
 
+  const timeoutMs =
+    options.timeoutMs ?? (isFormData ? UPLOAD_TIMEOUT_MS : DEFAULT_TIMEOUT_MS);
+  const wantsBlob = options.responseType === "blob";
+
+  // One attempt: the fetch and its body read, under one limit. A successful blob download reads
+  // the blob; everything else reads JSON, or null when the body isn't JSON.
   const send = (token: string | undefined) =>
-    fetch(`${API_BASE}${endpoint}`, {
-      method: options.method,
-      headers: {
-        ...requestHeaders,
-        ...(options.authenticated && token
-          ? { Authorization: `Bearer ${token}` }
-          : {}),
-        ...options.headers,
-      },
-      body: isFormData
-        ? (options.body as FormData)
-        : options.body
-          ? JSON.stringify(options.body)
-          : undefined,
-      cache: "no-store",
+    withTimeout(timeoutMs, endpoint, async (signal) => {
+      const res = await fetch(`${API_BASE}${endpoint}`, {
+        method: options.method,
+        headers: {
+          ...requestHeaders,
+          ...(options.authenticated && token
+            ? { Authorization: `Bearer ${token}` }
+            : {}),
+          ...options.headers,
+        },
+        body: isFormData
+          ? (options.body as FormData)
+          : options.body
+            ? JSON.stringify(options.body)
+            : undefined,
+        cache: "no-store",
+        signal,
+      });
+      if (wantsBlob && res.ok)
+        return { res, data: null, blob: await res.blob() };
+      const data: unknown = await res.json().catch(() => null);
+      return { res, data, blob: undefined };
     });
 
   // Kept for the refresh: it checks whether this token was replaced while the request was out.
   const sentToken = options.authenticated
     ? authStore.getAccessToken()
     : undefined;
-  let res = await send(sentToken);
+  // A timed-out attempt throws here, before any token check, so it never triggers a refresh.
+  let { res, data: rawData, blob } = await send(sentToken);
 
   // ── Blob branch ───────────────────────────────────────────
-  if (options.responseType === "blob") {
-    if (res.ok) return (await res.blob()) as T;
-    let errData = await res.json().catch(() => null);
+  if (wantsBlob) {
+    if (res.ok) return blob as T;
 
-    if (options.authenticated && isTokenExpired(res.status, errData)) {
+    if (options.authenticated && isTokenExpired(res.status, rawData)) {
       const newToken = await refreshAccessToken(sentToken);
       if (newToken) {
-        res = await send(newToken);
-        if (res.ok) return (await res.blob()) as T;
-        errData = await res.json().catch(() => null);
+        ({ res, data: rawData, blob } = await send(newToken));
+        if (res.ok) return blob as T;
       }
-      if (!newToken || isTokenExpired(res.status, errData)) {
+      if (!newToken || isTokenExpired(res.status, rawData)) {
         await authStore.clearTokens();
         redirectToLogin();
-        throw new ApiError(401, "Session expired", errData);
+        throw new ApiError(401, "Session expired", rawData);
       }
     }
-    throw parseApiError(res.status, errData, endpoint, undefined, res.headers);
+    throw parseApiError(res.status, rawData, endpoint, undefined, res.headers);
   }
 
   // ── JSON branch ───────────────────────────────────────────
-  let rawData = await res.json().catch(() => null);
-
   // Token-expiry → refresh + retry once
   if (options.authenticated && isTokenExpired(res.status, rawData)) {
     const newToken = await refreshAccessToken(sentToken);
     if (newToken) {
-      res = await send(newToken);
-      rawData = await res.json().catch(() => null);
+      ({ res, data: rawData } = await send(newToken));
     }
     if (!newToken || isTokenExpired(res.status, rawData)) {
       await authStore.clearTokens();

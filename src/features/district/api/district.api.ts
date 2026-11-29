@@ -1,4 +1,4 @@
-import { apiClient } from "@/api/client";
+import { apiClient, LONG_CALL_TIMEOUT_MS } from "@/api/client";
 import { endpoints } from "@/api/endpoints";
 import {
   type DistrictCollegeDetailsData,
@@ -83,6 +83,7 @@ export async function fetchDistrictStudentDetails(
 export async function fetchDistrictStudentDetailsCsv(): Promise<Blob> {
   return apiClient.get<Blob>(endpoints.district.studentDetailsCsv, undefined, {
     responseType: "blob",
+    timeoutMs: LONG_CALL_TIMEOUT_MS,
   });
 }
 
@@ -124,5 +125,6 @@ export async function fetchDistrictCollegeDetails(
 export async function fetchDistrictCollegeDetailsCsv(): Promise<Blob> {
   return apiClient.get<Blob>(endpoints.district.collegeDetailsCsv, undefined, {
     responseType: "blob",
+    timeoutMs: LONG_CALL_TIMEOUT_MS,
   });
 }

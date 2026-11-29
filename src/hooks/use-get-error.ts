@@ -1,6 +1,6 @@
 import { toast } from "sonner";
 import { ApiError } from "@/api";
-import { extractDjangoMessage } from "@/api/errors";
+import { extractDjangoMessage, TIMEOUT_MESSAGE } from "@/api/errors";
 
 export type ApiResponseErrorOptions = {
   fallback?: string;
@@ -128,6 +128,9 @@ const messageFor = (
   const { fallback = "An unexpected error occurred" } = options;
 
   if (error instanceof ApiError) {
+    // 0. A call cut off by the client or a gateway (issue 0022): the body, if any, is the gateway's.
+    if (error.kind === "timeout") return TIMEOUT_MESSAGE;
+
     // 1. Django-style message extraction
     const djangoMessage = extractDjangoMessage(error.data);
     if (djangoMessage) return djangoMessage;

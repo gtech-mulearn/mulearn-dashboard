@@ -39,6 +39,18 @@ export const DEFAULT_ERROR_MESSAGE = "Something went wrong. Please try again.";
 export const UPLOAD_TOO_LARGE_MESSAGE = `This upload is too large (${MAX_REQUEST_BODY_MB} MB maximum)`;
 
 /**
+ * The message for a call that took too long: cut off by the client's own limit (src/api/client.ts),
+ * or answered by the gateway with a 502 or 504 (issue 0022).
+ */
+export const TIMEOUT_MESSAGE = "This is taking too long. Please try again.";
+
+/**
+ * Gateway statuses that mean the backend didn't answer in time. nginx cuts reads at 10 s on `/api/`
+ * and 30 s on admin paths (backend ADR-006) and answers 504; a worker killed mid-request is a 502.
+ */
+const GATEWAY_TIMEOUT_STATUSES = new Set([502, 504]);
+
+/**
  * The wait for a 429 whose `Retry-After` can't be read. The browser sees the header only once
  * the backend exposes it to CORS, which it doesn't yet (no CORS_EXPOSE_HEADERS).
  */
@@ -150,6 +162,10 @@ function flattenFields(
  * A 413 gets `kind: "upload_too_large"`, and a 429 `kind: "rate_limited"` with `retryAfter` read
  * from the response's `headers` (issue 0043). Without a message of their own and without a
  * `fallback`, they say so instead of the generic message.
+ *
+ * A 502 or 504 gets `kind: "timeout"` and TIMEOUT_MESSAGE, whatever its body says (issue 0022). The
+ * envelope's `code` and `requestId` are still read: `kind` is the client's view, `code` the
+ * backend's.
  */
 export function parseApiError(
   status: number,
@@ -158,8 +174,9 @@ export function parseApiError(
   fallback?: string,
   headers?: Headers,
 ): ApiError {
-  const kind: ApiErrorKind | undefined =
-    status === 413
+  const kind: ApiErrorKind | undefined = GATEWAY_TIMEOUT_STATUSES.has(status)
+    ? "timeout"
+    : status === 413
       ? "upload_too_large"
       : status === 429
         ? "rate_limited"
@@ -185,8 +202,11 @@ export function parseApiError(
       ? flattenFields(message.fields)
       : { fieldErrors: {}, nonField: [] as string[] };
   const firstField = Object.values(fieldErrors)[0]?.[0];
+  // A gateway's 502 or 504 says only that it gave up; the user needs to know it took too long.
   const text =
-    extractDjangoMessage(data) ?? nonField[0] ?? firstField ?? lastResort;
+    kind === "timeout"
+      ? TIMEOUT_MESSAGE
+      : (extractDjangoMessage(data) ?? nonField[0] ?? firstField ?? lastResort);
   return new ApiError(status, text, data, {
     code: typeof envelope?.code === "string" ? envelope.code : undefined,
     requestId:

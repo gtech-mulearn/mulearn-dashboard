@@ -1,4 +1,4 @@
-import { apiClient } from "@/api";
+import { apiClient, LONG_CALL_TIMEOUT_MS } from "@/api";
 import { endpoints } from "@/api/endpoints";
 import {
   CollegeListSchema,
@@ -49,7 +49,7 @@ export const zonalApi = {
     const res = await apiClient.get<Blob>(
       endpoints.zonal.studentCsv,
       undefined,
-      { responseType: "blob" },
+      { responseType: "blob", timeoutMs: LONG_CALL_TIMEOUT_MS },
     );
     return res;
   },
@@ -67,7 +67,7 @@ export const zonalApi = {
     const res = await apiClient.get<Blob>(
       endpoints.zonal.collegeCsv,
       undefined,
-      { responseType: "blob" },
+      { responseType: "blob", timeoutMs: LONG_CALL_TIMEOUT_MS },
     );
     return res;
   },

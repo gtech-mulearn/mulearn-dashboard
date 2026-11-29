@@ -1,4 +1,4 @@
-import { apiClient } from "@/api/client";
+import { apiClient, LONG_CALL_TIMEOUT_MS } from "@/api/client";
 import { endpoints } from "@/api/endpoints";
 import type {
   CampusEvent,
@@ -482,6 +482,7 @@ export const campusManageApi = {
 
     const blob = await apiClient.get<Blob>(endpoint, undefined, {
       responseType: "blob",
+      timeoutMs: LONG_CALL_TIMEOUT_MS,
     });
 
     const url = window.URL.createObjectURL(blob);

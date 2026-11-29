@@ -14,7 +14,7 @@
 
 import { useCallback, useState } from "react";
 import { toast } from "sonner";
-import { apiClient } from "@/api/client";
+import { apiClient, LONG_CALL_TIMEOUT_MS } from "@/api/client";
 import { getApiResponseError } from "@/hooks/use-get-error";
 import { downloadBlob } from "@/lib/download";
 
@@ -39,6 +39,7 @@ export function useCsvDownload(
     try {
       const blob = await apiClient.get<Blob>(path, undefined, {
         responseType: "blob",
+        timeoutMs: LONG_CALL_TIMEOUT_MS,
       });
       downloadBlob(blob, filename);
     } catch (error) {

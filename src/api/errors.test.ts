@@ -8,6 +8,7 @@ import {
   parseApiError,
   parseRetryAfter,
   rateLimitedMessage,
+  TIMEOUT_MESSAGE,
   toApiError,
   UPLOAD_TOO_LARGE_MESSAGE,
 } from "./errors";
@@ -49,10 +50,10 @@ describe("parseApiError against today's envelopes", () => {
     expect(parseApiError(404, { detail: "Not found." }).message).toBe(
       "Not found.",
     );
-    expect(parseApiError(502, null).message).toBe(
+    expect(parseApiError(500, null).message).toBe(
       "Something went wrong. Please try again.",
     );
-    expect(parseApiError(502, null, undefined, "Upload failed").message).toBe(
+    expect(parseApiError(500, null, undefined, "Upload failed").message).toBe(
       "Upload failed",
     );
   });
@@ -69,6 +70,44 @@ describe("parseApiError against today's envelopes", () => {
     expect(error.status).toBe(403);
     expect(error.statusCode).toBe(1000);
     expect(error.message).toBe("Token Expired or Invalid");
+  });
+});
+
+describe("parseApiError for gateway failures", () => {
+  it("gives a 504 envelope kind timeout and keeps its code and request id", () => {
+    const error = parseApiError(
+      504,
+      {
+        hasError: true,
+        statusCode: 504,
+        code: "upstream_timeout",
+        message: { general: ["Upstream timed out."] },
+        response: {},
+        requestId: RID,
+      },
+      "/api/v1/dashboard/user/info/?page=2",
+    );
+
+    expect(error.kind).toBe("timeout");
+    expect(error.code).toBe("upstream_timeout");
+    expect(error.requestId).toBe(RID);
+    expect(error.statusCode).toBe(504);
+    expect(error.endpoint).toBe("/api/v1/dashboard/user/info/");
+    expect(error.message).toBe(TIMEOUT_MESSAGE);
+  });
+
+  it("gives a 502 without a body kind timeout", () => {
+    const error = parseApiError(502, null);
+
+    expect(error.kind).toBe("timeout");
+    expect(error.code).toBeUndefined();
+    expect(error.message).toBe(TIMEOUT_MESSAGE);
+  });
+
+  it("leaves 500, 501 and 503 without a kind", () => {
+    for (const status of [500, 501, 503]) {
+      expect(parseApiError(status, null).kind).toBeUndefined();
+    }
   });
 });
 
@@ -198,14 +237,40 @@ describe("toApiError", () => {
     ]);
   });
 
-  it("falls back when the body isn't JSON, such as a proxy's 502 page", async () => {
+  it("falls back when the body isn't JSON, such as a proxy's 500 page", async () => {
     const error = await toApiError(
-      new Response("<html>Bad gateway</html>", { status: 502 }),
+      new Response("<html>Internal error</html>", { status: 500 }),
     );
 
-    expect(error.status).toBe(502);
+    expect(error.status).toBe(500);
     expect(error.message).toBe("Something went wrong. Please try again.");
     expect(error.kind).toBeUndefined();
+  });
+
+  it("names a proxy's 502 or 504 page a timeout, over a caller's fallback", async () => {
+    const badGateway = await toApiError(
+      new Response("<html>Bad gateway</html>", { status: 502 }),
+      "/api/v1/projects/",
+      { fallback: "Upload failed." },
+    );
+    const gatewayTimeout = await toApiError(
+      new Response("<html>Gateway timeout</html>", { status: 504 }),
+    );
+
+    expect(badGateway.status).toBe(502);
+    expect(badGateway.kind).toBe("timeout");
+    expect(badGateway.message).toBe(TIMEOUT_MESSAGE);
+    expect(gatewayTimeout.kind).toBe("timeout");
+    expect(gatewayTimeout.message).toBe(TIMEOUT_MESSAGE);
+  });
+
+  it("keeps a caller's explicit message for a 504", async () => {
+    const error = await toApiError(new Response("", { status: 504 }), "", {
+      message: "Couldn't save the project.",
+    });
+
+    expect(error.message).toBe("Couldn't save the project.");
+    expect(error.kind).toBe("timeout");
   });
 
   it("names a proxy's 413 page as an upload over the limit", async () => {
