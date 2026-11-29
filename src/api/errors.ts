@@ -143,12 +143,22 @@ export async function toApiError(
 /** Share of schema mismatches reported to the error-logging service (issue 0026). */
 export const SCHEMA_MISMATCH_SAMPLE_RATE = 0.1;
 
+const FIELD_NAME = /^[A-Za-z_]\w*$/;
+
 /** The dotted field paths of zod-style issues, never their values. */
 function issuePaths(issues: unknown): string[] {
   if (!Array.isArray(issues)) return [];
   const paths = issues.map((issue) => {
     const path = isRecord(issue) && Array.isArray(issue.path) ? issue.path : [];
-    return path.length > 0 ? path.map(String).join(".") : "(root)";
+    // Array indices and record keys (which can be ids or emails) become "*", so one drift
+    // across many rows is one path.
+    return path.length > 0
+      ? path
+          .map((part) =>
+            typeof part === "string" && FIELD_NAME.test(part) ? part : "*",
+          )
+          .join(".")
+      : "(root)";
   });
   return [...new Set(paths)];
 }

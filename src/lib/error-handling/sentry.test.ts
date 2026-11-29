@@ -302,3 +302,88 @@ describe("redactText", () => {
     );
   });
 });
+
+describe("redactText, credentials and ids", () => {
+  it.each([
+    ["muid awin@mulearn not found", "muid [REDACTED_MUID] not found"],
+    ["user jane%40example.org exists", "user [REDACTED_EMAIL] exists"],
+    [
+      "header Bearer eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxIn0.c2lnbmF0dXJl sent",
+      "header Bearer [REDACTED] sent",
+    ],
+    [
+      "jwt eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiIxIn0.c2lnbmF0dXJl expired",
+      "jwt [REDACTED_JWT] expired",
+    ],
+    [
+      "GET /x?access_token=abc123&page=2 failed",
+      "GET /x?access_token=[REDACTED]&page=2 failed",
+    ],
+    ["token=abc and otp=123456", "token=[REDACTED] and otp=[REDACTED]"],
+    [
+      "id 550e8400-e29b-41d4-a716-446655440000 missing",
+      "id [REDACTED_ID] missing",
+    ],
+  ])("%s", async (input, expected) => {
+    const { redactText } = await load();
+    expect(redactText(input)).toBe(expected);
+  });
+});
+
+describe("scrubEvent stack frames", () => {
+  it("strips page URLs from frame filenames, keeping script paths usable", async () => {
+    const { scrubEvent } = await load();
+    const event = {
+      exception: {
+        values: [
+          {
+            type: "Error",
+            value: "boom",
+            stacktrace: {
+              frames: [
+                {
+                  filename: "app:///reset-password?token=XYZ",
+                  abs_path: "https://app.mulearn.org/reset-password?token=XYZ",
+                  lineno: 1,
+                },
+                {
+                  filename: "/profile/awin@mulearn",
+                  abs_path: "https://app.mulearn.org/profile/awin@mulearn#k",
+                },
+                {
+                  filename: "app:///_next/static/chunks/0ewe1zo1i8c7c.js",
+                  abs_path:
+                    "https://app.mulearn.org/_next/static/chunks/0ewe1zo1i8c7c.js?dpl=abc",
+                  function: "render",
+                },
+                { filename: "<anonymous>", function: "x" },
+              ],
+            },
+          },
+        ],
+      },
+    } as unknown as ErrorEvent;
+
+    const frames = scrubEvent(event).exception?.values?.[0].stacktrace?.frames;
+
+    expect(frames).toEqual([
+      {
+        filename: "app:///reset-password",
+        abs_path: "https://app.mulearn.org/reset-password",
+        lineno: 1,
+      },
+      {
+        filename: "/profile/:id",
+        abs_path: "https://app.mulearn.org/profile/:id",
+      },
+      {
+        filename: "app:///_next/static/chunks/0ewe1zo1i8c7c.js",
+        abs_path:
+          "https://app.mulearn.org/_next/static/chunks/0ewe1zo1i8c7c.js",
+        function: "render",
+      },
+      { filename: "<anonymous>", function: "x" },
+    ]);
+    expect(JSON.stringify(frames)).not.toMatch(/XYZ|awin|dpl/);
+  });
+});

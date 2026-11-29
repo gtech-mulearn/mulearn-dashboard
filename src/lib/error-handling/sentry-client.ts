@@ -16,15 +16,64 @@ import type { ErrorLogContext } from "./types";
 type SentryOptions = Parameters<typeof init>[0];
 type Integration = { name: string };
 
-const EMAIL = /[^\s@/:?#"'<>]+@[^\s@/?#"'<>]+\.[^\s@/?#"'<>]+/g;
-// Ten or more digits, optionally split by spaces or dashes: phone numbers and the like.
-const LONG_NUMBER = /\d(?:[\s-]?\d){9,}/g;
+/** Free-text patterns and their replacements, applied in order. */
+const REDACTIONS: [RegExp, string][] = [
+  [/\bBearer\s+[\w.~+/=-]+/gi, "Bearer [REDACTED]"],
+  [/\beyJ[\w-]*\.[\w-]+\.[\w-]+/g, "[REDACTED_JWT]"],
+  // key=value pairs whose key names a credential: access_token=…, otp=…, sessionid=…
+  [
+    /\b(\w*(?:token|passw|secret|otp|session|csrf|auth|code)\w*)=[^\s&#"']+/gi,
+    "$1=[REDACTED]",
+  ],
+  [
+    /[^\s@/:?#&="'<>%]+%40[^\s@/?#&="'<>]+\.[^\s@/?#&="'<>]+/g,
+    "[REDACTED_EMAIL]",
+  ],
+  [/[^\s@/:?#"'<>]+@[^\s@/:?#"'<>]+\.[^\s@/:?#"'<>]+/g, "[REDACTED_EMAIL]"],
+  [/[^\s@/:?#&="'<>%]+(?:@|%40)mulearn\b/gi, "[REDACTED_MUID]"],
+  [
+    /\b[\da-f]{8}-[\da-f]{4}-[\da-f]{4}-[\da-f]{4}-[\da-f]{12}\b/gi,
+    "[REDACTED_ID]",
+  ],
+  // Ten or more digits, optionally split by spaces or dashes: phone numbers and the like.
+  [/\d(?:[\s-]?\d){9,}/g, "[REDACTED_NUMBER]"],
+];
 
-/** Free text (an error message, a breadcrumb) with emails and long digit runs removed. */
+/**
+ * Free text (an error message, a breadcrumb) without credentials (bearer tokens, JWTs,
+ * `token=…` pairs), emails (plain or URL-encoded), muids, uuids or phone-length numbers.
+ */
 export function redactText(text: string): string {
-  return text
-    .replace(EMAIL, "[REDACTED_EMAIL]")
-    .replace(LONG_NUMBER, "[REDACTED_NUMBER]");
+  return REDACTIONS.reduce(
+    (result, [pattern, replacement]) => result.replace(pattern, replacement),
+    text,
+  );
+}
+
+// A script the browser loaded: keep its path, for source maps, and drop only query and fragment.
+const SCRIPT_PATH = /(?:\/_next\/|\.m?js$)/;
+
+/** A stack frame's filename or abs_path, without the page URL's query, fragment or ids. */
+export function scrubFrameUrl(url: string): string {
+  if (!/^(?:[a-z][\w+.-]*:\/\/|\/)/i.test(url)) return url;
+  const withoutQuery = url.split(/[?#]/)[0];
+  return SCRIPT_PATH.test(withoutQuery) ? withoutQuery : scrubUrl(url);
+}
+
+type StackFrames = NonNullable<
+  NonNullable<
+    NonNullable<
+      NonNullable<ErrorEvent["exception"]>["values"]
+    >[number]["stacktrace"]
+  >["frames"]
+>;
+
+function scrubFrames(frames: StackFrames): StackFrames {
+  return frames.map((frame) => ({
+    ...frame,
+    ...(frame.filename ? { filename: scrubFrameUrl(frame.filename) } : {}),
+    ...(frame.abs_path ? { abs_path: scrubFrameUrl(frame.abs_path) } : {}),
+  }));
 }
 
 /** Default integrations that send something other than an error, or record console output. */
@@ -64,8 +113,8 @@ export function scrubBreadcrumb(breadcrumb: Breadcrumb): Breadcrumb | null {
 }
 
 /**
- * An event that is safe to send: no request body, cookies, headers or user; URLs without query
- * strings or ids; personal keys redacted from extra, contexts and tags; emails and phone-length
+ * An event that is safe to send: no request body, cookies, headers or user; URLs (the page's,
+ * breadcrumbs' and stack frames') without query strings or ids; personal keys redacted from extra, contexts and tags; emails and phone-length
  * numbers removed from messages.
  */
 export function scrubEvent(event: ErrorEvent): ErrorEvent {
@@ -87,6 +136,14 @@ export function scrubEvent(event: ErrorEvent): ErrorEvent {
       values: event.exception.values.map((value) => ({
         ...value,
         value: value.value ? redactText(value.value) : value.value,
+        ...(value.stacktrace?.frames
+          ? {
+              stacktrace: {
+                ...value.stacktrace,
+                frames: scrubFrames(value.stacktrace.frames),
+              },
+            }
+          : {}),
       })),
     };
   }

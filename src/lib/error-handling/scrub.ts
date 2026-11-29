@@ -7,45 +7,43 @@
 
 export type Scrubbable = Record<string, unknown>;
 
-const PII_KEYS = new Set([
-  "email",
-  "password",
-  "phone",
-  "address",
-  "ssn",
-  "token",
-  "accessToken",
-  "refreshToken",
-  "authorization",
-  "cookie",
-  "secret",
-  "creditCard",
-  "cardNumber",
-]);
+// A key is personal when, lowercased with "_" and "-" removed, it contains one of these.
+const PII_KEY_PARTS =
+  /token|passw|secret|muid|phone|mobile|email|session|cookie|csrf|authorization|address|ssn|creditcard|cardnumber/;
+// Also personal: an OTP, and a person's name. A bare "name" stays (browser, OS and error names),
+// and so do filename, pathname and hostname.
+const PII_KEY_WHOLE =
+  /^(?:otp.*|.*otp|(?:full|first|last|middle|given|family|sur|user|display)name)$/;
 
-const EMAIL_TEST = /\S+@\S+\.\S+/;
+function isPersonalKey(key: string): boolean {
+  const k = key.toLowerCase().replace(/[_-]/g, "");
+  return PII_KEY_PARTS.test(k) || PII_KEY_WHOLE.test(k);
+}
+
+// The domain may not contain "/" or ":", so Firefox and Safari stack frames (`Page@https://…`)
+// aren't taken for emails.
+const EMAIL_TEST = /[^\s@]+@[^\s@/:]+\.[^\s@/:]+/;
+const MUID_TEST = /\S@mulearn\b/i;
 
 function isPlainObject(value: unknown): value is Scrubbable {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
 function scrubValue(value: unknown): unknown {
-  if (typeof value === "string" && EMAIL_TEST.test(value)) {
-    return "[REDACTED_EMAIL]";
+  if (typeof value === "string") {
+    if (EMAIL_TEST.test(value)) return "[REDACTED_EMAIL]";
+    if (MUID_TEST.test(value)) return "[REDACTED_MUID]";
   }
   if (Array.isArray(value)) return value.map(scrubValue);
   if (isPlainObject(value)) return scrubPII(value);
   return value;
 }
 
-/** Replaces personal keys with "[REDACTED]" and email-looking strings, at any depth. */
+/** Replaces personal keys with "[REDACTED]", and email- or muid-looking strings, at any depth. */
 export function scrubPII<T extends Scrubbable>(context: T): T {
   const cleaned: Scrubbable = {};
   for (const [key, value] of Object.entries(context)) {
-    cleaned[key] =
-      PII_KEYS.has(key.toLowerCase()) || PII_KEYS.has(key)
-        ? "[REDACTED]"
-        : scrubValue(value);
+    cleaned[key] = isPersonalKey(key) ? "[REDACTED]" : scrubValue(value);
   }
   return cleaned as T;
 }

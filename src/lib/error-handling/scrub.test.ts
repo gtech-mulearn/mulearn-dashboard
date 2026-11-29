@@ -61,3 +61,73 @@ describe("scrubUrl", () => {
     );
   });
 });
+
+describe("scrubPII key matching", () => {
+  it("redacts snake_case, kebab-case and compound personal keys", () => {
+    const keys = [
+      "access_token",
+      "refresh_token",
+      "authToken",
+      "csrftoken",
+      "sessionid",
+      "session-key",
+      "otp",
+      "otp_code",
+      "muid",
+      "user_muid",
+      "mobile",
+      "mobile_number",
+      "phone_no",
+      "Email_Address",
+      "new_password",
+      "client_secret",
+      "full_name",
+      "first_name",
+      "lastName",
+      "username",
+      "display_name",
+      "set-cookie",
+      "Authorization",
+    ];
+    const scrubbed = scrubPII(Object.fromEntries(keys.map((k) => [k, "v"])));
+    expect(scrubbed).toEqual(
+      Object.fromEntries(keys.map((k) => [k, "[REDACTED]"])),
+    );
+  });
+
+  it("keeps structural keys that only look similar", () => {
+    const context = {
+      name: "Chrome",
+      filename: "app:///_next/static/chunks/a.js",
+      pathname: "/dashboard",
+      hostname: "app.mulearn.org",
+      componentStack: "at Page",
+      digest: "d1",
+      footprint: 3,
+      hotpath: true,
+      endpoint: "/api/v1/x/",
+      status: 500,
+    };
+    expect(scrubPII(context)).toEqual(context);
+  });
+});
+
+describe("scrubPII values", () => {
+  it("redacts muids in values", () => {
+    expect(scrubPII({ note: "awin@mulearn" })).toEqual({
+      note: "[REDACTED_MUID]",
+    });
+  });
+
+  it("keeps Firefox and Safari component stacks, which use name@url frames", () => {
+    const componentStack =
+      "Page@https://app.mulearn.org/_next/static/chunks/a.js:1:2\nLayout@http://localhost:3000/b.js:3:4";
+    expect(scrubPII({ componentStack })).toEqual({ componentStack });
+  });
+
+  it("still redacts an email next to a stack frame", () => {
+    expect(
+      scrubPII({ note: "Page@https://x.org/a.js:1:2 for jane@example.org" }),
+    ).toEqual({ note: "[REDACTED_EMAIL]" });
+  });
+});

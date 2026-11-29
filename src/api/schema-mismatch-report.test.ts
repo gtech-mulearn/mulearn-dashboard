@@ -89,4 +89,21 @@ describe("logSchemaMismatch reporting", () => {
       fields: [],
     });
   });
+
+  it("collapses array indices and record keys to '*', so one drift is one path", () => {
+    vi.spyOn(Math, "random").mockReturnValue(0);
+    const rows = z.array(z.object({ karma: z.number() }));
+    const byUser = z.record(z.string(), z.object({ phone: z.string() }));
+
+    logSchemaMismatch("/api/v1/x/", [
+      ...(rows.safeParse(Array.from({ length: 100 }, () => ({ karma: "x" })))
+        .error?.issues ?? []),
+      ...(byUser.safeParse({ "jane@example.org": { phone: 1 } }).error
+        ?.issues ?? []),
+    ]);
+
+    const context = logger.logError.mock.calls[0][1];
+    expect(context.fields).toEqual(["*.karma", "*.phone"]);
+    expect(JSON.stringify(context)).not.toContain("jane");
+  });
 });
