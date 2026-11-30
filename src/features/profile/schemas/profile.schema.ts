@@ -168,6 +168,8 @@ export const UserProfileSchema = z
       .default([])
       .transform((igs) => igs.filter((ig) => ig.selected !== false)),
     karma_distribution: KarmaDistributionSchema.optional(),
+    // Backend-computed IG cap (3 below level 5, 6 at 5+). Default 3 for older backends.
+    max_interest_groups: z.coerce.number().optional().default(3),
   })
   .passthrough();
 export type UserProfile = z.infer<typeof UserProfileSchema>;

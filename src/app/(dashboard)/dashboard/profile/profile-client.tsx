@@ -373,6 +373,7 @@ export function ProfilePageClient() {
         onOpenChange={setShowEditInterestGroups}
         currentGroups={profile.interest_groups}
         onSave={handleSaveInterestGroups}
+        maxGroups={profile.max_interest_groups}
       />
       <AccountSettingsModal
         open={showAccountSettings}
