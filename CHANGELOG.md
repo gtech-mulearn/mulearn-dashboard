@@ -1,5 +1,11 @@
 # mulearn-dashboard
 
+## 5.6.0
+
+### Minor Changes
+
+- [#651](https://github.com/gtech-mulearn/mulearn-dashboard/pull/651) [`d1c2c01`](https://github.com/gtech-mulearn/mulearn-dashboard/commit/d1c2c018b6d6af9a25d7ef79240a28425de3580d) Thanks [@alvin-dennis](https://github.com/alvin-dennis)! - The interest group limit now depends on learner level: learners below level 5 may select up to three interest groups, and learners at level 5 or above may select up to six.
+
 ## 5.5.0
 
 ### Minor Changes
