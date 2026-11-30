@@ -42,6 +42,7 @@ export function BasicDetails({
           userInterestGroups={profile.interest_groups}
           isOwnProfile={isOwnProfile}
           onSave={handleSaveInterestGroups}
+          maxGroups={profile.max_interest_groups}
         />
       </div>
 
