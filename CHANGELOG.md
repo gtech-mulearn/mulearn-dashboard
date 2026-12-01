@@ -1,5 +1,11 @@
 # mulearn-dashboard
 
+## 5.6.1
+
+### Patch Changes
+
+- [#654](https://github.com/gtech-mulearn/mulearn-dashboard/pull/654) [`d1cb21f`](https://github.com/gtech-mulearn/mulearn-dashboard/commit/d1cb21f782efe67a7d54140369e724252ac3049b) Thanks [@awindsr](https://github.com/awindsr)! - **Campus events type filter** — Campus Management → Events now lists the backend's own event types, and picking one returns that type's events. Before, every type returned nothing, and "Other" could never match.
+
 ## 5.6.0
 
 ### Minor Changes
