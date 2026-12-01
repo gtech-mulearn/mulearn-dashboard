@@ -105,6 +105,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useAssignCampusMentor } from "@/features/campus/hooks/campus.hooks";
+import { useEventTypeScope } from "@/features/events/hooks/events.hooks";
 import { IGIcon } from "@/features/interest-groups";
 import { chipColor } from "@/lib/chip-colors";
 import { cn } from "@/lib/utils";
@@ -607,6 +608,20 @@ export function CampusManageDashboard() {
 
   const { data: eventsData, isLoading: isEventsLoading } =
     useCampusEvents(eventFilters);
+
+  // The backend's own event types (events/meta/event-type-scope/), so the
+  // filter sends values campus/events/ can match ("others", not "other").
+  const { data: eventTypeScope } = useEventTypeScope();
+  const eventTypeOptions = useMemo(
+    () => [
+      { label: "All Types", value: "" },
+      ...(eventTypeScope?.event_type ?? []).map((type) => ({
+        label: type.label,
+        value: type.value,
+      })),
+    ],
+    [eventTypeScope],
+  );
 
   const { data: execom = [], isLoading: isExecomLoading } = useExecomMembers();
 
@@ -1704,16 +1719,7 @@ export function CampusManageDashboard() {
                         <FilterSelect
                           value={eventFilters.type}
                           onChange={handleEventFilterChange("type")}
-                          options={[
-                            { label: "All Types", value: "" },
-                            { label: "Hackathon", value: "hackathon" },
-                            { label: "Workshop", value: "workshop" },
-                            { label: "Meetup", value: "meetup" },
-                            { label: "Conference", value: "conference" },
-                            { label: "Bootcamp", value: "bootcamp" },
-                            { label: "Competition", value: "competition" },
-                            { label: "Other", value: "other" },
-                          ]}
+                          options={eventTypeOptions}
                         />
                         <CampusDatePicker
                           date={eventFilters.date}
