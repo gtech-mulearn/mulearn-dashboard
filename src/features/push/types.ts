@@ -53,6 +53,8 @@ export type PushConfigPatch = {
 
 export type PushAudienceType = "all" | "roles" | "igs" | "colleges" | "muids";
 
+export type PushAudienceOption = { id: string; label: string };
+
 export type PushAudience = { type: PushAudienceType; ids: string[] };
 
 export type PushCampaignStatus =

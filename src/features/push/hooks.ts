@@ -6,6 +6,7 @@ import { notificationKeys } from "@/features/notification/hooks/query-keys";
 import { getApiResponseError } from "@/hooks/use-get-error";
 import {
   createPushCampaign,
+  getPushAudienceOptions,
   getPushCampaigns,
   getPushConfig,
   getPushStats,
@@ -13,13 +14,19 @@ import {
   sendTestPush,
   updatePushConfig,
 } from "./api";
-import type { PushCampaignInput, PushConfigPatch } from "./types";
+import type {
+  PushAudienceType,
+  PushCampaignInput,
+  PushConfigPatch,
+} from "./types";
 
 export const pushKeys = {
   all: ["push-admin"] as const,
   config: () => [...pushKeys.all, "config"] as const,
   campaigns: () => [...pushKeys.all, "campaigns"] as const,
   stats: (days: number) => [...pushKeys.all, "stats", days] as const,
+  audienceOptions: (type: PushAudienceType, search: string) =>
+    [...pushKeys.all, "audience-options", type, search] as const,
 };
 
 function errorText(error: unknown, fallback: string) {
@@ -103,5 +110,17 @@ export function usePushStats(days = 14) {
   return useQuery({
     queryKey: pushKeys.stats(days),
     queryFn: () => getPushStats(days),
+  });
+}
+
+export function usePushAudienceOptions(type: PushAudienceType, search = "") {
+  const trimmed = search.trim();
+  return useQuery({
+    queryKey: pushKeys.audienceOptions(type, trimmed),
+    queryFn: () =>
+      type === "all"
+        ? Promise.resolve([])
+        : getPushAudienceOptions(type, trimmed),
+    enabled: type !== "all",
   });
 }

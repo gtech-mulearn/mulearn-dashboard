@@ -1,6 +1,8 @@
 import { apiClient } from "@/api/client";
 import { endpoints } from "@/api/endpoints";
 import type {
+  PushAudienceOption,
+  PushAudienceType,
   PushCampaign,
   PushCampaignInput,
   PushConfig,
@@ -49,4 +51,17 @@ export function sendTestPush(input: {
 
 export function getPushStats(days = 14): Promise<PushStats> {
   return apiClient.get<PushStats>(`${endpoints.push.adminStats}?days=${days}`);
+}
+
+export async function getPushAudienceOptions(
+  type: Exclude<PushAudienceType, "all">,
+  search = "",
+): Promise<PushAudienceOption[]> {
+  const params = new URLSearchParams({ type });
+  const trimmed = search.trim();
+  if (trimmed) params.set("search", trimmed);
+  const res = await apiClient.get<{ options?: PushAudienceOption[] }>(
+    `${endpoints.push.adminAudienceOptions}?${params.toString()}`,
+  );
+  return res.options ?? [];
 }
