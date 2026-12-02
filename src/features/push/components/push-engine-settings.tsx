@@ -121,7 +121,11 @@ function humanize(key: string) {
   return key.replace(/_/g, " ").replace(/^\w/, (c) => c.toUpperCase());
 }
 
-export function PushEngineSettings() {
+export function PushEngineSettings({
+  readOnly = false,
+}: {
+  readOnly?: boolean;
+} = {}) {
   const { data: config, isLoading, isError, error, refetch } = usePushConfig();
   if (isError && !config) {
     return (
@@ -139,13 +143,19 @@ export function PushEngineSettings() {
       </div>
     );
   }
-  return <SettingsForm config={config} />;
+  return <SettingsForm config={config} readOnly={readOnly} />;
 }
 
-function SettingsForm({ config }: { config: PushConfig }) {
+function SettingsForm({
+  config,
+  readOnly,
+}: {
+  config: PushConfig;
+  readOnly: boolean;
+}) {
   const update = useUpdatePushConfig();
   const { hasRole } = usePermissions();
-  const canEdit = hasRole(ADMIN_ROLES);
+  const canEdit = !readOnly && hasRole(ADMIN_ROLES);
   const [global, setGlobal] = useState(config.global);
   const [rules, setRules] = useState(config.rules);
 

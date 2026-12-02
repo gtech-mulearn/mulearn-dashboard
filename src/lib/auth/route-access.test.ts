@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ADMIN_ROLES, MANAGEMENT_ROLES } from "./roles";
+import { ADMIN_ROLES } from "./roles";
 import { findRouteConfig } from "./route-access";
 
 // The unified Role Verification page is Admin-only (spec D3). Every route
@@ -18,9 +18,9 @@ describe.each([
 });
 
 describe("/dashboard/management/notifications", () => {
-  it("opens Notifications to Admin, Associate and Fellow", () => {
+  it("delegates access checks to server-side requireCapability", () => {
     expect(
       findRouteConfig("/dashboard/management/notifications")?.roles,
-    ).toEqual(MANAGEMENT_ROLES);
+    ).toEqual([]);
   });
 });
