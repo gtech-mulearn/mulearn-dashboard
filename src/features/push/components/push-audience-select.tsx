@@ -1,7 +1,7 @@
 "use client";
 
 import { Check, ChevronDown, Loader2, X } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import {
   Command,
@@ -42,8 +42,8 @@ interface PushAudienceSelectProps {
 }
 
 /**
- * Searchable multi-select dropdown for campaign audience values backed by the
- * capability-guarded `/api/v1/push/admin/audience-options/` endpoint.
+ * Searchable, paginated multi-select dropdown for campaign audience values
+ * backed by `/api/v1/push/admin/audience-options/`.
  */
 export function PushAudienceSelect({
   type,
@@ -55,27 +55,38 @@ export function PushAudienceSelect({
   const [query, setQuery] = useState("");
   const [debouncedQuery, setDebouncedQuery] = useState("");
 
-  const isRemoteSearch = type === "colleges" || type === "muids";
-
   useEffect(() => {
     setQuery("");
     setDebouncedQuery("");
   }, [type]);
 
   useEffect(() => {
-    if (!isRemoteSearch) {
-      setDebouncedQuery("");
-      return;
-    }
     const timer = setTimeout(() => setDebouncedQuery(query), 250);
     return () => clearTimeout(timer);
-  }, [query, isRemoteSearch]);
+  }, [query]);
 
   const {
-    data: options = [],
+    data,
     isLoading,
     isError,
-  } = usePushAudienceOptions(type, isRemoteSearch ? debouncedQuery : "");
+    hasNextPage,
+    fetchNextPage,
+    isFetchingNextPage,
+  } = usePushAudienceOptions(type, debouncedQuery);
+
+  const options = useMemo(() => {
+    const seen = new Set<string>();
+    const list: PushAudienceOption[] = [];
+    for (const page of data?.pages ?? []) {
+      for (const option of page.options) {
+        if (!seen.has(option.id)) {
+          seen.add(option.id);
+          list.push(option);
+        }
+      }
+    }
+    return list;
+  }, [data]);
 
   const selectedIds = new Set(selected.map((item) => item.id));
 
@@ -147,7 +158,7 @@ export function PushAudienceSelect({
         align="start"
         className="w-[var(--radix-popover-trigger-width)] p-0"
       >
-        <Command shouldFilter={!isRemoteSearch}>
+        <Command shouldFilter={false}>
           <CommandInput
             value={query}
             onValueChange={setQuery}
@@ -172,7 +183,7 @@ export function PushAudienceSelect({
                     return (
                       <CommandItem
                         key={option.id}
-                        value={option.label}
+                        value={option.id}
                         onSelect={() => toggle(option)}
                       >
                         <Check
@@ -186,6 +197,21 @@ export function PushAudienceSelect({
                     );
                   })}
                 </CommandGroup>
+                {hasNextPage && (
+                  <div className="border-t p-1">
+                    <button
+                      type="button"
+                      disabled={isFetchingNextPage}
+                      onClick={() => fetchNextPage()}
+                      className="flex w-full items-center justify-center gap-1.5 rounded-sm px-2 py-1.5 text-xs font-medium text-primary hover:bg-accent disabled:opacity-50"
+                    >
+                      {isFetchingNextPage && (
+                        <Loader2 className="h-3 w-3 animate-spin" />
+                      )}
+                      {isFetchingNextPage ? "Loading more…" : "Load more"}
+                    </button>
+                  </div>
+                )}
               </>
             )}
           </CommandList>

@@ -55,6 +55,16 @@ export type PushAudienceType = "all" | "roles" | "igs" | "colleges" | "muids";
 
 export type PushAudienceOption = { id: string; label: string };
 
+export type PushAudienceOptionsPage = {
+  options: PushAudienceOption[];
+  pagination: {
+    pageIndex: number;
+    perPage: number;
+    hasNext: boolean;
+    nextCursor: string | null;
+  };
+};
+
 export type PushAudience = { type: PushAudienceType; ids: string[] };
 
 export type PushCampaignStatus =

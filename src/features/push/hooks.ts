@@ -1,6 +1,11 @@
 "use client";
 
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  useInfiniteQuery,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import { toast } from "sonner";
 import { notificationKeys } from "@/features/notification/hooks/query-keys";
 import { getApiResponseError } from "@/hooks/use-get-error";
@@ -115,12 +120,33 @@ export function usePushStats(days = 14) {
 
 export function usePushAudienceOptions(type: PushAudienceType, search = "") {
   const trimmed = search.trim();
-  return useQuery({
+  return useInfiniteQuery({
     queryKey: pushKeys.audienceOptions(type, trimmed),
-    queryFn: () =>
+    initialPageParam: { pageIndex: 1, after: undefined as string | undefined },
+    queryFn: ({ pageParam }) =>
       type === "all"
-        ? Promise.resolve([])
-        : getPushAudienceOptions(type, trimmed),
+        ? Promise.resolve({
+            options: [],
+            pagination: {
+              pageIndex: 1,
+              perPage: 25,
+              hasNext: false,
+              nextCursor: null,
+            },
+          })
+        : getPushAudienceOptions(type, {
+            search: trimmed,
+            pageIndex: pageParam.pageIndex,
+            perPage: 25,
+            after: pageParam.after,
+          }),
+    getNextPageParam: (lastPage) =>
+      lastPage.pagination.hasNext
+        ? {
+            pageIndex: lastPage.pagination.pageIndex + 1,
+            after: lastPage.pagination.nextCursor ?? undefined,
+          }
+        : undefined,
     enabled: type !== "all",
   });
 }
