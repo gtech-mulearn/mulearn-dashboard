@@ -1,9 +1,12 @@
-import { render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   query: {
     isLoading: false,
+    isError: false,
+    error: null as unknown,
+    refetch: vi.fn(),
     data: undefined as unknown,
   },
 }));
@@ -34,5 +37,21 @@ describe("PushStatsView versions table", () => {
     expect(rowZ).not.toBeNull();
     if (!rowZ) return;
     expect(within(rowZ).getByText("–")).toBeInTheDocument();
+  });
+});
+
+describe("PushStatsView errors", () => {
+  it("shows the error with Retry instead of spinning", () => {
+    mocks.query.data = undefined;
+    mocks.query.isError = true;
+    mocks.query.error = new Error("Server error");
+    render(<PushStatsView />);
+    expect(
+      screen.getByText("Couldn't load delivery stats."),
+    ).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: /retry/i }));
+    expect(mocks.query.refetch).toHaveBeenCalled();
+    mocks.query.isError = false;
+    mocks.query.error = null;
   });
 });

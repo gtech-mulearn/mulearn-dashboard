@@ -5,15 +5,17 @@ import { useEffect, useMemo, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { QueryErrorState } from "@/components/ui/query-error-state";
+import type { CapabilityUserMatch } from "../api/dynamic-type.api";
 import {
-  type CapabilityUserMatch,
-  searchCapabilityUsers,
-} from "../api/dynamic-type.api";
-import {
+  useCapabilityUserSearch,
   useCreateDynamicUser,
   useDeleteDynamicUser,
   useDynamicUsers,
 } from "../hooks";
+import { MIN_CAPABILITY_SEARCH_LENGTH } from "../hooks/use-capability-user-search";
+
+const SEARCH_DEBOUNCE_MS = 250;
 
 /**
  * Reusable admin panel for granting / revoking a dynamic capability (`type`)
@@ -29,42 +31,36 @@ export function CapabilityAccessCard({
   description?: string;
 }) {
   const [query, setQuery] = useState("");
-  const [results, setResults] = useState<CapabilityUserMatch[]>([]);
-  const [searching, setSearching] = useState(false);
+  const [debouncedQuery, setDebouncedQuery] = useState("");
 
-  const { data: grantedUsers = [], isLoading } = useDynamicUsers(type);
+  useEffect(() => {
+    const timer = setTimeout(
+      () => setDebouncedQuery(query),
+      SEARCH_DEBOUNCE_MS,
+    );
+    return () => clearTimeout(timer);
+  }, [query]);
+
+  const access = useDynamicUsers(type);
+  const search = useCapabilityUserSearch(debouncedQuery);
   const grant = useCreateDynamicUser();
   const revoke = useDeleteDynamicUser();
 
+  const grantedUsers = access.data ?? [];
+  // Without the current list we can't tell who already has access.
+  const accessUnknown = !access.data;
   const grantedMuids = useMemo(
-    () => new Set(grantedUsers.map((u) => u.muid)),
-    [grantedUsers],
+    () => new Set((access.data ?? []).map((u) => u.muid)),
+    [access.data],
   );
 
-  useEffect(() => {
-    const trimmed = query.trim();
-    if (trimmed.length < 2) {
-      setResults([]);
-      setSearching(false);
-      return;
-    }
-    let cancelled = false;
-    setSearching(true);
-    const timer = setTimeout(async () => {
-      try {
-        const matches = await searchCapabilityUsers(trimmed);
-        if (!cancelled) setResults(matches);
-      } catch {
-        if (!cancelled) setResults([]);
-      } finally {
-        if (!cancelled) setSearching(false);
-      }
-    }, 250);
-    return () => {
-      cancelled = true;
-      clearTimeout(timer);
-    };
-  }, [query]);
+  const searchActive =
+    query.trim().length >= MIN_CAPABILITY_SEARCH_LENGTH &&
+    debouncedQuery.trim().length >= MIN_CAPABILITY_SEARCH_LENGTH;
+  const searching =
+    query.trim().length >= MIN_CAPABILITY_SEARCH_LENGTH &&
+    (query !== debouncedQuery || search.isFetching);
+  const results = search.data ?? [];
 
   function handleGrant(user: CapabilityUserMatch) {
     grant.mutate(
@@ -72,7 +68,7 @@ export function CapabilityAccessCard({
       {
         onSuccess: () => {
           setQuery("");
-          setResults([]);
+          setDebouncedQuery("");
         },
       },
     );
@@ -103,7 +99,15 @@ export function CapabilityAccessCard({
           </p>
         )}
 
-        {query.trim().length >= 2 && !searching && (
+        {searchActive && !searching && search.isError && (
+          <QueryErrorState
+            title="Couldn't search users."
+            error={search.error}
+            onRetry={() => search.refetch()}
+          />
+        )}
+
+        {searchActive && !searching && search.isSuccess && (
           <ul className="max-h-56 divide-y overflow-y-auto rounded-md border">
             {results.length === 0 ? (
               <li className="p-3 text-xs text-muted-foreground">
@@ -132,7 +136,7 @@ export function CapabilityAccessCard({
                         type="button"
                         size="sm"
                         variant="outline"
-                        disabled={grant.isPending}
+                        disabled={grant.isPending || accessUnknown}
                         onClick={() => handleGrant(u)}
                       >
                         <UserPlus className="mr-1.5 h-3.5 w-3.5" />
@@ -149,9 +153,16 @@ export function CapabilityAccessCard({
 
       <div className="space-y-2">
         <p className="text-xs font-medium text-muted-foreground">
-          Users with access ({grantedUsers.length})
+          Users with access
+          {access.data ? ` (${grantedUsers.length})` : ""}
         </p>
-        {isLoading ? (
+        {access.isError && !access.data ? (
+          <QueryErrorState
+            title="Couldn't load who has access."
+            error={access.error}
+            onRetry={() => access.refetch()}
+          />
+        ) : access.isLoading ? (
           <div className="flex justify-center py-6">
             <Loader2 className="h-5 w-5 animate-spin text-muted-foreground" />
           </div>
