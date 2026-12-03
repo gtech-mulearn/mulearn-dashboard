@@ -27,8 +27,8 @@ import { getApiResponseError } from "@/hooks/use-get-error";
 import { useActivityLog } from "../../hooks";
 import type { ActivityLogEntry } from "../../schemas";
 import { ACTIVITY_ACTIONS } from "../../schemas";
-import { audienceText, roleLabel } from "./activity-log-format";
 import { ActivityLogDetailSheet } from "./activity-log-detail-sheet";
+import { audienceText, roleLabel } from "./activity-log-format";
 
 const PER_PAGE = 20;
 const ALL_ACTIONS = "all";

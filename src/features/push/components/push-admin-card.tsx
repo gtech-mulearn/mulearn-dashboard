@@ -48,7 +48,9 @@ export function PushAdminCard({
             <TabsTrigger value="campaigns">Campaigns</TabsTrigger>
             <TabsTrigger value="settings">Settings</TabsTrigger>
             <TabsTrigger value="activity">Delivery stats</TabsTrigger>
-            {canManageAccess && <TabsTrigger value="access">Access</TabsTrigger>}
+            {canManageAccess && (
+              <TabsTrigger value="access">Access</TabsTrigger>
+            )}
           </TabsList>
           <TabsContent value="campaigns" className="pt-4">
             <PushCampaignsTable />
