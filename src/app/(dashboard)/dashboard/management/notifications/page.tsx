@@ -12,6 +12,12 @@ export const metadata: Metadata = {
   description: "Manage broadcast and mobile push notifications.",
 };
 
+/**
+ * Open to verified Admins and users granted the Push Notifications
+ * capability, matching the backend (`capability_required`). Everyone here
+ * gets announcements, pushes and the activity log; only Admins change
+ * engine settings or grant access.
+ */
 export default async function NotificationsManagePage() {
   const user = await requireCapability(CAPABILITIES.PUSH_NOTIFICATIONS);
   const isAdmin = hasAnyRole(user.roles, ADMIN_ROLES);
@@ -20,14 +26,12 @@ export default async function NotificationsManagePage() {
       <div>
         <h1 className="text-2xl font-bold">Notifications</h1>
         <p className="text-muted-foreground text-sm mt-1">
-          {isAdmin
-            ? "Announcements in the app, and pushes to learners' phones."
-            : "Campaigns, test pushes and delivery stats for learners' phones."}
+          Announcements in the app, and pushes to learners&apos; phones.
         </p>
       </div>
-      {isAdmin && <NotificationManageCard />}
+      <NotificationManageCard />
       <PushAdminCard canEditSettings={isAdmin} canManageAccess={isAdmin} />
-      {isAdmin && <ActivityLogCard />}
+      <ActivityLogCard />
     </div>
   );
 }
