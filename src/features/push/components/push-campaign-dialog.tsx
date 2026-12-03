@@ -23,7 +23,11 @@ import {
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { useCreatePushCampaign, useSendTestPush } from "../hooks";
-import type { PushAudienceOption, PushAudienceType } from "../types";
+import type {
+  PushAudienceOption,
+  PushAudienceType,
+  PushCampaign,
+} from "../types";
 import { PushAudienceSelect } from "./push-audience-select";
 
 /** App screens a campaign can open (mulearn-app route paths). */
@@ -71,9 +75,12 @@ const BODY_MAX = 240;
 export function PushCampaignDialog({
   open,
   onOpenChange,
+  onCreated,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  /** Called with the new campaign, so the caller can show it. */
+  onCreated?: (campaign: PushCampaign) => void;
 }) {
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
@@ -134,9 +141,10 @@ export function PushCampaignDialog({
         respect_quiet_hours: quiet,
       },
       {
-        onSuccess: () => {
+        onSuccess: (campaign) => {
           reset();
           onOpenChange(false);
+          onCreated?.(campaign);
         },
       },
     );

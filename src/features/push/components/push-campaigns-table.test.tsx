@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
@@ -47,6 +47,31 @@ describe("PushCampaignsTable", () => {
     mocks.query.isError = false;
     mocks.query.error = null;
     mocks.query.data = [campaign];
+  });
+
+  it("opens a campaign's details from its row", () => {
+    render(<PushCampaignsTable />);
+    fireEvent.click(
+      screen.getByRole("row", { name: "Open Weekend challenge" }),
+    );
+    const sheet = screen.getByRole("dialog");
+    expect(within(sheet).getByText("Join in")).toBeInTheDocument();
+    expect(within(sheet).getByText(/4,120 phones/)).toBeInTheDocument();
+    expect(within(sheet).getByText("by Fay")).toBeInTheDocument();
+    fireEvent.click(within(sheet).getByRole("button", { name: "Send now" }));
+    expect(screen.getByTestId("confirm-dialog")).toHaveTextContent(
+      "This goes to 4,120 phones.",
+    );
+    expect(mocks.mutate).not.toHaveBeenCalled();
+    fireEvent.click(screen.getByTestId("confirm-dialog-confirm"));
+    expect(mocks.mutate).toHaveBeenCalledWith({ id: "c1", action: "send" });
+  });
+
+  it("row buttons act without opening the details", () => {
+    render(<PushCampaignsTable />);
+    fireEvent.click(screen.getByRole("button", { name: "Send now" }));
+    expect(screen.queryByText("by Fay")).toBeNull();
+    expect(screen.getByTestId("confirm-dialog")).toBeInTheDocument();
   });
 
   it("asks before sending and only sends on confirm", () => {
