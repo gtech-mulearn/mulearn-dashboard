@@ -22,6 +22,7 @@ export {
 
 // ── Components ─────────────────────────────────────────────────────────────
 export {
+  CapabilityAccessCard,
   DynamicRoleTable,
   DynamicTypeFormDialog,
   DynamicTypePage,

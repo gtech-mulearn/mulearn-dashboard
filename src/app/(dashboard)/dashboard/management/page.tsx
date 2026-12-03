@@ -15,6 +15,7 @@ import {
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { CAPABILITIES } from "@/lib/auth/capabilities";
 import { hasAnyRole } from "@/lib/auth/permissions";
 import {
   ADMIN_ROLES,
@@ -24,7 +25,7 @@ import {
   SYSTEM_CONFIG_HUB_ROLES,
   USER_MANAGEMENT_HUB_ROLES,
 } from "@/lib/auth/roles";
-import { requireAuth } from "@/lib/auth/server";
+import { hasCapability, requireAuth } from "@/lib/auth/server";
 import { cn } from "@/lib/utils";
 
 export const metadata: Metadata = {
@@ -40,6 +41,7 @@ interface ManagementItem {
   path: string;
   color?: string;
   roles: readonly string[];
+  capability?: string;
 }
 
 const MANAGEMENT_ITEMS: ManagementItem[] = [
@@ -126,18 +128,21 @@ const MANAGEMENT_ITEMS: ManagementItem[] = [
     icon: Bell,
     title: "Notifications",
     description:
-      "Dispatch platform-wide admin broadcasts and manage broadcast notifications sent to users.",
+      "Send announcements and mobile pushes, and see who changed what.",
     path: "/dashboard/management/notifications",
     color: "bg-chart-5/10 text-chart-5",
     roles: ADMIN_ROLES,
+    capability: CAPABILITIES.PUSH_NOTIFICATIONS,
   },
 ];
 
 export default async function ManagementPage() {
   const user = await requireAuth();
 
-  const visibleItems = MANAGEMENT_ITEMS.filter((item) =>
-    hasAnyRole(user.roles, item.roles),
+  const visibleItems = MANAGEMENT_ITEMS.filter(
+    (item) =>
+      (item.capability && hasCapability(user, item.capability)) ||
+      hasAnyRole(user.roles, item.roles),
   );
 
   if (visibleItems.length === 0) {

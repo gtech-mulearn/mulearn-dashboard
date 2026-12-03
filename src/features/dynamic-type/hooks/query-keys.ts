@@ -12,8 +12,11 @@ export const dynamicTypeKeys = {
   // Dynamic role-type list
   roles: () => [...dynamicTypeKeys.all, "roles"] as const,
 
-  // Dynamic user-type list
-  users: () => [...dynamicTypeKeys.all, "users"] as const,
+  // Dynamic user-type list (optionally filtered to a single capability type)
+  users: (type?: string) =>
+    type
+      ? ([...dynamicTypeKeys.all, "users", type] as const)
+      : ([...dynamicTypeKeys.all, "users"] as const),
 
   // Lookup: available roles for dropdown
   lookupRoles: () => [...dynamicTypeKeys.all, "lookup-roles"] as const,
