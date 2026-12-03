@@ -21,11 +21,12 @@ export {
 export {
   ActivityLogCard,
   AdminBroadcastDialog,
+  AnnouncementList,
+  AnnouncementSheet,
+  AnnouncementsPanel,
   BroadcastFormDialog,
-  BroadcastTable,
   NotificationItem,
   NotificationList,
-  NotificationManageCard,
   NotificationPopover,
   TargetSelector,
 } from "./components";
@@ -47,6 +48,13 @@ export {
   useUnreadCount,
   useUpdateBroadcast,
 } from "./hooks";
+export {
+  NOTIFICATION_MANAGE_TAB_LABELS,
+  type NotificationManageTab,
+  notificationManageTabHref,
+  notificationManageTabs,
+  parseNotificationManageTab,
+} from "./lib/manage-tabs";
 export type {
   ActivityLogEntry,
   ActivityLogPage,
