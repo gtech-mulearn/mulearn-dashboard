@@ -43,6 +43,7 @@ export function useFilteredNav(): UseFilteredNavReturn {
     can,
     hasRole,
     roles,
+    dynamicTypes,
     isLoading: permissionsLoading,
   } = usePermissions();
 
@@ -60,8 +61,8 @@ export function useFilteredNav(): UseFilteredNavReturn {
     useCompanyAccess();
 
   const dynamicContext: DynamicNavContext = useMemo(
-    () => ({ isMentorVerified, companyAccess }),
-    [isMentorVerified, companyAccess],
+    () => ({ isMentorVerified, companyAccess, dynamicTypes }),
+    [isMentorVerified, companyAccess, dynamicTypes],
   );
 
   const filtered = useMemo(() => {

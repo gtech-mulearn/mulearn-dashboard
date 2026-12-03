@@ -20,9 +20,21 @@ export type PushRuleConfig = {
   enabled: boolean;
   weight: number;
   urgent: boolean;
-  title: string;
+  /** Only present when an admin saved custom copy before versions existed. */
+  title?: string;
+  variants?: PushVariant[];
   [key: string]: unknown;
 };
+
+export type PushVariant = {
+  key: string;
+  title: string;
+  body: string;
+  body_no_tasks?: string | null;
+  voice?: string;
+};
+
+export type PushVariantStat = { variant: string; sent: number; opened: number };
 
 export type PushConfig = {
   /** False when the server has no Firebase credentials: nothing is sent. */
@@ -40,6 +52,18 @@ export type PushConfigPatch = {
 };
 
 export type PushAudienceType = "all" | "roles" | "igs" | "colleges" | "muids";
+
+export type PushAudienceOption = { id: string; label: string };
+
+export type PushAudienceOptionsPage = {
+  options: PushAudienceOption[];
+  pagination: {
+    pageIndex: number;
+    perPage: number;
+    hasNext: boolean;
+    nextCursor: string | null;
+  };
+};
 
 export type PushAudience = { type: PushAudienceType; ids: string[] };
 
@@ -90,4 +114,5 @@ export type PushStats = {
   days: number;
   devices: { devices: number; users: number };
   rows: PushStatsRow[];
+  variants?: PushVariantStat[];
 };

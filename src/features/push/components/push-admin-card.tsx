@@ -5,13 +5,23 @@ import { useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { CapabilityAccessCard } from "@/features/dynamic-type/components/capability-access-card";
+import { CAPABILITIES } from "@/lib/auth/capabilities";
 import { PushCampaignDialog } from "./push-campaign-dialog";
 import { PushCampaignsTable } from "./push-campaigns-table";
 import { PushEngineSettings } from "./push-engine-settings";
 import { PushStatsView } from "./push-stats";
 
-/** Mobile push: campaigns, engine settings and delivery activity. */
-export function PushAdminCard() {
+interface PushAdminCardProps {
+  canEditSettings?: boolean;
+  canManageAccess?: boolean;
+}
+
+/** Mobile push: campaigns, engine settings, delivery activity, and access. */
+export function PushAdminCard({
+  canEditSettings = true,
+  canManageAccess = false,
+}: PushAdminCardProps) {
   const [composing, setComposing] = useState(false);
   return (
     <Card>
@@ -37,17 +47,27 @@ export function PushAdminCard() {
           <TabsList>
             <TabsTrigger value="campaigns">Campaigns</TabsTrigger>
             <TabsTrigger value="settings">Settings</TabsTrigger>
-            <TabsTrigger value="activity">Activity</TabsTrigger>
+            <TabsTrigger value="activity">Delivery stats</TabsTrigger>
+            {canManageAccess && <TabsTrigger value="access">Access</TabsTrigger>}
           </TabsList>
           <TabsContent value="campaigns" className="pt-4">
             <PushCampaignsTable />
           </TabsContent>
           <TabsContent value="settings" className="pt-4">
-            <PushEngineSettings />
+            <PushEngineSettings readOnly={!canEditSettings} />
           </TabsContent>
           <TabsContent value="activity" className="pt-4">
             <PushStatsView />
           </TabsContent>
+          {canManageAccess && (
+            <TabsContent value="access" className="pt-4">
+              <CapabilityAccessCard
+                type={CAPABILITIES.PUSH_NOTIFICATIONS}
+                title="Notification control access"
+                description="Search and select users who can open Notification Control, manage push campaigns, send test pushes, and view delivery stats. Engine settings remain Admin-only."
+              />
+            </TabsContent>
+          )}
         </Tabs>
       </CardContent>
       <PushCampaignDialog open={composing} onOpenChange={setComposing} />
