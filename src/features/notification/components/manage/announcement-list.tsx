@@ -157,9 +157,9 @@ function AnnouncementRow({
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
             <Button
-              variant="ghost"
-              size="icon"
-              className="h-8 w-8 rounded-md bg-none bg-clip-border text-muted-foreground hover:bg-muted hover:text-foreground"
+              variant="plain"
+              size="icon-sm"
+              className="rounded-md"
               aria-label={`Actions for ${a.title}`}
               onClick={(e) => e.stopPropagation()}
               onKeyDown={(e) => e.stopPropagation()}

@@ -20,6 +20,12 @@ const buttonVariants = cva(
         ghost:
           "text-transparent bg-linear-to-r from-brand-purple to-brand-blue bg-clip-text hover:bg-brand-purple/10 transition-all font-bold cursor-pointer duration-300",
         link: "text-primary underline-offset-4 hover:underline",
+        // Quiet buttons in a plain colour. Unlike `ghost` (gradient text),
+        // icons show, so these suit icon-only and secondary actions.
+        plain:
+          "text-muted-foreground hover:bg-muted hover:text-foreground transition-colors",
+        "plain-destructive":
+          "text-destructive hover:bg-destructive/10 transition-colors",
         trusty:
           "bg-linear-to-r from-brand-blue to-brand-purple text-primary hover:from-brand-purple hover:to-brand-blue shadow-lg hover:shadow-2xl  transition-all duration-300 font-bold cursor-pointer ",
       },

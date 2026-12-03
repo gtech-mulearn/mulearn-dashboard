@@ -291,9 +291,9 @@ export function AnnouncementsPanel() {
                 <DropdownMenu>
                   <DropdownMenuTrigger asChild>
                     <Button
-                      variant="ghost"
+                      variant="plain"
                       size="icon"
-                      className="shrink-0 rounded-md border border-input bg-none bg-clip-border text-muted-foreground hover:bg-muted hover:text-foreground"
+                      className="shrink-0 rounded-md border border-input"
                       aria-label="More actions"
                       disabled={isDeletingAll}
                     >
