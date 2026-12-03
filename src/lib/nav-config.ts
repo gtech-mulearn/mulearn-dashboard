@@ -14,6 +14,7 @@
 
 import type { LucideIcon } from "lucide-react";
 import {
+  Bell,
   BookOpen,
   Briefcase,
   Calendar,
@@ -43,6 +44,7 @@ import {
   Users,
   Zap,
 } from "lucide-react";
+import { CAPABILITIES } from "@/lib/auth/capabilities";
 import {
   COMPANY_CAPABILITIES,
   type CompanyAccessRole,
@@ -50,6 +52,7 @@ import {
 } from "@/lib/auth/company-access";
 import type { Permission } from "@/lib/auth/permissions";
 import {
+  ADMIN_ROLES,
   ASSOCIATE_MANAGEMENT_ROLES,
   CAMPUS_MANAGEMENT_ROLES,
   DISTRICT_ROLES,
@@ -69,6 +72,8 @@ export interface DynamicNavContext {
   isMentorVerified?: boolean;
   /** Owner, co-admin or company mentor of a company (release 1.91). */
   companyAccess?: CompanyAccessRole | null;
+  /** Dynamic management capabilities granted to the current user. */
+  dynamicTypes?: readonly string[];
 }
 
 export interface NavItem {
@@ -122,6 +127,23 @@ function companyPage(
     section: "management",
     dynamicCheck: (_, context) =>
       canOpenCompanyPage(item.href, context.companyAccess ?? null),
+  };
+}
+
+/**
+ * A capability-gated management page: visible to Admins and to any user
+ * granted `capability` in Dynamic Management (`dynamic_type`).
+ */
+function capabilityPage(
+  item: Omit<NavItem, "section" | "roles" | "dynamicCheck">,
+  capability: string,
+): NavItem {
+  return {
+    ...item,
+    section: "management",
+    dynamicCheck: (roles, context) =>
+      ADMIN_ROLES.some((r) => roles.includes(r)) ||
+      (context.dynamicTypes?.includes(capability) ?? false),
   };
 }
 
@@ -422,6 +444,15 @@ export const NAV_ITEMS: readonly NavItem[] = [
     section: "management",
     roles: MANAGEMENT_HUB_ROLES,
   },
+  capabilityPage(
+    {
+      id: "notifications-manage",
+      title: "Notifications",
+      href: "/dashboard/management/notifications",
+      icon: Bell,
+    },
+    CAPABILITIES.PUSH_NOTIFICATIONS,
+  ),
   {
     id: "url-shortener",
     title: "Url Shortner",

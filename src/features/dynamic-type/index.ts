@@ -16,12 +16,14 @@ export {
   fetchDynamicUsers,
   fetchRoles,
   fetchTypes,
+  searchCapabilityUsers,
   updateDynamicRole,
   updateDynamicUser,
 } from "./api";
 
 // ── Components ─────────────────────────────────────────────────────────────
 export {
+  CapabilityAccessCard,
   DynamicRoleTable,
   DynamicTypeFormDialog,
   DynamicTypePage,
@@ -31,6 +33,7 @@ export {
 // ── Hooks ──────────────────────────────────────────────────────────────────
 export {
   dynamicTypeKeys,
+  useCapabilityUserSearch,
   useCreateDynamicRole,
   useCreateDynamicUser,
   useDeleteDynamicRole,

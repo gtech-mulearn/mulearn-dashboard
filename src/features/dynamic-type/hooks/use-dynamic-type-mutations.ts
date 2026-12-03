@@ -21,7 +21,7 @@ import {
   updateDynamicRole,
   updateDynamicUser,
 } from "../api";
-import type { DynamicRoleItem, DynamicUserItem } from "../types";
+import type { DynamicRoleItem } from "../types";
 import { dynamicTypeKeys } from "./query-keys";
 
 // ============================================
@@ -158,27 +158,7 @@ export function useDeleteDynamicUser() {
 
   return useMutation({
     mutationFn: (id: string) => deleteDynamicUser(id),
-    // Optimistic removal
-    onMutate: async (id: string) => {
-      await queryClient.cancelQueries({ queryKey: dynamicTypeKeys.users() });
-      const previous = queryClient.getQueryData<DynamicUserItem[]>(
-        dynamicTypeKeys.users(),
-      );
-      queryClient.setQueryData<DynamicUserItem[]>(
-        dynamicTypeKeys.users(),
-        (old: DynamicUserItem[] | undefined) =>
-          old?.filter((item: DynamicUserItem) => item.id !== id) ?? [],
-      );
-      return { previous };
-    },
-    onError: (
-      error: unknown,
-      _id: string,
-      context: { previous: DynamicUserItem[] | undefined } | undefined,
-    ) => {
-      if (context?.previous) {
-        queryClient.setQueryData(dynamicTypeKeys.users(), context.previous);
-      }
+    onError: (error: unknown) => {
       toast.error(
         getApiResponseError(error, {
           fallback: "Failed to delete user mapping",
