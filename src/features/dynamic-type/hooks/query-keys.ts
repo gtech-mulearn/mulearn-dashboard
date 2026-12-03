@@ -18,6 +18,10 @@ export const dynamicTypeKeys = {
       ? ([...dynamicTypeKeys.all, "users", type] as const)
       : ([...dynamicTypeKeys.all, "users"] as const),
 
+  // User search for granting a capability (trimmed query)
+  userSearch: (query: string) =>
+    [...dynamicTypeKeys.all, "user-search", query] as const,
+
   // Lookup: available roles for dropdown
   lookupRoles: () => [...dynamicTypeKeys.all, "lookup-roles"] as const,
 

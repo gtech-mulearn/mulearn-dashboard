@@ -157,6 +157,45 @@ describe("ActivityLogCard", () => {
     );
   });
 
+  it("locks the pager while the next page loads", async () => {
+    let release: (value: unknown) => void = () => {};
+    mocks.getActivityLog.mockImplementation(async (q: { pageIndex: number }) =>
+      q.pageIndex === 1
+        ? pagedPage(true, false)
+        : new Promise((resolve) => {
+            release = resolve;
+          }),
+    );
+    renderCard();
+    await screen.findByText("Sent push campaign");
+    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Next" })).toBeDisabled(),
+    );
+    expect(screen.getByRole("button", { name: "Prev" })).toBeDisabled();
+    release(pagedPage(false, true));
+    await waitFor(() =>
+      expect(screen.getByRole("button", { name: "Prev" })).toBeEnabled(),
+    );
+  });
+
+  it("offers a way back when a later page comes back empty", async () => {
+    mocks.getActivityLog.mockImplementation(async (q: { pageIndex: number }) =>
+      q.pageIndex === 1 ? pagedPage(true, false) : page([]),
+    );
+    renderCard();
+    await screen.findByText("Sent push campaign");
+    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    const back = await screen.findByRole("button", {
+      name: "Back to the first page",
+    });
+    fireEvent.click(back);
+    await screen.findByText("Sent push campaign");
+    expect(mocks.getActivityLog).toHaveBeenLastCalledWith(
+      expect.objectContaining({ pageIndex: 1 }),
+    );
+  });
+
   it("resets to page 1 when a filter changes", async () => {
     mocks.getActivityLog.mockImplementation(async (q: { pageIndex: number }) =>
       q.pageIndex === 1 ? pagedPage(true, false) : pagedPage(false, true),

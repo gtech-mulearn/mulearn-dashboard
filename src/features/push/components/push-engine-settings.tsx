@@ -156,6 +156,8 @@ function SettingsForm({
   const update = useUpdatePushConfig();
   const { hasRole } = usePermissions();
   const canEdit = !readOnly && hasRole(ADMIN_ROLES);
+  // Drafts lock while a save runs: the response replaces them.
+  const locked = !canEdit || update.isPending;
   const [global, setGlobal] = useState(config.global);
   const [rules, setRules] = useState(config.rules);
 
@@ -278,7 +280,7 @@ function SettingsForm({
                 min={f.min}
                 max={f.max}
                 value={String(global[f.key])}
-                disabled={!canEdit}
+                disabled={locked}
                 onChange={(e) =>
                   setGlobal((g) => ({ ...g, [f.key]: Number(e.target.value) }))
                 }
@@ -305,7 +307,7 @@ function SettingsForm({
               <Switch
                 aria-label={`${RULE_NAMES[key]?.name ?? key} on`}
                 checked={rule.enabled}
-                disabled={!canEdit}
+                disabled={locked}
                 onCheckedChange={(on) => setRule(key, "enabled", on)}
               />
             </div>
@@ -318,7 +320,7 @@ function SettingsForm({
                       id={`push-${key}-${f}`}
                       type="number"
                       value={String(rule[f])}
-                      disabled={!canEdit}
+                      disabled={locked}
                       onChange={(e) => setRule(key, f, Number(e.target.value))}
                     />
                   </div>
@@ -346,7 +348,7 @@ function SettingsForm({
                           variant="ghost"
                           size="icon"
                           aria-label={`Remove version ${v.key}`}
-                          disabled={(rule.variants?.length ?? 0) <= 1}
+                          disabled={locked || (rule.variants?.length ?? 0) <= 1}
                           onClick={() =>
                             setRule(
                               key,
@@ -367,7 +369,7 @@ function SettingsForm({
                         id={`push-${key}-${v.key}-title`}
                         value={v.title}
                         maxLength={MAX_TITLE}
-                        disabled={!canEdit}
+                        disabled={locked}
                         onChange={(e) =>
                           setVariant(key, i, { title: e.target.value })
                         }
@@ -382,7 +384,7 @@ function SettingsForm({
                         value={v.body}
                         maxLength={MAX_BODY}
                         rows={2}
-                        disabled={!canEdit}
+                        disabled={locked}
                         onChange={(e) =>
                           setVariant(key, i, { body: e.target.value })
                         }
@@ -398,7 +400,7 @@ function SettingsForm({
                           value={v.body_no_tasks ?? ""}
                           maxLength={MAX_BODY}
                           rows={2}
-                          disabled={!canEdit}
+                          disabled={locked}
                           onChange={(e) =>
                             setVariant(key, i, {
                               body_no_tasks: e.target.value,
@@ -414,7 +416,7 @@ function SettingsForm({
                     type="button"
                     variant="outline"
                     size="sm"
-                    disabled={rule.variants.length >= MAX_VARIANTS}
+                    disabled={locked || rule.variants.length >= MAX_VARIANTS}
                     onClick={() =>
                       setRule(key, "variants", [
                         ...(rule.variants ?? []),

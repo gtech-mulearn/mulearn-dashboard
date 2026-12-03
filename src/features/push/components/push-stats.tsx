@@ -1,6 +1,7 @@
 "use client";
 
 import { Loader2 } from "lucide-react";
+import { QueryErrorState } from "@/components/ui/query-error-state";
 import {
   Table,
   TableBody,
@@ -23,7 +24,16 @@ const SKIP_LABELS: Record<string, string> = {
 };
 
 export function PushStatsView() {
-  const { data, isLoading } = usePushStats(14);
+  const { data, isLoading, isError, error, refetch } = usePushStats(14);
+  if (isError && !data) {
+    return (
+      <QueryErrorState
+        title="Couldn't load delivery stats."
+        error={error}
+        onRetry={() => refetch()}
+      />
+    );
+  }
   if (isLoading || !data) {
     return (
       <div className="flex justify-center py-8">
