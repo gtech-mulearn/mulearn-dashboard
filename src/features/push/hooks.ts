@@ -1,10 +1,17 @@
 "use client";
 
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  useInfiniteQuery,
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
 import { toast } from "sonner";
+import { notificationKeys } from "@/features/notification/hooks/query-keys";
 import { getApiResponseError } from "@/hooks/use-get-error";
 import {
   createPushCampaign,
+  getPushAudienceOptions,
   getPushCampaigns,
   getPushConfig,
   getPushStats,
@@ -12,13 +19,19 @@ import {
   sendTestPush,
   updatePushConfig,
 } from "./api";
-import type { PushCampaignInput, PushConfigPatch } from "./types";
+import type {
+  PushAudienceType,
+  PushCampaignInput,
+  PushConfigPatch,
+} from "./types";
 
 export const pushKeys = {
   all: ["push-admin"] as const,
   config: () => [...pushKeys.all, "config"] as const,
   campaigns: () => [...pushKeys.all, "campaigns"] as const,
   stats: (days: number) => [...pushKeys.all, "stats", days] as const,
+  audienceOptions: (type: PushAudienceType, search: string) =>
+    [...pushKeys.all, "audience-options", type, search] as const,
 };
 
 function errorText(error: unknown, fallback: string) {
@@ -35,6 +48,7 @@ export function useUpdatePushConfig() {
     mutationFn: (patch: PushConfigPatch) => updatePushConfig(patch),
     onSuccess: (config) => {
       qc.setQueryData(pushKeys.config(), config);
+      qc.invalidateQueries({ queryKey: notificationKeys.activityLogAll() });
       toast.success("Push settings saved");
     },
     onError: (e) => toast.error(errorText(e, "Couldn't save push settings")),
@@ -57,6 +71,7 @@ export function useCreatePushCampaign() {
     mutationFn: (input: PushCampaignInput) => createPushCampaign(input),
     onSuccess: (campaign) => {
       qc.invalidateQueries({ queryKey: pushKeys.campaigns() });
+      qc.invalidateQueries({ queryKey: notificationKeys.activityLogAll() });
       toast.success(
         campaign.status === "scheduled" ? "Campaign scheduled" : "Draft saved",
       );
@@ -72,6 +87,7 @@ export function usePushCampaignAction() {
       pushCampaignAction(id, action),
     onSuccess: (_, { action }) => {
       qc.invalidateQueries({ queryKey: pushKeys.campaigns() });
+      qc.invalidateQueries({ queryKey: notificationKeys.activityLogAll() });
       toast.success(
         action === "send" ? "Sending started" : "Campaign cancelled",
       );
@@ -81,9 +97,16 @@ export function usePushCampaignAction() {
 }
 
 export function useSendTestPush() {
+  const qc = useQueryClient();
   return useMutation({
     mutationFn: sendTestPush,
-    onSuccess: () => toast.success("Test push sent to your devices"),
+    // The backend logs failed attempts too, so refresh either way.
+    onSettled: () => {
+      qc.invalidateQueries({ queryKey: notificationKeys.activityLogAll() });
+    },
+    onSuccess: () => {
+      toast.success("Test push sent to your devices");
+    },
     onError: (e) => toast.error(errorText(e, "No test push was sent")),
   });
 }
@@ -92,5 +115,38 @@ export function usePushStats(days = 14) {
   return useQuery({
     queryKey: pushKeys.stats(days),
     queryFn: () => getPushStats(days),
+  });
+}
+
+export function usePushAudienceOptions(type: PushAudienceType, search = "") {
+  const trimmed = search.trim();
+  return useInfiniteQuery({
+    queryKey: pushKeys.audienceOptions(type, trimmed),
+    initialPageParam: { pageIndex: 1, after: undefined as string | undefined },
+    queryFn: ({ pageParam }) =>
+      type === "all"
+        ? Promise.resolve({
+            options: [],
+            pagination: {
+              pageIndex: 1,
+              perPage: 25,
+              hasNext: false,
+              nextCursor: null,
+            },
+          })
+        : getPushAudienceOptions(type, {
+            search: trimmed,
+            pageIndex: pageParam.pageIndex,
+            perPage: 25,
+            after: pageParam.after,
+          }),
+    getNextPageParam: (lastPage) =>
+      lastPage.pagination.hasNext
+        ? {
+            pageIndex: lastPage.pagination.pageIndex + 1,
+            after: lastPage.pagination.nextCursor ?? undefined,
+          }
+        : undefined,
+    enabled: type !== "all",
   });
 }

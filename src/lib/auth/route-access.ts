@@ -116,7 +116,7 @@ export const routeAccessMap: Record<string, RouteConfig> = {
     roles: MANAGEMENT_ROLES,
   },
   "/dashboard/management/notifications": {
-    roles: ADMIN_ROLES,
+    roles: [],
   },
   "/dashboard/management/homepage": {
     roles: MANAGEMENT_ROLES,

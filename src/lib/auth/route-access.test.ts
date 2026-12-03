@@ -16,3 +16,11 @@ describe.each([
     expect(findRouteConfig(path)?.roles).toEqual(ADMIN_ROLES);
   });
 });
+
+describe("/dashboard/management/notifications", () => {
+  it("delegates access checks to server-side requireCapability", () => {
+    expect(
+      findRouteConfig("/dashboard/management/notifications")?.roles,
+    ).toEqual([]);
+  });
+});

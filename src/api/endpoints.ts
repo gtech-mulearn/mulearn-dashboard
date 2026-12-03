@@ -1622,8 +1622,12 @@ export const endpoints = {
     adminTest: "/api/v1/push/admin/test/",
     /** GET - sent / skipped / opened by source and rule */
     adminStats: "/api/v1/push/admin/stats/",
+    /** GET ?type=&search= - audience options for capability-granted push users */
+    adminAudienceOptions: "/api/v1/push/admin/audience-options/",
   },
   notifications: {
+    /** GET - Activity log of announcement and push changes (Admin, Fellow, Associate) */
+    activityLog: "/api/v1/notification/activity-log/",
     /** DELETE - Delete all personal notifications for the authenticated user */
     deleteAll: "/api/v1/notification/delete/all/",
 
