@@ -1,7 +1,7 @@
 "use client";
 
 import { Megaphone, MoreHorizontal, Search, Trash2 } from "lucide-react";
-import { useMemo, useState } from "react";
+import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
@@ -47,6 +47,7 @@ import { AnnouncementSheet } from "./announcement-sheet";
 import { BroadcastFormDialog } from "./broadcast-form-dialog";
 
 const SKELETON_ROWS = ["sk-1", "sk-2", "sk-3", "sk-4", "sk-5"];
+const CLOCK_TICK_MS = 60_000;
 
 /**
  * Announcements tab: live ones first, with search, status and source
@@ -78,11 +79,17 @@ export function AnnouncementsPanel() {
   // Frozen when the dialog opens so the title doesn't change under the admin.
   const [deleteAllCount, setDeleteAllCount] = useState(0);
 
-  // One clock per fetch, so counts, rows and the sheet agree.
-  const now = useMemo(
-    () => new Date(dataUpdatedAt || Date.now()),
-    [dataUpdatedAt],
-  );
+  // One clock for counts, rows and the sheet, so they always agree. It
+  // ticks each minute and on every refetch: the list doesn't poll, so an
+  // announcement that expires while the tab is open still moves to Expired.
+  const [now, setNow] = useState(() => new Date());
+  useEffect(() => {
+    const id = window.setInterval(() => setNow(new Date()), CLOCK_TICK_MS);
+    return () => window.clearInterval(id);
+  }, []);
+  useEffect(() => {
+    if (dataUpdatedAt) setNow(new Date());
+  }, [dataUpdatedAt]);
   const all = data ?? [];
   const scoped = scopeAnnouncements(all, { source, query });
   const counts = countAnnouncementsByStatus(scoped, now);
