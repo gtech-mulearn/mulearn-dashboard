@@ -117,8 +117,7 @@ export function PushCampaignSheet({
               <SheetFooter className="flex-row justify-end border-t">
                 {canCancelCampaign(c) && (
                   <Button
-                    variant="ghost"
-                    className="bg-none bg-clip-border text-destructive hover:bg-destructive/10 hover:text-destructive"
+                    variant="plain-destructive"
                     disabled={busy}
                     onClick={() => onAction(c, "cancel")}
                   >

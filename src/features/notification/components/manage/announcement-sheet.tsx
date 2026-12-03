@@ -150,11 +150,7 @@ function AnnouncementDetails({
       </div>
 
       <SheetFooter className="flex-row justify-end border-t">
-        <Button
-          variant="ghost"
-          className="bg-none bg-clip-border text-destructive hover:bg-destructive/10 hover:text-destructive"
-          onClick={() => onDelete(a)}
-        >
+        <Button variant="plain-destructive" onClick={() => onDelete(a)}>
           <Trash2 className="h-4 w-4" />
           Delete
         </Button>
