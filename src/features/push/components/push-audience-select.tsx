@@ -55,6 +55,7 @@ export function PushAudienceSelect({
   const [query, setQuery] = useState("");
   const [debouncedQuery, setDebouncedQuery] = useState("");
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: clear the search whenever the audience type changes
   useEffect(() => {
     setQuery("");
     setDebouncedQuery("");

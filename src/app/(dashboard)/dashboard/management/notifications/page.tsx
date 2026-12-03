@@ -1,7 +1,9 @@
 import type { Metadata } from "next";
-import { ActivityLogCard } from "@/features/notification/components/manage/activity-log-card";
-import { NotificationManageCard } from "@/features/notification/components/manage/notification-manage-card";
-import { PushAdminCard } from "@/features/push/components/push-admin-card";
+import {
+  ActivityLogCard,
+  NotificationManageCard,
+} from "@/features/notification";
+import { PushAdminCard } from "@/features/push";
 import { ADMIN_ROLES, CAPABILITIES, hasAnyRole } from "@/lib/auth";
 import { requireCapability } from "@/lib/auth/server";
 

@@ -128,8 +128,7 @@ export function PushCampaignDialog({
         route,
         audience: {
           type: audience,
-          ids:
-            audience === "all" ? [] : selectedOptions.map((item) => item.id),
+          ids: audience === "all" ? [] : selectedOptions.map((item) => item.id),
         },
         scheduled_at: schedule ? new Date(schedule).toISOString() : undefined,
         respect_quiet_hours: quiet,
@@ -171,7 +170,7 @@ export function PushCampaignDialog({
           </DialogDescription>
         </DialogHeader>
 
-        <div className="space-y-4">
+        <div className="-mx-1 min-h-0 flex-1 space-y-4 overflow-y-auto px-1">
           <div className="space-y-1.5">
             <Label htmlFor="push-title">Title</Label>
             <Input

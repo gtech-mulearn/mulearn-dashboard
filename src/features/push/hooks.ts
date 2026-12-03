@@ -7,7 +7,7 @@ import {
   useQueryClient,
 } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { notificationKeys } from "@/features/notification/hooks/query-keys";
+import { notificationKeys } from "@/features/notification";
 import { getApiResponseError } from "@/hooks/use-get-error";
 import {
   createPushCampaign,
@@ -21,6 +21,7 @@ import {
 } from "./api";
 import type {
   PushAudienceType,
+  PushCampaign,
   PushCampaignInput,
   PushConfigPatch,
 } from "./types";
@@ -55,13 +56,40 @@ export function useUpdatePushConfig() {
   });
 }
 
+const SENDING_POLL_MS = 5_000;
+const OVERDUE_POLL_MS = 30_000;
+const MAX_SCHEDULED_WAIT_MS = 60 * 60 * 1000;
+
+/**
+ * How long the campaign list waits before it refreshes. A sending campaign
+ * updates its counters as chunks finish, so the list polls. A scheduled one
+ * changes when its send time arrives, so the list wakes then. Past that time
+ * it stays scheduled until the scheduler picks it up (or quiet hours end).
+ */
+export function campaignRefetchInterval(
+  campaigns: PushCampaign[] | undefined,
+  now = Date.now(),
+): number | false {
+  if (!campaigns?.length) return false;
+  if (campaigns.some((c) => c.status === "sending")) return SENDING_POLL_MS;
+  const due = campaigns
+    .filter((c) => c.status === "scheduled" && c.scheduled_at)
+    .map((c) => Date.parse(c.scheduled_at ?? ""))
+    .filter((t) => !Number.isNaN(t));
+  if (due.length === 0) return false;
+  const wait = Math.min(...due) - now;
+  if (wait <= 0) return OVERDUE_POLL_MS;
+  return Math.min(
+    Math.max(wait + 1_000, SENDING_POLL_MS),
+    MAX_SCHEDULED_WAIT_MS,
+  );
+}
+
 export function usePushCampaigns() {
   return useQuery({
     queryKey: pushKeys.campaigns(),
     queryFn: getPushCampaigns,
-    // A campaign that is sending updates its counters as chunks finish.
-    refetchInterval: (query) =>
-      query.state.data?.some((c) => c.status === "sending") ? 5000 : false,
+    refetchInterval: (query) => campaignRefetchInterval(query.state.data),
   });
 }
 

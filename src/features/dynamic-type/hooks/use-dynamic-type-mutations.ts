@@ -21,7 +21,7 @@ import {
   updateDynamicRole,
   updateDynamicUser,
 } from "../api";
-import type { DynamicRoleItem, DynamicUserItem } from "../types";
+import type { DynamicRoleItem } from "../types";
 import { dynamicTypeKeys } from "./query-keys";
 
 // ============================================

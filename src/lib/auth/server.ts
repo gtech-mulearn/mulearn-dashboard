@@ -34,7 +34,8 @@ export interface ServerUser {
   full_name: string;
   email: string;
   roles: string[];
-  dynamic_type: string[];
+  /** Dynamic capabilities; older user-info responses omit it. */
+  dynamic_type?: string[];
   profile_pic: string | null;
   exist_in_guild: boolean;
   user_domains: string[];
@@ -175,7 +176,7 @@ export function hasCapability(
   if (allowAdmin && hasAnyRole(user.roles, ADMIN_ROLES)) {
     return true;
   }
-  return user.dynamic_type.includes(capability);
+  return (user.dynamic_type ?? []).includes(capability);
 }
 
 /**

@@ -27,8 +27,8 @@ import { getApiResponseError } from "@/hooks/use-get-error";
 import { useActivityLog } from "../../hooks";
 import type { ActivityLogEntry } from "../../schemas";
 import { ACTIVITY_ACTIONS } from "../../schemas";
-import { audienceText, roleLabel } from "./activity-log-format";
 import { ActivityLogDetailSheet } from "./activity-log-detail-sheet";
+import { audienceText, roleLabel } from "./activity-log-format";
 
 const PER_PAGE = 20;
 const ALL_ACTIONS = "all";
@@ -42,14 +42,15 @@ export function ActivityLogCard() {
   const [to, setTo] = useState("");
   const [selected, setSelected] = useState<ActivityLogEntry | null>(null);
 
-  const { data, isLoading, isError, error, refetch } = useActivityLog({
-    pageIndex,
-    perPage: PER_PAGE,
-    action: action === ALL_ACTIONS ? undefined : action,
-    actor: actor || undefined,
-    from: from || undefined,
-    to: to || undefined,
-  });
+  const { data, isLoading, isError, error, refetch, isPlaceholderData } =
+    useActivityLog({
+      pageIndex,
+      perPage: PER_PAGE,
+      action: action === ALL_ACTIONS ? undefined : action,
+      actor: actor || undefined,
+      from: from || undefined,
+      to: to || undefined,
+    });
   const entries = data?.data ?? [];
   const pagination = data?.pagination;
   const hasFilters = action !== ALL_ACTIONS || !!actor || !!from || !!to;
@@ -147,6 +148,22 @@ export function ActivityLogCard() {
               </Button>
             }
           />
+        ) : entries.length === 0 && pageIndex > 1 ? (
+          // A page emptied after it was requested (e.g. entries deleted, or
+          // a fast second click): keep a way back.
+          <StateDisplay
+            variant="no-results"
+            title="Nothing on this page."
+            action={
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => setPageIndex(1)}
+              >
+                Back to the first page
+              </Button>
+            }
+          />
         ) : entries.length === 0 ? (
           hasFilters ? (
             <StateDisplay
@@ -222,7 +239,8 @@ export function ActivityLogCard() {
               <Button
                 variant="outline"
                 size="sm"
-                disabled={!pagination?.isPrev}
+                // While the previous page still shows, its flags are stale.
+                disabled={isPlaceholderData || !pagination?.isPrev}
                 onClick={() => setPageIndex((p) => Math.max(1, p - 1))}
               >
                 Prev
@@ -230,7 +248,7 @@ export function ActivityLogCard() {
               <Button
                 variant="outline"
                 size="sm"
-                disabled={!pagination?.isNext}
+                disabled={isPlaceholderData || !pagination?.isNext}
                 onClick={() => setPageIndex((p) => p + 1)}
               >
                 Next
