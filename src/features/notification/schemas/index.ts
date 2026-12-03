@@ -3,7 +3,12 @@ export type {
   ActivityLogPage,
   ActivityLogQuery,
 } from "./activity-log.schema";
-export { ACTIVITY_ACTIONS } from "./activity-log.schema";
+export {
+  ACTIVITY_ACTIONS,
+  ActivityLogApiResponseSchema,
+  ActivityLogEntrySchema,
+  ActivityLogPageSchema,
+} from "./activity-log.schema";
 export type {
   AdminBroadcast,
   AdminBroadcastDispatchPayload,
