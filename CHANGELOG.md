@@ -1,5 +1,11 @@
 # mulearn-dashboard
 
+## 5.7.0
+
+### Minor Changes
+
+- [#547](https://github.com/gtech-mulearn/mulearn-dashboard/pull/547) [`d7ae2d9`](https://github.com/gtech-mulearn/mulearn-dashboard/commit/d7ae2d9f5dd362fb7e131f28451c7ca4f1f1aa91) Thanks [@awindsr](https://github.com/awindsr)! - **Team notifications** — the Notifications management page opens to Admins and to anyone they grant the Push Notifications capability. It covers announcements, mobile push campaigns with searchable audience pickers, an activity log, push copy versions per rule, and an Access tab to grant or revoke the capability. Deleting, sending and cancelling now ask first.
+
 ## 5.6.1
 
 ### Patch Changes
