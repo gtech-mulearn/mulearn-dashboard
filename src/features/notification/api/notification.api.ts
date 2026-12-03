@@ -10,6 +10,7 @@ import type {
   TargetOption,
 } from "../schemas";
 import {
+  ActivityLogApiResponseSchema,
   NotificationFeedApiResponseSchema,
   UnreadCountApiResponseSchema,
 } from "../schemas";
@@ -179,7 +180,9 @@ export async function getActivityLog(
   for (const [key, value] of Object.entries(q)) {
     if (value !== undefined && value !== "") params.set(key, String(value));
   }
-  return apiClient.get<ActivityLogPage>(
+  const res = await apiClient.get(
     `${endpoints.notifications.activityLog}?${params.toString()}`,
+    ActivityLogApiResponseSchema,
   );
+  return res.response;
 }

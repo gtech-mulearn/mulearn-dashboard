@@ -1,28 +1,49 @@
-export type ActivityLogCampaign = {
-  status: string;
-  target_count: number;
-  sent_count: number;
-  skipped_count: number;
-  failed_count: number;
-};
+import { z } from "zod";
+import { ApiResponseSchema } from "@/lib/schemas/api-response";
 
-export type ActivityLogEntry = {
-  id: string;
-  action: string;
-  label: string;
-  actor: { full_name: string; muid: string };
-  roles: string[];
-  title: string | null;
-  audience_size: number | null;
-  audience_label: string | null;
-  created_at: string;
-  entity_name?: string | null;
-  entity_id?: string | null;
+export const ActivityLogCampaignSchema = z.object({
+  status: z.string(),
+  target_count: z.number(),
+  sent_count: z.number(),
+  skipped_count: z.number(),
+  failed_count: z.number(),
+});
+
+export const ActivityLogEntrySchema = z.object({
+  id: z.string(),
+  action: z.string(),
+  label: z.string(),
+  actor: z.object({ full_name: z.string(), muid: z.string() }),
+  roles: z.array(z.string()),
+  title: z.string().nullable(),
+  audience_size: z.number().nullable(),
+  audience_label: z.string().nullable(),
+  created_at: z.string(),
+  entity_name: z.string().nullable().optional(),
+  entity_id: z.string().nullable().optional(),
   /** Live counts for push_campaign rows, null otherwise. */
-  campaign?: ActivityLogCampaign | null;
-  old_data: Record<string, unknown> | null;
-  new_data: Record<string, unknown> | null;
-};
+  campaign: ActivityLogCampaignSchema.nullable().optional(),
+  old_data: z.record(z.string(), z.unknown()).nullable(),
+  new_data: z.record(z.string(), z.unknown()).nullable(),
+});
+
+export const ActivityLogPageSchema = z.object({
+  data: z.array(ActivityLogEntrySchema),
+  pagination: z.object({
+    count: z.number(),
+    totalPages: z.number(),
+    isNext: z.boolean(),
+    isPrev: z.boolean(),
+  }),
+});
+
+export const ActivityLogApiResponseSchema = ApiResponseSchema(
+  ActivityLogPageSchema,
+);
+
+export type ActivityLogCampaign = z.infer<typeof ActivityLogCampaignSchema>;
+export type ActivityLogEntry = z.infer<typeof ActivityLogEntrySchema>;
+export type ActivityLogPage = z.infer<typeof ActivityLogPageSchema>;
 
 export type ActivityLogQuery = {
   pageIndex: number;
@@ -31,16 +52,6 @@ export type ActivityLogQuery = {
   actor?: string;
   from?: string;
   to?: string;
-};
-
-export type ActivityLogPage = {
-  data: ActivityLogEntry[];
-  pagination: {
-    count: number;
-    totalPages: number;
-    isNext: boolean;
-    isPrev: boolean;
-  };
 };
 
 /** The action types the backend logs, in filter order. */

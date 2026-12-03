@@ -16,6 +16,7 @@ export {
   fetchDynamicUsers,
   fetchRoles,
   fetchTypes,
+  searchCapabilityUsers,
   updateDynamicRole,
   updateDynamicUser,
 } from "./api";
@@ -32,6 +33,7 @@ export {
 // ── Hooks ──────────────────────────────────────────────────────────────────
 export {
   dynamicTypeKeys,
+  useCapabilityUserSearch,
   useCreateDynamicRole,
   useCreateDynamicUser,
   useDeleteDynamicRole,
