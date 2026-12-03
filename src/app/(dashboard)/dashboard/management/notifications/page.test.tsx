@@ -9,23 +9,10 @@ vi.mock("@/lib/auth/server", () => ({
     dynamic_type: ["Push Notifications"],
   }),
 }));
-// The cards are stubbed: this test covers who sees what, not the cards.
-vi.mock("@/features/notification", () => ({
-  NotificationManageCard: () => <div>announcements-card</div>,
-  ActivityLogCard: () => <div>activity-log-card</div>,
-}));
-vi.mock("@/features/push", () => ({
-  PushAdminCard: ({
-    canEditSettings,
-    canManageAccess,
-  }: {
-    canEditSettings: boolean;
-    canManageAccess: boolean;
-  }) => (
-    <div>
-      push-card settings:{String(canEditSettings)} access:
-      {String(canManageAccess)}
-    </div>
+// The client is stubbed: this test covers who gets Admin powers.
+vi.mock("./notifications-client", () => ({
+  NotificationsManageClient: ({ isAdmin }: { isAdmin: boolean }) => (
+    <div>client admin:{String(isAdmin)}</div>
   ),
 }));
 
@@ -37,19 +24,13 @@ async function renderAs(roles: string[]) {
 }
 
 describe("NotificationsManagePage", () => {
-  it("gives a granted user announcements, pushes and the activity log", async () => {
+  it("opens the page to a granted user without Admin powers", async () => {
     await renderAs(["Student"]);
-    expect(screen.getByText("announcements-card")).toBeInTheDocument();
-    expect(screen.getByText("activity-log-card")).toBeInTheDocument();
-    expect(
-      screen.getByText(/push-card settings:false access:\s*false/),
-    ).toBeInTheDocument();
+    expect(screen.getByText("client admin:false")).toBeInTheDocument();
   });
 
-  it("lets only Admins change engine settings and grant access", async () => {
+  it("gives Admins settings and access", async () => {
     await renderAs(["Admins"]);
-    expect(
-      screen.getByText(/push-card settings:true access:\s*true/),
-    ).toBeInTheDocument();
+    expect(screen.getByText("client admin:true")).toBeInTheDocument();
   });
 });
