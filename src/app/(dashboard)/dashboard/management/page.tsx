@@ -15,8 +15,8 @@ import {
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { hasAnyRole } from "@/lib/auth/permissions";
 import { CAPABILITIES } from "@/lib/auth/capabilities";
+import { hasAnyRole } from "@/lib/auth/permissions";
 import {
   ADMIN_ROLES,
   COMMUNITY_SETTINGS_HUB_ROLES,

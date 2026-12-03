@@ -14,9 +14,9 @@
 
 import type { LucideIcon } from "lucide-react";
 import {
+  Bell,
   BookOpen,
   Briefcase,
-  Bell,
   Calendar,
   CalendarDays,
   ClipboardCheck,
@@ -44,6 +44,7 @@ import {
   Users,
   Zap,
 } from "lucide-react";
+import { CAPABILITIES } from "@/lib/auth/capabilities";
 import {
   COMPANY_CAPABILITIES,
   type CompanyAccessRole,
@@ -62,7 +63,6 @@ import {
   ROLES,
   ZONAL_ROLES,
 } from "@/lib/auth/roles";
-import { CAPABILITIES } from "@/lib/auth/capabilities";
 
 // ─── Types ──────────────────────────────────────────────────
 

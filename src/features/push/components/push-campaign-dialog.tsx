@@ -128,8 +128,7 @@ export function PushCampaignDialog({
         route,
         audience: {
           type: audience,
-          ids:
-            audience === "all" ? [] : selectedOptions.map((item) => item.id),
+          ids: audience === "all" ? [] : selectedOptions.map((item) => item.id),
         },
         scheduled_at: schedule ? new Date(schedule).toISOString() : undefined,
         respect_quiet_hours: quiet,
