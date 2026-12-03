@@ -32,11 +32,14 @@ import {
 interface AdminBroadcastDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  /** Called after the announcement is sent. */
+  onSent?: () => void;
 }
 
 export function AdminBroadcastDialog({
   open,
   onOpenChange,
+  onSent,
 }: AdminBroadcastDialogProps) {
   const { mutate: dispatch, isPending } = useDispatchAdminBroadcast();
 
@@ -65,6 +68,7 @@ export function AdminBroadcastDialog({
         onSuccess: () => {
           form.reset();
           onOpenChange(false);
+          onSent?.();
         },
       },
     );
