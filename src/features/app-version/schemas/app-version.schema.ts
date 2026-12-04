@@ -9,6 +9,7 @@
  */
 
 import { z } from "zod";
+import { ApiResponseSchema } from "@/lib/schemas/api-response";
 
 export const APP_VERSION_PATTERN = /^\d+\.\d+\.\d+$/;
 export const STORE_URL_MAX_LENGTH = 100;
@@ -77,6 +78,43 @@ export const appVersionSettingsSchema = z.object({
   ios: appPlatformVersionSchema,
 });
 
-export type AppVersionSettingsFormValues = z.infer<
-  typeof appVersionSettingsSchema
+/** One platform's settings. Empty strings mean "not set". */
+export type AppPlatformVersion = z.infer<typeof appPlatformVersionSchema>;
+
+/** GET response and POST body of /api/v1/dashboard/feature/app-version/. */
+export type AppVersionSettings = z.infer<typeof appVersionSettingsSchema>;
+
+export type AppPlatform = keyof AppVersionSettings;
+
+// ─── Responses ──────────────────────────────────────────────────────────────
+
+/** Unset fields may come back missing or null; both mean "". */
+const unsetAsEmpty = z
+  .string()
+  .nullish()
+  .transform((value) => value ?? "");
+
+const appPlatformVersionResponseSchema = z.object({
+  min_version: unsetAsEmpty,
+  latest_version: unsetAsEmpty,
+  store_url: unsetAsEmpty,
+});
+
+/** A missing or null platform is left for the api to fill in. */
+export const appVersionSettingsResponseSchema = z.object({
+  android: appPlatformVersionResponseSchema.nullish(),
+  ios: appPlatformVersionResponseSchema.nullish(),
+});
+
+export type AppVersionSettingsResponse = z.infer<
+  typeof appVersionSettingsResponseSchema
 >;
+
+export const appVersionSettingsApiResponseSchema = ApiResponseSchema(
+  appVersionSettingsResponseSchema,
+);
+
+/** A save may answer without the settings; the api keeps what it sent. */
+export const saveAppVersionSettingsApiResponseSchema = ApiResponseSchema(
+  appVersionSettingsResponseSchema.nullish(),
+);

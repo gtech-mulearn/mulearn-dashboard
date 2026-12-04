@@ -12,6 +12,7 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { CircleArrowUp, Loader2 } from "lucide-react";
+import { useEffect, useRef } from "react";
 import { useForm } from "react-hook-form";
 import type { z } from "zod";
 import { Button } from "@/components/ui/button";
@@ -21,12 +22,12 @@ import { QueryErrorState } from "@/components/ui/query-error-state";
 import { Spinner } from "@/components/ui/spinner";
 import { cn } from "@/lib/utils";
 import { useAppVersionSettings, useSaveAppVersionSettings } from "../hooks";
-import { appVersionSettingsSchema } from "../schemas";
-import type {
-  AppPlatform,
-  AppPlatformVersion,
-  AppVersionSettings,
-} from "../types";
+import {
+  type AppPlatform,
+  type AppPlatformVersion,
+  type AppVersionSettings,
+  appVersionSettingsSchema,
+} from "../schemas";
 
 type FormInput = z.input<typeof appVersionSettingsSchema>;
 type FormValues = z.output<typeof appVersionSettingsSchema>;
@@ -109,15 +110,45 @@ function AppVersionForm({ settings }: { settings: AppVersionSettings }) {
     register,
     handleSubmit,
     reset,
+    getValues,
+    setValue,
     formState: { errors, isDirty },
   } = useForm<FormInput, unknown, FormValues>({
     resolver: zodResolver(appVersionSettingsSchema),
     defaultValues: settings,
   });
 
+  // The settings the form was last reset to.
+  const baseline = useRef(settings);
+
+  // Fresh settings (a refetch, or another admin's save) become the baseline.
+  // Fields this admin hasn't edited take the fresh values, so saving doesn't
+  // undo someone else's change; edited fields keep their unsaved values.
+  useEffect(() => {
+    if (baseline.current === settings) return;
+    const previous = baseline.current;
+    baseline.current = settings;
+    const edits = PLATFORMS.flatMap((platform) =>
+      FIELDS.map((field) => {
+        const path = `${platform.key}.${field.key}` as const;
+        const edited = getValues(path) !== previous[platform.key][field.key];
+        return { path, value: getValues(path), edited };
+      }),
+    ).filter(({ edited }) => edited);
+    reset(settings);
+    for (const { path, value } of edits) {
+      setValue(path, value, { shouldDirty: true });
+    }
+  }, [settings, getValues, reset, setValue]);
+
   const submit = handleSubmit((values) => {
     // What the backend stored becomes the new baseline.
-    save.mutate(values, { onSuccess: (saved) => reset(saved) });
+    save.mutate(values, {
+      onSuccess: (saved) => {
+        baseline.current = saved;
+        reset(saved);
+      },
+    });
   });
 
   return (
@@ -207,7 +238,7 @@ function AppVersionForm({ settings }: { settings: AppVersionSettings }) {
             variant="outline"
             size="sm"
             disabled={save.isPending}
-            onClick={() => reset()}
+            onClick={() => reset(settings)}
           >
             Discard
           </Button>
