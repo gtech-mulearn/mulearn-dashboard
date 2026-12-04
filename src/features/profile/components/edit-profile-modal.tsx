@@ -382,7 +382,7 @@ export function EditProfileModal({
             <div className="overflow-y-auto px-4 py-2 sm:px-6 sm:py-4 space-y-6 sm:space-y-8">
               <div className="flex flex-col items-center gap-3">
                 <div className="relative">
-                  <div className="h-24 w-24 overflow-hidden rounded-2xl bg-muted">
+                  <div className="h-24 w-24 overflow-hidden rounded-full bg-muted">
                     {imagePreviewUrl ? (
                       <Image
                         src={imagePreviewUrl}
@@ -780,6 +780,7 @@ export function EditProfileModal({
             open
             imageSrc={avatarCropSourceUrl}
             aspect={1}
+            cropShape="round"
             outputMaxSizeMB={MAX_IMAGE_UPLOAD_MB}
             onCropComplete={(file) => {
               closeAvatarCropDialog();
