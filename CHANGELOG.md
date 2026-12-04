@@ -1,5 +1,11 @@
 # mulearn-dashboard
 
+## 5.8.1
+
+### Patch Changes
+
+- [#681](https://github.com/gtech-mulearn/mulearn-dashboard/pull/681) [`cbe1a05`](https://github.com/gtech-mulearn/mulearn-dashboard/commit/cbe1a05829591b701a2d69d351d04b6cf4711479) Thanks [@awindsr](https://github.com/awindsr)! - **Round profile photos** — The profile photo on your profile and mentor profile headers, and in Edit profile, is now a circle, matching the mobile app. The photo cropper shows a round guide, so you can see exactly what will show.
+
 ## 5.8.0
 
 ### Minor Changes
