@@ -1,5 +1,11 @@
 # mulearn-dashboard
 
+## 5.8.0
+
+### Minor Changes
+
+- [#675](https://github.com/gtech-mulearn/mulearn-dashboard/pull/675) [`e4ae7a4`](https://github.com/gtech-mulearn/mulearn-dashboard/commit/e4ae7a4aac3e2de6c8f410558d216c1d047681db) Thanks [@awindsr](https://github.com/awindsr)! - **Mobile app versions** — Admins set the latest and minimum version and the store link for the Android and iOS apps under System → Features. People below the latest version see a dismissible "Update available"; people below the minimum must update before they can use the app.
+
 ## 5.7.1
 
 ### Patch Changes
