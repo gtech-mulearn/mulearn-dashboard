@@ -1,5 +1,11 @@
 # mulearn-dashboard
 
+## 5.7.1
+
+### Patch Changes
+
+- [#667](https://github.com/gtech-mulearn/mulearn-dashboard/pull/667) [`400df36`](https://github.com/gtech-mulearn/mulearn-dashboard/commit/400df36c081b2924581033b5886f011346014b17) Thanks [@awindsr](https://github.com/awindsr)! - **Notifications page, redone** — announcements, push campaigns, delivery, the activity log, settings and access each have their own tab, so nothing hides below a long list. Announcements open on the live ones, with search, a source filter and paging. Every announcement and push campaign opens to its details, with Edit, Delete, Send now and Cancel at hand.
+
 ## 5.7.0
 
 ### Minor Changes
