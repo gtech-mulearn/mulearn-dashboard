@@ -39,11 +39,15 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.DOCS_REPO_TOKEN }}
         run: |
-          git clone https://x-access-token:$GH_TOKEN@github.com/gtech-mulearn/changelog-gitbooks.git docs
-          cp CHANGELOG.md docs/dashboard.md
-          cd docs
+          # Clone outside the checkout: this repo has its own docs/ folder,
+          # and cloning into it failed every release since July 2026.
+          DOCS_DIR="$RUNNER_TEMP/changelog-gitbooks"
+          VERSION="$(jq -r .version package.json)"
+          git clone "https://x-access-token:${GH_TOKEN}@github.com/gtech-mulearn/changelog-gitbooks.git" "$DOCS_DIR"
+          cp CHANGELOG.md "$DOCS_DIR/dashboard.md"
+          cd "$DOCS_DIR"
           git config user.name  "changelog-bot"
           git config user.email "bot@mulearn.org"
           git add dashboard.md
-          git commit -m "changelog: dashboard ${{ steps.changesets.outputs.publishedPackages }}" || exit 0
+          git commit -m "changelog: dashboard v${VERSION}" || exit 0
           git push
