@@ -1,11 +1,15 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { AppVersionSettings } from "../types";
+import type { AppVersionSettings } from "../schemas";
 
 const mocks = vi.hoisted(() => ({
   mutate: vi.fn(),
   refetch: vi.fn(),
-  query: { isError: false, error: null as unknown },
+  query: {
+    isError: false,
+    error: null as unknown,
+    data: null as AppVersionSettings | null,
+  },
 }));
 
 const saved: AppVersionSettings = {
@@ -23,7 +27,7 @@ vi.mock("../hooks", () => ({
     isError: mocks.query.isError,
     error: mocks.query.error,
     refetch: mocks.refetch,
-    data: mocks.query.isError ? undefined : saved,
+    data: mocks.query.isError ? undefined : (mocks.query.data ?? saved),
   }),
   useSaveAppVersionSettings: () => ({ isPending: false, mutate: mocks.mutate }),
 }));
@@ -40,6 +44,7 @@ describe("AppVersionItem", () => {
     vi.clearAllMocks();
     mocks.query.isError = false;
     mocks.query.error = null;
+    mocks.query.data = null;
   });
 
   it("shows the saved values for each platform", () => {
@@ -129,6 +134,49 @@ describe("AppVersionItem", () => {
     fireEvent.click(screen.getByRole("button", { name: "Discard" }));
     expect(field("Android latest version")).toHaveValue("1.3.0");
     expect(saveButton()).toBeDisabled();
+  });
+
+  describe("when fresh settings arrive", () => {
+    // Another admin raised Android's latest and set iOS's minimum.
+    const fresh: AppVersionSettings = {
+      android: { ...saved.android, latest_version: "1.5.0" },
+      ios: { min_version: "1.1.0", latest_version: "1.5.0", store_url: "" },
+    };
+
+    function renderThenRefetch(edit?: () => void) {
+      const { rerender } = render(<AppVersionItem />);
+      edit?.();
+      mocks.query.data = fresh;
+      rerender(<AppVersionItem />);
+    }
+
+    it("shows them when nothing is edited", () => {
+      renderThenRefetch();
+      expect(field("Android latest version")).toHaveValue("1.5.0");
+      expect(field("iOS minimum version")).toHaveValue("1.1.0");
+      expect(field("iOS latest version")).toHaveValue("1.5.0");
+      expect(saveButton()).toBeDisabled();
+    });
+
+    it("keeps unsaved edits and takes every other field from them", async () => {
+      renderThenRefetch(() => type("iOS minimum version", "1.0.0"));
+      expect(field("iOS minimum version")).toHaveValue("1.0.0");
+      expect(field("Android latest version")).toHaveValue("1.5.0");
+      fireEvent.click(saveButton());
+      await waitFor(() => expect(mocks.mutate).toHaveBeenCalledTimes(1));
+      expect(mocks.mutate.mock.calls[0][0]).toEqual({
+        android: fresh.android,
+        ios: { ...fresh.ios, min_version: "1.0.0" },
+      });
+    });
+
+    it("discards back to them", () => {
+      renderThenRefetch(() => type("Android latest version", "9.9.9"));
+      fireEvent.click(screen.getByRole("button", { name: "Discard" }));
+      expect(field("Android latest version")).toHaveValue("1.5.0");
+      expect(field("iOS minimum version")).toHaveValue("1.1.0");
+      expect(saveButton()).toBeDisabled();
+    });
   });
 
   it("shows the backend's message when loading fails", () => {

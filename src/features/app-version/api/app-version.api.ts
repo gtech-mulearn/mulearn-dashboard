@@ -6,51 +6,41 @@
 
 import { apiClient } from "@/api/client";
 import { endpoints } from "@/api/endpoints";
-import type { AppPlatformVersion, AppVersionSettings } from "../types";
+import {
+  type AppVersionSettings,
+  type AppVersionSettingsResponse,
+  appVersionSettingsApiResponseSchema,
+  saveAppVersionSettingsApiResponseSchema,
+} from "../schemas";
 
-function asRecord(value: unknown): Record<string, unknown> {
-  return value && typeof value === "object"
-    ? (value as Record<string, unknown>)
-    : {};
-}
+const unset = () => ({ min_version: "", latest_version: "", store_url: "" });
 
-function asText(value: unknown): string {
-  return typeof value === "string" ? value : "";
-}
-
-function toPlatformVersion(value: unknown): AppPlatformVersion {
-  const raw = asRecord(value);
+function withFallback(
+  response: AppVersionSettingsResponse | null | undefined,
+  fallback: AppVersionSettings,
+): AppVersionSettings {
   return {
-    min_version: asText(raw.min_version),
-    latest_version: asText(raw.latest_version),
-    store_url: asText(raw.store_url),
-  };
-}
-
-/** Unset platforms and fields (missing or null) become empty strings. */
-export function toAppVersionSettings(value: unknown): AppVersionSettings {
-  const raw = asRecord(value);
-  return {
-    android: toPlatformVersion(raw.android),
-    ios: toPlatformVersion(raw.ios),
+    android: response?.android ?? fallback.android,
+    ios: response?.ios ?? fallback.ios,
   };
 }
 
 export const getAppVersionSettings = async (): Promise<AppVersionSettings> => {
-  const res = await apiClient.get<unknown>(endpoints.admin.features.appVersion);
-  return toAppVersionSettings(res);
+  const res = await apiClient.get(
+    endpoints.admin.features.appVersion,
+    appVersionSettingsApiResponseSchema,
+  );
+  return withFallback(res.response, { android: unset(), ios: unset() });
 };
 
 export const saveAppVersionSettings = async (
   settings: AppVersionSettings,
 ): Promise<AppVersionSettings> => {
-  const res = await apiClient.post<unknown>(
+  const res = await apiClient.post(
     endpoints.admin.features.appVersion,
     settings,
+    saveAppVersionSettingsApiResponseSchema,
   );
   // Prefer what the backend stored; fall back to what was sent.
-  const raw = asRecord(res);
-  return "android" in raw || "ios" in raw
-    ? toAppVersionSettings(raw)
-    : settings;
+  return withFallback(res.response, settings);
 };
