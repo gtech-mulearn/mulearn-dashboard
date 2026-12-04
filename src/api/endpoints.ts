@@ -1044,6 +1044,8 @@ export const endpoints = {
   admin: {
     features: {
       gritMeter: "/api/v1/dashboard/feature/grit-meter/",
+      /** GET / POST (Admin) - Mobile app minimum + latest version per platform */
+      appVersion: "/api/v1/dashboard/feature/app-version/",
     },
     errorLog: {
       /** GET - List all error log entries */
