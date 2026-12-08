@@ -16,11 +16,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import {
-  getComplexityColor,
-  getTaskBaseKarma,
-  type TInternTask,
-} from "@/features/intern";
+import { getComplexityColor, type TInternTask } from "@/features/intern";
 
 interface TaskDetailDialogProps {
   task: TInternTask | null;
@@ -66,7 +62,7 @@ export function TaskDetailDialog({
                 variant="outline"
                 className="bg-success/10 text-success border-success/20 text-[9px] font-black rounded-md uppercase tracking-wider px-2 py-0.5"
               >
-                {getTaskBaseKarma(task)} Karma
+                {task.karma_awarded ?? 0} Karma
               </Badge>
               <Badge
                 variant="default"
@@ -76,6 +72,11 @@ export function TaskDetailDialog({
               </Badge>
             </div>
           </div>
+          {task.hashtag && (
+            <p className="text-xs font-mono text-brand-blue break-all">
+              {task.hashtag}
+            </p>
+          )}
           <DialogDescription className="hidden">
             Task details and description view
           </DialogDescription>
@@ -116,7 +117,7 @@ export function TaskDetailDialog({
                 Created By
               </p>
               <p className="text-sm font-bold text-foreground">
-                {task.created_by_name || task.created_by || "Admin/Mentor"}
+                {task.created_by_name || task.created_by || "Admin/Intern Lead"}
               </p>
             </div>
             <div className="space-y-1 bg-background/25 border border-border/20 p-3 rounded-xl">
@@ -124,7 +125,7 @@ export function TaskDetailDialog({
                 Karma
               </p>
               <p className="text-sm font-bold text-foreground">
-                {getTaskBaseKarma(task)}
+                {task.karma_awarded ?? 0}
               </p>
             </div>
             {task.status === "COMPLETED" && task.output_link && (

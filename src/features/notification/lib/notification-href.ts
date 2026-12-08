@@ -92,6 +92,8 @@ function fromType({
       return "/dashboard/jobs";
     case "karma_activity_log":
       return "/dashboard/profile";
+    case "intern_karma_activity_log":
+      return "/dashboard/intern";
     case "media_content":
       return "/dashboard/weekly-twitches";
     default:

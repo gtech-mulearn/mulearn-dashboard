@@ -309,7 +309,7 @@ export const internApi = {
       );
     } catch (error) {
       if (error instanceof ApiError && error.status === 400) {
-        return { rank: 0, score: 0 };
+        return { rank: 0, karma: 0 };
       }
       throw error;
     }

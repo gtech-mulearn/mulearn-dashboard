@@ -21,6 +21,7 @@ import {
 } from "@/components/ui/select";
 import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
+import { HASHTAG_MAX } from "@/features/intern";
 
 export const COMPLEXITY_OPTIONS = [
   "LOW",
@@ -39,6 +40,8 @@ export type TaskForm = {
   assigneeMuid: string;
   /** Display only: the server takes the team from the assignee. */
   team: string;
+  teamCode: string;
+  hashtag: string;
   deadline: string;
 };
 
@@ -47,6 +50,7 @@ interface InternOption {
   full_name: string;
   muid: string;
   team?: string;
+  teamCode?: string;
 }
 
 /** Free-text category with suggestions from existing tasks. */
@@ -239,6 +243,27 @@ export function AssignTaskDialog({
                   onFormChange({ ...form, description: e.target.value })
                 }
                 className="min-h-[140px] max-h-[220px] overflow-y-auto bg-background/50 border-border/50 font-medium resize-none rounded-xl focus-visible:ring-brand-blue"
+              />
+            </div>
+
+            {/* Hashtag */}
+            <div className="space-y-2">
+              <Label
+                htmlFor="assign-task-hashtag"
+                className="text-[10px] font-black uppercase tracking-widest text-muted-foreground"
+              >
+                Hashtag <span className="text-destructive">*</span>
+              </Label>
+              <Input
+                id="assign-task-hashtag"
+                required
+                maxLength={HASHTAG_MAX}
+                placeholder={`#intern-${form.teamCode.toLowerCase() || "team"}-login-page`}
+                value={form.hashtag}
+                onChange={(e) =>
+                  onFormChange({ ...form, hashtag: e.target.value })
+                }
+                className="h-10 bg-background/50 border-border/50 font-bold rounded-xl focus-visible:ring-brand-blue"
               />
             </div>
 

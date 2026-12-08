@@ -40,6 +40,12 @@ describe("resolveNotificationHref", () => {
     ).toBe("/dashboard/profile");
     expect(
       resolveNotificationHref(
+        item("KARMA_AWARDED", "intern_karma_activity_log", "k2"),
+        O,
+      )?.href,
+    ).toBe("/dashboard/intern");
+    expect(
+      resolveNotificationHref(
         item("OFFICE_HOURS_ANNOUNCED", "media_content", "m1"),
         O,
       )?.href,

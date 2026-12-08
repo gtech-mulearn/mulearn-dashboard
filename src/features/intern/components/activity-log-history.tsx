@@ -29,7 +29,6 @@ import {
   useTimesheetHistory,
 } from "../hooks/use-intern";
 import type { TInternTask } from "../types";
-import { getTaskBaseKarma } from "../utils/intern-helpers";
 import {
   ActivityDetailDialog,
   getActivityStatusBadge,
@@ -37,6 +36,7 @@ import {
   timesheetToActivity,
   type UnifiedActivity,
 } from "./activity-detail-dialog";
+import { KarmaHistory } from "./karma-history";
 
 const LONG_DATE_FORMAT: Intl.DateTimeFormatOptions = {
   weekday: "short",
@@ -175,7 +175,7 @@ export function QuestLogHistory() {
           ? new Date(task.updated_at)
           : new Date(task.created_at),
         status: "COMPLETED",
-        karma: getTaskBaseKarma(task),
+        karma: task.karma_awarded ?? 0,
         raw: task,
       }),
     ),
@@ -439,6 +439,8 @@ export function QuestLogHistory() {
           </div>
         )}
       </div>
+
+      <KarmaHistory />
 
       <ActivityDetailDialog
         selectedItem={selectedItem}

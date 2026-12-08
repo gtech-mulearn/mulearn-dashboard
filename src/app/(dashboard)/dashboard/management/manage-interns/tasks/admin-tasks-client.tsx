@@ -22,6 +22,8 @@ import { Spinner } from "@/components/ui/spinner";
 import type { TInternTask, TUpdateTaskPayload } from "@/features/intern";
 import {
   getComplexityColor,
+  getHashtagError,
+  normalizeHashtag,
   TeamBadge,
   TeamFilterSelect,
   useCreateTask,
@@ -57,6 +59,8 @@ const blankForm: TaskForm = {
   assigneeName: "",
   assigneeMuid: "",
   team: "",
+  teamCode: "",
+  hashtag: "",
   deadline: "",
 };
 
@@ -159,6 +163,7 @@ export function AdminTasksPageClient() {
       full_name: item.full_name,
       muid: item.muid,
       team: item.team?.name,
+      teamCode: item.team?.code,
     }));
   }, [internsList, assigneeQuery]);
 
@@ -257,6 +262,14 @@ export function AdminTasksPageClient() {
               <span className="text-[10px] text-muted-foreground font-black uppercase tracking-widest leading-none mt-1 line-clamp-1">
                 {task.description}
               </span>
+              {task.hashtag && (
+                <span
+                  className="text-[10px] font-mono text-brand-blue mt-1 truncate max-w-[150px]"
+                  title={task.hashtag}
+                >
+                  {task.hashtag}
+                </span>
+              )}
             </div>
           );
         case "assigned_to_name":
@@ -340,6 +353,8 @@ export function AdminTasksPageClient() {
       assigneeName: task.assigned_to_name ?? "",
       assigneeMuid: "",
       team: task.team?.name ?? "",
+      teamCode: task.team?.code ?? "",
+      hashtag: task.hashtag ?? "",
       deadline: task.deadline?.slice(0, 10) ?? "",
     });
   }, []);
@@ -402,11 +417,18 @@ export function AdminTasksPageClient() {
       toast.error("Please fill in all required fields.");
       return;
     }
+    const hashtag = normalizeHashtag(form.hashtag);
+    const hashtagError = getHashtagError(hashtag, form.teamCode);
+    if (hashtagError) {
+      toast.error(hashtagError);
+      return;
+    }
     createMutation.mutate(
       {
         title: form.title,
         description: form.description,
         category: form.category,
+        hashtag,
         complexity: form.complexity,
         assigned_to: form.assigned_to,
         deadline: form.deadline || undefined,
@@ -425,8 +447,11 @@ export function AdminTasksPageClient() {
   const handleUpdate = (e: React.FormEvent) => {
     e.preventDefault();
     if (!editTask) return;
+    // Sent only when changed; the server checks it against the assignee's team.
+    const hashtag = normalizeHashtag(form.hashtag);
     updateMutation.mutate(
       {
+        hashtag: hashtag && hashtag !== editTask.hashtag ? hashtag : undefined,
         title: form.title || undefined,
         description: form.description || undefined,
         category: form.category || undefined,
@@ -632,6 +657,7 @@ export function AdminTasksPageClient() {
             assigneeName: user.full_name,
             assigneeMuid: user.muid,
             team: user.team || "",
+            teamCode: user.teamCode || "",
           });
           setAssigneeQuery("");
           setIsAssigneeFocused(false);
@@ -643,6 +669,7 @@ export function AdminTasksPageClient() {
             assigneeName: "",
             assigneeMuid: "",
             team: "",
+            teamCode: "",
           });
         }}
         onSubmit={handleCreate}

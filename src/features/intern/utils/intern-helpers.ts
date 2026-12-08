@@ -1,5 +1,4 @@
 import type {
-  TInternTask,
   TInternTaskStatus,
   TLeaderboardRow,
   TManageInternItem,
@@ -65,13 +64,6 @@ export type TResolvedInternStatus =
 
 type UnknownRecord = Record<string, unknown>;
 
-const TASK_COMPLEXITY_KARMA: Record<TInternTask["complexity"], number> = {
-  LOW: 50,
-  MEDIUM: 70,
-  HIGH: 90,
-  CRITICAL: 130,
-};
-
 function normalizeString(value: unknown): string | undefined {
   if (typeof value !== "string") {
     return undefined;
@@ -102,20 +94,6 @@ function getRecordBoolean(
   for (const key of keys) {
     const value = record[key];
     if (typeof value === "boolean") {
-      return value;
-    }
-  }
-
-  return undefined;
-}
-
-function getRecordNumber(
-  record: UnknownRecord,
-  ...keys: string[]
-): number | undefined {
-  for (const key of keys) {
-    const value = record[key];
-    if (typeof value === "number" && Number.isFinite(value)) {
       return value;
     }
   }
@@ -188,29 +166,26 @@ export function resolveInternStatus(
   return "ACTIVE";
 }
 
-export function getTaskBaseKarma(task: Partial<TInternTask>): number {
-  const record = task as UnknownRecord;
-  const explicitKarma = getRecordNumber(
-    record,
-    "karma",
-    "karma_awarded",
-    "karma_points",
-    "points",
-  );
+export const HASHTAG_MAX = 75;
 
-  if (explicitKarma !== undefined) {
-    return explicitKarma;
+export function normalizeHashtag(hashtag: string): string {
+  return hashtag.trim().toLowerCase();
+}
+
+/** Mirrors the backend rule: `#intern-{team code}-{slug}`. Null when valid. */
+export function getHashtagError(
+  hashtag: string,
+  teamCode?: string,
+): string | null {
+  const prefix = teamCode ? `#intern-${teamCode.toLowerCase()}-` : "#intern-";
+  if (hashtag.length > HASHTAG_MAX) {
+    return `Hashtag can be at most ${HASHTAG_MAX} characters.`;
   }
-
-  const complexity = normalizeString(task.complexity) as
-    | TInternTask["complexity"]
-    | undefined;
-
-  if (!complexity || !(complexity in TASK_COMPLEXITY_KARMA)) {
-    return 0;
+  const slug = hashtag.slice(prefix.length);
+  if (!hashtag.startsWith(prefix) || !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(slug)) {
+    return `Hashtag must start with '${prefix}' followed by lowercase letters, numbers and single hyphens.`;
   }
-
-  return TASK_COMPLEXITY_KARMA[complexity];
+  return null;
 }
 
 /** "Frontend (FE)" for a team ref, "—" when none. */

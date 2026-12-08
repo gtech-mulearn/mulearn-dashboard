@@ -23,7 +23,6 @@ import { Spinner } from "@/components/ui/spinner";
 import { StateDisplay } from "@/components/ui/state-display";
 import {
   getComplexityColor,
-  getTaskBaseKarma,
   type TInternTask,
   useInternTasks,
   useUpdateTaskStatus,
@@ -197,7 +196,7 @@ export function InternTasksPageClient() {
                       variant="outline"
                       className="text-[9px] uppercase font-black tracking-widest bg-success/10 text-success border-success/20"
                     >
-                      {getTaskBaseKarma(task)} Karma
+                      {task.karma_awarded ?? 0} Karma
                     </Badge>
                   </div>
                   {task.deadline && (
@@ -213,6 +212,11 @@ export function InternTasksPageClient() {
                 <CardTitle className="text-base font-black uppercase tracking-tight text-foreground line-clamp-1">
                   {task.title}
                 </CardTitle>
+                {task.hashtag && (
+                  <p className="text-[11px] font-mono text-brand-blue truncate">
+                    {task.hashtag}
+                  </p>
+                )}
                 <CardDescription className="text-xs font-semibold text-muted-foreground/80 line-clamp-3 min-h-[48px] mt-1.5 leading-relaxed">
                   {task.description || "No description provided."}
                 </CardDescription>
