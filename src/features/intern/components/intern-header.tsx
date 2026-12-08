@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useUserInfo, useUserProfile } from "@/features/auth";
 import { useInternOverview } from "@/features/intern";
+import { cn } from "@/lib/utils";
 
 const STATUS_STYLES: Record<string, string> = {
   ACTIVE: "border-success/30 text-success bg-success/5",
@@ -120,7 +121,10 @@ export function InternHeader() {
         {userStatus && (
           <Badge
             variant="outline"
-            className={`px-4 py-1.5 text-sm font-bold rounded-full ${statusStyle}`}
+            className={cn(
+              "px-4 py-1.5 text-sm font-bold rounded-full",
+              statusStyle,
+            )}
           >
             <div className="w-2 h-2 rounded-full bg-current mr-2 animate-pulse" />
             {userStatus.replaceAll("_", " ")}
