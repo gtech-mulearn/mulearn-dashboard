@@ -172,7 +172,7 @@ export function LeaderboardPageClient() {
       id: item.user_id || "",
       rank: item.rank || index + 1,
       name: isCurrentUser ? "You" : item.full_name || "N/A",
-      points: item.score || 0,
+      points: item.karma || 0,
       avatar: item.full_name
         ? item.full_name
             .split(" ")
@@ -208,9 +208,7 @@ export function LeaderboardPageClient() {
         rank: item.rank,
         name: item.full_name,
         actualName: item.full_name,
-        points: item.score,
-        streak:
-          item.daily_streak !== undefined ? String(item.daily_streak) : "-",
+        points: item.karma,
         isCurrentUser,
         avatar: item.full_name
           ? item.full_name
@@ -224,10 +222,8 @@ export function LeaderboardPageClient() {
       };
     });
 
-  const _userDisplayName =
-    profile?.full_name || userInfo?.full_name || "Alex Doe";
   const userRank = meRank?.rank ?? "-";
-  const userScore = meRank?.score ?? 0;
+  const userKarma = meRank?.karma ?? 0;
 
   const tableColumns = [
     {
@@ -268,21 +264,10 @@ export function LeaderboardPageClient() {
     },
     {
       column: "points",
-      Label: "Score",
+      Label: "Karma",
       isSortable: true,
       wrap: (data: string | import("react").ReactElement) => (
         <div className="flex items-center gap-1.5">{data}</div>
-      ),
-    },
-    {
-      column: "streak",
-      Label: "Streak",
-      isSortable: true,
-      wrap: (data: string | import("react").ReactElement) => (
-        <div className="flex items-center gap-1.5 text-warning">
-          <span>🔥</span>
-          {data}
-        </div>
       ),
     },
   ];
@@ -359,7 +344,7 @@ export function LeaderboardPageClient() {
                 : "text-[10px] md:text-xs text-muted-foreground font-semibold"
             } mt-1`}
           >
-            {user.points.toLocaleString()} Points
+            {user.points.toLocaleString()} Karma
           </p>
         </div>
       </div>
@@ -462,7 +447,7 @@ export function LeaderboardPageClient() {
         data-tour-id="page:intern-leaderboard:your-rank"
       >
         You are ranked <span className="font-black">#{userRank}</span> with{" "}
-        <span className="font-black">{userScore.toLocaleString()}</span> points
+        <span className="font-black">{userKarma.toLocaleString()}</span> karma
       </div>
 
       {/* Rankings Table */}

@@ -88,7 +88,7 @@ export const internPageTours: readonly PageTourConfig[] = [
         id: "intern-leaderboard-your-rank",
         elementId: "page:intern-leaderboard:your-rank",
         title: "Your Rank",
-        description: "Your current rank and score, always visible here.",
+        description: "Your current rank and karma, always visible here.",
       },
       {
         id: "intern-leaderboard-search",
@@ -100,8 +100,7 @@ export const internPageTours: readonly PageTourConfig[] = [
         id: "intern-leaderboard-rankings",
         elementId: "page:intern-leaderboard:rankings",
         title: "Full Rankings",
-        description:
-          "Browse the complete list of interns, sorted by score and streak.",
+        description: "Browse the complete list of interns, sorted by karma.",
       },
     ],
   },

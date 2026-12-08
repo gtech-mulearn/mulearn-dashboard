@@ -20,6 +20,7 @@ import {
 } from "@/components/ui/select";
 import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
+import { HASHTAG_MAX } from "@/features/intern";
 import {
   CategoryInput,
   COMPLEXITY_OPTIONS,
@@ -27,7 +28,7 @@ import {
 } from "./assign-task-dialog";
 
 interface EditTaskDialogProps {
-  editTask: { id: string } | null;
+  editTask: { id: string; is_verified?: boolean } | null;
   form: TaskForm;
   categorySuggestions: string[];
   isPending: boolean;
@@ -87,6 +88,31 @@ export function EditTaskDialog({
                 }
                 className="min-h-[140px] max-h-[220px] overflow-y-auto bg-background/50 border-border/50 font-medium resize-none rounded-xl focus-visible:ring-brand-blue"
               />
+            </div>
+
+            {/* Hashtag */}
+            <div className="space-y-2">
+              <Label
+                htmlFor="edit-task-hashtag"
+                className="text-[10px] font-black uppercase tracking-widest text-muted-foreground"
+              >
+                Hashtag
+              </Label>
+              <Input
+                id="edit-task-hashtag"
+                maxLength={HASHTAG_MAX}
+                disabled={editTask?.is_verified}
+                value={form.hashtag}
+                onChange={(e) =>
+                  onFormChange({ ...form, hashtag: e.target.value })
+                }
+                className="h-10 bg-background/50 border-border/50 font-bold rounded-xl focus-visible:ring-brand-blue"
+              />
+              {editTask?.is_verified && (
+                <p className="text-[11px] text-muted-foreground">
+                  Revoke verification to change the hashtag.
+                </p>
+              )}
             </div>
 
             {/* Team & Category Row */}

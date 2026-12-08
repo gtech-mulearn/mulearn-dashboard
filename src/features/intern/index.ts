@@ -168,10 +168,12 @@ export {
   formatTaskStatus,
   formatTeam,
   getComplexityColor,
+  getHashtagError,
   getISTDateString,
-  getTaskBaseKarma,
+  HASHTAG_MAX,
   isCurrentLeaderboardUser,
   isTimesheetEditable,
+  normalizeHashtag,
   resolveInternStatus,
   TIMESHEET_TASK_STATUS_OPTIONS,
 } from "./utils/intern-helpers";

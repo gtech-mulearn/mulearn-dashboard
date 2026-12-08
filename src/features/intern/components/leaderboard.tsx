@@ -36,7 +36,13 @@ export function EliteLeaders() {
     isUserLoading || isProfileLoading || isTopLoading || isMeLoading;
 
   const userDisplayName = useMemo(() => {
-    return profile?.full_name || userInfo?.full_name || "Alex Doe";
+    return (
+      profile?.full_name ||
+      userInfo?.full_name ||
+      profile?.muid ||
+      userInfo?.muid ||
+      ""
+    );
   }, [profile, userInfo]);
 
   const leaderboardIdentity = useMemo(
@@ -56,12 +62,12 @@ export function EliteLeaders() {
         rank: item.rank,
         name: item.full_name,
         actualName: item.full_name,
-        points: item.score,
+        points: item.karma,
       }));
   }, [topLeaderboard]);
 
   const topRows = useMemo(() => {
-    if (isLoading || !userDisplayName) return [];
+    if (isLoading) return [];
 
     const isMe = (row: { id: string; muid?: string }) =>
       isCurrentLeaderboardUser(
@@ -85,7 +91,7 @@ export function EliteLeaders() {
           rank: meRank?.rank ?? 0,
           name: userDisplayName,
           actualName: userDisplayName,
-          points: meRank?.score ?? 0,
+          points: meRank?.karma ?? 0,
         };
       }
       result.push(userRow);
@@ -112,7 +118,7 @@ export function EliteLeaders() {
               Top Interns
             </CardTitle>
             <CardDescription className="text-xs font-bold uppercase text-muted-foreground/60 tracking-tight">
-              Monthly Hall of Fame
+              All-time Hall of Fame
             </CardDescription>
           </div>
         </CardHeader>
@@ -137,7 +143,7 @@ export function EliteLeaders() {
             Top Interns
           </CardTitle>
           <CardDescription className="text-xs font-bold uppercase text-muted-foreground/60 tracking-tight">
-            Monthly Hall of Fame
+            All-time Hall of Fame
           </CardDescription>
         </div>
         <Link href="/dashboard/intern/leaderboard">
@@ -161,7 +167,7 @@ export function EliteLeaders() {
                 Intern
               </TableHead>
               <TableHead className="font-black uppercase text-[9px] tracking-[0.3em] text-right pr-6 text-muted-foreground w-24">
-                Score
+                Karma
               </TableHead>
             </TableRow>
           </TableHeader>
@@ -218,7 +224,7 @@ export function EliteLeaders() {
                   colSpan={3}
                   className="text-center py-8 text-xs text-muted-foreground italic uppercase tracking-wider"
                 >
-                  No top interns this month
+                  No top interns yet
                 </TableCell>
               </TableRow>
             )}

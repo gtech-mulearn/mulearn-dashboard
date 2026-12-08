@@ -8,6 +8,14 @@ import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useUserInfo, useUserProfile } from "@/features/auth";
 import { useInternOverview } from "@/features/intern";
+import { cn } from "@/lib/utils";
+
+const STATUS_STYLES: Record<string, string> = {
+  ACTIVE: "border-success/30 text-success bg-success/5",
+  AT_RISK: "border-warning/30 text-warning bg-warning/5",
+  ON_LEAVE: "border-brand-blue/30 text-brand-blue bg-brand-blue/5",
+  INACTIVE: "border-border text-muted-foreground bg-muted/50",
+};
 
 export function InternHeader() {
   const { data: userInfo, isLoading: isUserLoading } = useUserInfo();
@@ -35,9 +43,14 @@ export function InternHeader() {
   }
 
   const userDisplayName =
-    profile?.full_name || userInfo?.full_name || "Alex Doe";
-  const userStatus = overview?.status || "ACTIVE";
-  const userLevel = profile?.level || "1";
+    profile?.full_name ||
+    userInfo?.full_name ||
+    profile?.muid ||
+    userInfo?.muid ||
+    "";
+  const userStatus = overview?.status;
+  const statusStyle = STATUS_STYLES[userStatus ?? ""] ?? STATUS_STYLES.INACTIVE;
+  const userLevel = profile?.level;
   const profilePic = profile?.profile_pic || userInfo?.profile_pic || null;
 
   const initials = userDisplayName
@@ -63,11 +76,13 @@ export function InternHeader() {
               {initials}
             </AvatarFallback>
           </Avatar>
-          <div className="absolute -bottom-1 -right-1 bg-background rounded-full p-0.5 border border-border">
-            <div className="w-5 h-5 rounded-full bg-success flex items-center justify-center text-[10px] text-white font-bold">
-              ✓
+          {userStatus === "ACTIVE" && (
+            <div className="absolute -bottom-1 -right-1 bg-background rounded-full p-0.5 border border-border">
+              <div className="w-5 h-5 rounded-full bg-success flex items-center justify-center text-[10px] text-white font-bold">
+                ✓
+              </div>
             </div>
-          </div>
+          )}
         </div>
         <div>
           <h2 className="text-2xl sm:text-3xl font-black tracking-tight text-foreground flex items-center gap-2">
@@ -103,13 +118,18 @@ export function InternHeader() {
             Leave Desk
           </Button>
         </Link>
-        <Badge
-          variant="outline"
-          className="px-4 py-1.5 text-sm font-bold border-success/30 text-success bg-success/5 rounded-full"
-        >
-          <div className="w-2 h-2 rounded-full bg-success mr-2 animate-pulse" />
-          {userStatus}
-        </Badge>
+        {userStatus && (
+          <Badge
+            variant="outline"
+            className={cn(
+              "px-4 py-1.5 text-sm font-bold rounded-full",
+              statusStyle,
+            )}
+          >
+            <div className="w-2 h-2 rounded-full bg-current mr-2 animate-pulse" />
+            {userStatus.replaceAll("_", " ")}
+          </Badge>
+        )}
       </div>
     </div>
   );

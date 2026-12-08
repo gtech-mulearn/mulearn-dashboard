@@ -90,5 +90,14 @@ export function extractDjangoMessage(data: unknown): string | null {
 
   if (typeof d.detail === "string") return d.detail;
 
+  // Field errors with an empty `message`: `{ response: { field: ["..."] } }`
+  if (d.hasError === true && d.response && typeof d.response === "object") {
+    for (const [field, errors] of Object.entries(d.response)) {
+      if (Array.isArray(errors) && typeof errors[0] === "string") {
+        return `${field}: ${errors[0]}`;
+      }
+    }
+  }
+
   return null;
 }

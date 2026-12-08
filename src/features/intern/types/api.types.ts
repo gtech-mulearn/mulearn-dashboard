@@ -73,14 +73,14 @@ export interface TInternOverviewStatus {
   join_date?: string;
   total_intern_karma: number;
   completed_tasks: number;
-  complexity_score: number;
-  score?: number;
   total_interns?: number;
 }
 
 export interface TInternActivityLog {
   id: string;
   task_title: string;
+  hashtag: string;
+  source: "TASK_VERIFIED" | "DAILY_LOG" | "MONTHLY_REVIEW";
   karma: number;
   created_at: string;
 }
@@ -90,11 +90,10 @@ export interface TLeaderboardRow {
   muid?: string;
   full_name: string;
   guild: string;
-  score: number;
+  karma: number;
   rank: number;
   status?: string;
   profile_pic?: string | null;
-  daily_streak?: number;
 }
 
 export type TInternTaskStatus =
@@ -129,7 +128,6 @@ export interface TTimesheet {
   /** Intern view only: false when logged under a previous team. */
   is_current_team?: boolean;
   created_at: string;
-  score?: number;
   user_id?: string; // admin view
   user_name?: string; // admin view
   muid?: string; // admin view
@@ -287,7 +285,8 @@ export interface TInternTask {
   description: string;
   category: string;
   complexity: "LOW" | "MEDIUM" | "HIGH" | "CRITICAL";
-  complexity_score?: number;
+  /** Null on tasks created before hashtags. */
+  hashtag: string | null;
   karma_awarded?: number;
   assigned_to: string;
   assigned_to_name?: string;
@@ -346,7 +345,7 @@ export interface TLeaveBalance {
 
 export interface TLeaderboardMe {
   rank: number;
-  score: number;
+  karma: number;
 }
 
 // ── Admin Manage Types ───────────────────────────────────────
@@ -435,12 +434,14 @@ export interface TCreateTaskPayload {
   title: string;
   description: string;
   category: string;
+  hashtag: string;
   complexity: string;
   assigned_to: string;
   deadline?: string;
 }
 
 export interface TUpdateTaskPayload {
+  hashtag?: string;
   title?: string;
   description?: string;
   category?: string;

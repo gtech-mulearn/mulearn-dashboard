@@ -26,7 +26,6 @@ import {
   useTimesheetHistory,
 } from "../hooks/use-intern";
 import type { TInternTask } from "../types";
-import { getTaskBaseKarma } from "../utils/intern-helpers";
 import {
   ActivityDetailDialog,
   getActivityStatusBadge,
@@ -109,7 +108,7 @@ export function QuestLog() {
           ? new Date(task.updated_at)
           : new Date(task.created_at),
         status: "COMPLETED",
-        karma: getTaskBaseKarma(task),
+        karma: task.karma_awarded ?? 0,
         raw: task,
       }),
     ),
