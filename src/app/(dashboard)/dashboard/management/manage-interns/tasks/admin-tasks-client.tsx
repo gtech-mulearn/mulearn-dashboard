@@ -502,7 +502,7 @@ export function AdminTasksPageClient() {
   };
 
   return (
-    <div className="space-y-8 max-w-7xl mx-auto w-full">
+    <div className="space-y-4 w-full">
       {/* Header */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
         <div>

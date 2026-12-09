@@ -18,6 +18,7 @@ export {
   getActivityStatusBadge,
   InternDetailDialog,
   InternHeader,
+  InternPageHeader,
   InternStatsCards,
   InternsStats,
   InternTeamFields,

@@ -124,7 +124,7 @@ export function QuestLog() {
           Activity Log
         </CardTitle>
         <CardDescription className="text-xs text-muted-foreground">
-          Recent activites
+          Recent activities
         </CardDescription>
       </CardHeader>
       <CardContent className="pt-3 px-0 pb-0 flex-1 overflow-x-auto">

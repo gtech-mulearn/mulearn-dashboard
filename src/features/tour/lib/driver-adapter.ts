@@ -10,6 +10,7 @@
 import { driver } from "driver.js";
 import "driver.js/dist/driver.css";
 import type { TourStep } from "../types";
+import { resolveTourElement } from "./resolve-tour-element";
 import { waitForElementSettle } from "./wait-for-sheet";
 
 export interface LaunchDriverHandlers {
@@ -68,8 +69,9 @@ export function launchDriver(
       // it sampled mid-scroll. Re-measure the real target and force a
       // refresh once it's actually settled.
       if (!target.centered) {
-        const selector = `[data-tour-id="${target.navId ?? target.elementId}"]`;
-        const el = document.querySelector(selector);
+        const el = resolveTourElement(
+          (target.navId ?? target.elementId) as string,
+        );
         if (el) {
           el.scrollIntoView({ block: "nearest" });
           await waitForElementSettle(el);
@@ -87,9 +89,14 @@ export function launchDriver(
     smoothScroll: true,
     allowClose: false,
     steps: steps.map((s) => ({
+      // A function, so the target is looked up when the step is shown: a row
+      // in a closed sidebar workspace resolves to that workspace's header.
       element: s.centered
         ? undefined
-        : `[data-tour-id="${s.navId ?? s.elementId}"]`,
+        : () =>
+            resolveTourElement(
+              (s.navId ?? s.elementId) as string,
+            ) as unknown as Element,
       popover: { title: s.title, description: s.description },
     })),
     onNextClick: (_element, _step, opts) => {

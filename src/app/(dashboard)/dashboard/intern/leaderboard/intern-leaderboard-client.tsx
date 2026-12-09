@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { useUserInfo, useUserProfile } from "@/features/auth";
 import {
+  InternPageHeader,
   isCurrentLeaderboardUser,
   useLeaderboard,
   useLeaderboardMe,
@@ -361,21 +362,14 @@ export function LeaderboardPageClient() {
   };
 
   return (
-    <div className="space-y-8 max-w-7xl mx-auto w-full">
-      <div
-        className="flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+    <div className="space-y-4 mx-auto w-full">
+      <InternPageHeader
         data-tour-id="page:intern-leaderboard:header"
-      >
-        <div>
-          <h2 className="text-2xl font-bold text-foreground flex items-center gap-2">
-            <Trophy className="w-8 h-8 text-warning" />
-            Reward Leaderboard
-          </h2>
-          <p className="text-muted-foreground mt-1">
-            Compete with others and earn rewards.
-          </p>
-        </div>
-      </div>
+        icon={Trophy}
+        iconTone="bg-warning/10 text-warning"
+        title="Reward Leaderboard"
+        description="Compete with others and earn rewards."
+      />
 
       {/* Podium Section */}
       <div

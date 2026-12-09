@@ -9,7 +9,7 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
-import { useMyTeamMembers } from "@/features/intern";
+import { InternPageHeader, useMyTeamMembers } from "@/features/intern";
 import { useDebounce } from "@/hooks/use-debounce";
 import { getApiResponseError } from "@/hooks/use-get-error";
 
@@ -29,30 +29,33 @@ export function MyTeamPageClient() {
   const pagination = data?.pagination;
 
   return (
-    <div className="max-w-5xl mx-auto space-y-8">
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
-        <div>
-          <Link href="/dashboard/intern">
-            <Button variant="ghost" size="sm" className="gap-1 mb-2 -ml-2">
-              <ArrowLeft className="w-4 h-4" /> Back
-            </Button>
-          </Link>
-          <h2 className="text-2xl font-bold text-foreground flex items-center gap-3">
-            <Users className="w-10 h-10 text-brand-blue" />
+    <div className="w-full mx-auto space-y-4">
+      <div>
+        <Link href="/dashboard/intern">
+          <Button variant="ghost" size="sm" className="gap-1 -ml-2">
+            <ArrowLeft className="w-4 h-4" /> Back
+          </Button>
+        </Link>
+      </div>
+      <InternPageHeader
+        icon={Users}
+        title={
+          <span className="flex flex-wrap items-center gap-3">
             {data?.team ? data.team.name : "My Team"}
-          </h2>
-          {data?.team && (
-            <Badge variant="outline" className="font-mono mt-2">
-              {data.team.code}
-            </Badge>
-          )}
-        </div>
+            {data?.team && (
+              <Badge variant="outline" className="font-mono">
+                {data.team.code}
+              </Badge>
+            )}
+          </span>
+        }
+      >
         {pagination?.count !== undefined && (
           <p className="text-sm text-muted-foreground">
             {pagination.count} member{pagination.count === 1 ? "" : "s"}
           </p>
         )}
-      </div>
+      </InternPageHeader>
 
       <div className="relative">
         <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground/40" />

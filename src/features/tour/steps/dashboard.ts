@@ -25,7 +25,7 @@ export const dashboardSteps: TourStep[] = [
   // constant, so gated via `hasIgLeadRole` rather than `requiresRole`.
   {
     id: "ig-edit",
-    navId: "interest-groups",
+    navId: "interest-groups-manage",
     title: "Manage Your Interest Group",
     description: "Edit your group's details and manage its members.",
     requiresFlag: (ctx) => hasIgLeadRole(ctx.roles),

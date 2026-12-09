@@ -40,6 +40,7 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import {
+  InternPageHeader,
   useCancelLeave,
   useLeaveBalance,
   useLeaveRequests,
@@ -143,30 +144,15 @@ export function LeaveManagementPageClient() {
   ];
 
   return (
-    <div className="space-y-8 max-w-7xl mx-auto w-full">
-      {/* Header section */}
-      <div
-        className="flex flex-col md:flex-row md:items-center justify-between gap-6"
+    <div className="space-y-4 mx-auto w-full">
+      <InternPageHeader
         data-tour-id="page:intern-leave:header"
-      >
-        <div>
-          <div className="flex items-center gap-2 mb-2">
-            <Badge
-              variant="default"
-              className="px-3 py-1 rounded-full font-semibold text-xs"
-            >
-              Leave Desk
-            </Badge>
-          </div>
-          <h2 className="text-2xl font-bold text-foreground">
-            Leave Management
-          </h2>
-          <p className="text-muted-foreground mt-1 font-medium italic">
-            Track your leave balances, history of requests, and submit new
-            leaves.
-          </p>
-        </div>
-      </div>
+        icon={PlaneTakeoff}
+        iconTone="bg-warning/10 text-warning"
+        eyebrow="Leave Desk"
+        title="Leave Management"
+        description="Track your leave balances, history of requests, and submit new leaves."
+      />
 
       <Tabs
         value={activeTab}

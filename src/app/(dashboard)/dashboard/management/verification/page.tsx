@@ -1,60 +1,15 @@
-import {
-  CalendarCheck,
-  ChevronLeft,
-  ChevronRight,
-  ClipboardCheck,
-  type LucideIcon,
-  ShieldCheck,
-} from "lucide-react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { hasAnyRole } from "@/lib/auth/permissions";
-import { ADMIN_ROLES } from "@/lib/auth/roles";
 import { requireAuth } from "@/lib/auth/server";
+import { VERIFICATION_ITEMS } from "@/lib/management-sections";
 
 export const metadata: Metadata = {
   title: "Verification Portal | Management",
   description: "Centralized panel for all pending approvals & verifications.",
 };
-
-interface VerificationItem {
-  title: string;
-  description: string;
-  href: string;
-  icon: LucideIcon;
-  iconBg: string;
-  roles: readonly string[];
-}
-
-const VERIFICATION_ITEMS: VerificationItem[] = [
-  {
-    // One card for the unified page: its Mentor / Enabler / College /
-    // Company tabs replaced four separate verification pages.
-    title: "Role Verification",
-    description: "Review mentor, enabler, organization and company requests.",
-    href: "/dashboard/management/role-verification",
-    icon: ShieldCheck,
-    iconBg: "bg-warning/15 text-warning",
-    roles: ADMIN_ROLES,
-  },
-  {
-    title: "Session Verification",
-    description: "Approve or reject mentor-submitted sessions.",
-    href: "/dashboard/management/session-verification",
-    icon: CalendarCheck,
-    iconBg: "bg-success/15 text-success",
-    roles: ADMIN_ROLES,
-  },
-  {
-    title: "Task Verification",
-    description: "Review, approve, and verify pending tasks.",
-    href: "/dashboard/management/tasks/task-verification",
-    icon: ClipboardCheck,
-    iconBg: "bg-brand-blue/15 text-brand-blue",
-    roles: ADMIN_ROLES,
-  },
-];
 
 export default async function VerificationPortalPage() {
   const user = await requireAuth();

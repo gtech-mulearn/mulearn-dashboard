@@ -303,7 +303,7 @@ export function ManageInternsPageClient() {
   }, [isAdmin, selected, toggleSelected]);
 
   return (
-    <div className="space-y-8 max-w-7xl mx-auto w-full">
+    <div className="space-y-4 w-full">
       {/* Page Header */}
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6">
         <div>

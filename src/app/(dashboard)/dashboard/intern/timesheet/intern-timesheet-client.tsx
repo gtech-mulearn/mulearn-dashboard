@@ -45,6 +45,7 @@ import { useUserProfile } from "@/features/auth";
 import {
   ActivityDetailDialog,
   getISTDateString,
+  InternPageHeader,
   TIMESHEET_TASK_STATUS_OPTIONS,
   type TInternTaskStatus,
   type TTimesheet,
@@ -307,21 +308,13 @@ export function TimesheetPageClient() {
   const isAllSubmitted = availableDates.length === 0;
 
   return (
-    <div className="space-y-8 max-w-7xl mx-auto w-full">
-      <div
-        className="flex flex-col md:flex-row md:items-center justify-between gap-6"
+    <div className="space-y-4 mx-auto w-full">
+      <InternPageHeader
         data-tour-id="page:intern-timesheet:header"
-      >
-        <div>
-          <h2 className="text-2xl font-bold text-foreground">
-            Daily Timesheet
-          </h2>
-          <p className="text-muted-foreground mt-1 font-medium italic">
-            Log what you worked on today. Missed yesterday? You can still log
-            it.
-          </p>
-        </div>
-      </div>
+        icon={Clock}
+        title="Daily Timesheet"
+        description="Log what you worked on today. Missed yesterday? You can still log it."
+      />
 
       <div className="grid gap-8 md:grid-cols-3 items-start">
         {/* Submit Form */}

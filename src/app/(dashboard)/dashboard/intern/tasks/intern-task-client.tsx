@@ -1,6 +1,6 @@
 "use client";
 
-import { Clock, Search } from "lucide-react";
+import { CheckCircle2, Clock, Search } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -15,6 +15,7 @@ import {
 import { Spinner } from "@/components/ui/spinner";
 import { StateDisplay } from "@/components/ui/state-display";
 import {
+  InternPageHeader,
   type TInternTask,
   useInternTasks,
   useUpdateTaskStatus,
@@ -96,18 +97,14 @@ export function InternTasksPageClient() {
   };
 
   return (
-    <div className="w-full space-y-8">
-      <div
-        className="flex flex-col md:flex-row md:items-center justify-between gap-6"
+    <div className="w-full space-y-6">
+      <InternPageHeader
         data-tour-id="page:intern-tasks:header"
-      >
-        <div>
-          <h2 className="text-2xl font-bold text-foreground">Task Tracker</h2>
-          <p className="text-muted-foreground mt-1 font-medium italic">
-            View your assigned guild duties and update your progress.
-          </p>
-        </div>
-      </div>
+        icon={CheckCircle2}
+        iconTone="bg-success/10 text-success"
+        title="Task Tracker"
+        description="View your assigned guild duties and update your progress."
+      />
 
       <div
         className="flex flex-col sm:flex-row items-center gap-4 bg-card/40 backdrop-blur-md border border-border/40 p-4 rounded-2xl shadow-md"
