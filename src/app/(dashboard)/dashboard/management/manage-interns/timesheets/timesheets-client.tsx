@@ -65,10 +65,10 @@ const statusColorClass: Record<string, string> = {
 function InternCell({ name, muid }: { name: string; muid?: string }) {
   return (
     <div className="flex flex-col">
-      <span className="font-bold text-foreground uppercase tracking-tight text-sm">
+      <span className="font-semibold text-foreground text-sm">
         {name || "Unknown"}
       </span>
-      <span className="text-[10px] text-muted-foreground font-black uppercase tracking-widest leading-none mt-1">
+      <span className="text-xs text-muted-foreground font-medium leading-none mt-1">
         {muid || ""}
       </span>
     </div>
@@ -352,10 +352,10 @@ export function TimesheetsPageClient() {
   const resetPage = () => setPage(1);
 
   return (
-    <div className="max-w-7xl mx-auto space-y-8">
+    <div className="w-full space-y-4">
       <div className="flex flex-col gap-4">
         <div>
-          <h2 className="text-4xl font-black tracking-tighter text-foreground uppercase flex items-center gap-3">
+          <h2 className="text-2xl font-bold text-foreground flex items-center gap-3">
             <Trophy className="w-10 h-10 text-brand-blue" />
             Timesheets &amp; Reviews
           </h2>
@@ -371,7 +371,7 @@ export function TimesheetsPageClient() {
             size="default"
             variant={isDaily ? "default" : "outline"}
             onClick={() => switchType("DAILY")}
-            className="gap-1.5 text-[10px] sm:text-xs uppercase tracking-[0.1em] sm:tracking-[0.2em] px-3 sm:px-4"
+            className="gap-1.5 text-xs px-3 sm:px-4"
           >
             Daily Logs
           </Button>
@@ -380,7 +380,7 @@ export function TimesheetsPageClient() {
             size="default"
             variant={isMonthly ? "default" : "outline"}
             onClick={() => switchType("MONTHLY")}
-            className="gap-1.5 text-[10px] sm:text-xs uppercase tracking-[0.1em] sm:tracking-[0.2em] px-3 sm:px-4"
+            className="gap-1.5 text-xs px-3 sm:px-4"
           >
             Monthly Reviews
           </Button>
@@ -389,7 +389,7 @@ export function TimesheetsPageClient() {
             size="default"
             variant={typeFilter === "MISSING" ? "default" : "outline"}
             onClick={() => switchType("MISSING")}
-            className="gap-1.5 text-[10px] sm:text-xs uppercase tracking-[0.1em] sm:tracking-[0.2em] px-3 sm:px-4"
+            className="gap-1.5 text-xs px-3 sm:px-4"
           >
             Missing
           </Button>
@@ -448,7 +448,7 @@ export function TimesheetsPageClient() {
                 />
                 <Label
                   htmlFor="include-former"
-                  className="text-[10px] font-black uppercase tracking-widest text-muted-foreground"
+                  className="text-xs font-medium text-muted-foreground"
                 >
                   Include former
                 </Label>
@@ -464,18 +464,18 @@ export function TimesheetsPageClient() {
                     resetPage();
                   }}
                 >
-                  <SelectTrigger className="w-full sm:w-28 h-12 bg-card/40 border-border/40 font-black uppercase text-[10px] tracking-widest rounded-md">
+                  <SelectTrigger className="w-full sm:w-28 h-12 bg-card/40 border-border/40 font-medium text-xs rounded-md">
                     <SelectValue placeholder="Year" />
                   </SelectTrigger>
                   <SelectContent
                     position="popper"
                     className="bg-card font-bold"
                   >
-                    <SelectItem value="ALL" className="uppercase text-[10px]">
+                    <SelectItem value="ALL" className="text-xs">
                       All Years
                     </SelectItem>
                     {YEAR_OPTIONS.map((y) => (
-                      <SelectItem key={y} value={y} className="text-[10px]">
+                      <SelectItem key={y} value={y} className="text-xs">
                         {y}
                       </SelectItem>
                     ))}
@@ -488,21 +488,21 @@ export function TimesheetsPageClient() {
                     resetPage();
                   }}
                 >
-                  <SelectTrigger className="w-full sm:w-36 h-12 bg-card/40 border-border/40 font-black uppercase text-[10px] tracking-widest rounded-md">
+                  <SelectTrigger className="w-full sm:w-36 h-12 bg-card/40 border-border/40 font-medium text-xs rounded-md">
                     <SelectValue placeholder="Month" />
                   </SelectTrigger>
                   <SelectContent
                     position="popper"
                     className="bg-card font-bold"
                   >
-                    <SelectItem value="ALL" className="uppercase text-[10px]">
+                    <SelectItem value="ALL" className="text-xs">
                       All Months
                     </SelectItem>
                     {MONTH_OPTIONS.map((m) => (
                       <SelectItem
                         key={m.value}
                         value={m.value}
-                        className="uppercase text-[10px]"
+                        className="text-xs"
                       >
                         {m.label}
                       </SelectItem>
@@ -517,7 +517,7 @@ export function TimesheetsPageClient() {
                   }}
                 >
                   <SelectTrigger
-                    className={`w-full sm:w-40 h-12 bg-card/40 border-border/40 font-black uppercase text-[10px] tracking-widest rounded-md ${statusColorClass[statusFilter] ?? ""}`}
+                    className={`w-full sm:w-40 h-12 bg-card/40 border-border/40 font-medium text-xs rounded-md ${statusColorClass[statusFilter] ?? ""}`}
                   >
                     <SelectValue placeholder="Status" />
                   </SelectTrigger>
@@ -525,24 +525,24 @@ export function TimesheetsPageClient() {
                     position="popper"
                     className="bg-card font-bold"
                   >
-                    <SelectItem value="ALL" className="uppercase text-[10px]">
+                    <SelectItem value="ALL" className="text-xs">
                       All Statuses
                     </SelectItem>
                     <SelectItem
                       value="PENDING"
-                      className="uppercase text-[10px] text-warning"
+                      className="text-xs text-warning"
                     >
                       Pending
                     </SelectItem>
                     <SelectItem
                       value="APPROVED"
-                      className="uppercase text-[10px] text-success"
+                      className="text-xs text-success"
                     >
                       Approved
                     </SelectItem>
                     <SelectItem
                       value="REJECTED"
-                      className="uppercase text-[10px] text-destructive"
+                      className="text-xs text-destructive"
                     >
                       Rejected
                     </SelectItem>
@@ -559,7 +559,7 @@ export function TimesheetsPageClient() {
             perPage={perPage}
             columnOrder={columnOrder}
             id={["id"]}
-            slNoCellClassName="font-black text-muted-foreground/40 w-16"
+            slNoCellClassName="font-semibold text-muted-foreground/40 w-16"
             customActionRender={(row) => (
               <Button
                 size="sm"
@@ -573,7 +573,7 @@ export function TimesheetsPageClient() {
                     );
                   }
                 }}
-                className="rounded-md text-muted-foreground hover:bg-muted hover:text-foreground font-black uppercase text-xs tracking-widest"
+                className="rounded-md text-muted-foreground hover:bg-muted hover:text-foreground font-semibold text-xs"
               >
                 {!isDaily && row.status === "PENDING" ? "Evaluate" : "View"}
               </Button>
@@ -581,7 +581,7 @@ export function TimesheetsPageClient() {
           >
             <thead>
               <tr>
-                <th className="border-b border-border px-3.5 py-3 text-left text-sm font-bold uppercase tracking-wider w-16 bg-muted/20 h-12 font-black text-[9px] tracking-[0.3em]">
+                <th className="border-b border-border px-3.5 py-3 text-left text-xs font-semibold w-16 bg-muted/20 h-12">
                   Sl.no
                 </th>
                 {columnOrder.map((col) => {
@@ -593,7 +593,7 @@ export function TimesheetsPageClient() {
                   return (
                     <th
                       key={col.column}
-                      className={`border-b border-border px-3.5 py-3 text-left text-sm font-bold tracking-wider bg-muted/20 h-12 font-black uppercase text-[9px] tracking-[0.3em] ${
+                      className={`border-b border-border px-3.5 py-3 text-left text-xs font-semibold bg-muted/20 h-12 ${
                         sortable
                           ? "cursor-pointer select-none hover:bg-muted/10 transition-colors"
                           : ""
@@ -619,7 +619,7 @@ export function TimesheetsPageClient() {
                     </th>
                   );
                 })}
-                <th className="border-b border-border px-3.5 py-3 text-center text-sm font-bold tracking-wider w-32 bg-muted/20 h-12 font-black uppercase text-[9px] tracking-[0.3em]">
+                <th className="border-b border-border px-3.5 py-3 text-center text-xs font-semibold w-32 bg-muted/20 h-12">
                   Action
                 </th>
               </tr>

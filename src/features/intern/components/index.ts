@@ -18,6 +18,7 @@ export { QuestLog } from "./activity-log";
 export { QuestLogHistory } from "./activity-log-history";
 export { InternDetailDialog } from "./intern-detail-dialog";
 export { InternHeader } from "./intern-header";
+export { InternPageHeader } from "./intern-page-header";
 export { InternStatsCards } from "./intern-stats-cards";
 export {
   EMPTY_INTERN_TEAM,

@@ -34,6 +34,8 @@ export const StudentLeaderboardEntrySchema = z.object({
     .string()
     .nullish()
     .transform((value) => value ?? undefined),
+  // Only present on paged responses (real position on the whole board).
+  rank: z.number().optional(),
 });
 
 export const CollegeLeaderboardEntrySchema = z.object({
@@ -43,8 +45,24 @@ export const CollegeLeaderboardEntrySchema = z.object({
   total_karma: z.number(),
   students: z.number().optional(),
   total_students: z.number().optional(),
+  rank: z.number().optional(),
 });
 
+export const LeaderboardPaginationSchema = z.object({
+  count: z.number(),
+  totalPages: z.number(),
+  isNext: z.boolean(),
+  isPrev: z.boolean(),
+  nextPage: z.number().nullable(),
+});
+
+const pagedSchema = <T extends z.ZodTypeAny>(entry: T) =>
+  z.object({
+    data: z.array(entry),
+    pagination: LeaderboardPaginationSchema,
+  });
+
+// No params: plain top-20 array (used by the home widget).
 export const StudentLeaderboardResponseSchema = ApiResponseSchema(
   z.array(StudentLeaderboardEntrySchema),
 );
@@ -52,6 +70,21 @@ export const StudentLeaderboardResponseSchema = ApiResponseSchema(
 export const CollegeLeaderboardResponseSchema = ApiResponseSchema(
   z.array(CollegeLeaderboardEntrySchema),
 );
+
+// With search/pageIndex/perPage: paged object, every row has a rank.
+export const StudentLeaderboardPageResponseSchema = ApiResponseSchema(
+  pagedSchema(StudentLeaderboardEntrySchema),
+);
+
+export const CollegeLeaderboardPageResponseSchema = ApiResponseSchema(
+  pagedSchema(CollegeLeaderboardEntrySchema),
+);
+
+export type LeaderboardPagination = z.infer<typeof LeaderboardPaginationSchema>;
+export type LeaderboardPage<T> = {
+  data: T[];
+  pagination: LeaderboardPagination;
+};
 
 export type StudentLeaderboardEntry = z.infer<
   typeof StudentLeaderboardEntrySchema

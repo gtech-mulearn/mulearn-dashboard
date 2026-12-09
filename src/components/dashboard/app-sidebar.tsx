@@ -1,11 +1,11 @@
 "use client";
 
-import { Lock, LogOut } from "lucide-react";
+import { ChevronDown, Lock, LogOut } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useTheme } from "next-themes";
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
@@ -19,6 +19,7 @@ import {
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
+  SidebarSeparator,
   SidebarTrigger,
   useSidebar,
 } from "@/components/ui/sidebar";
@@ -28,10 +29,17 @@ import { VersionBadge } from "@/components/ui/version-badge";
 // importing @/features/company-jobs here would add ~800 KB of JS to most routes.
 import { useCompanyAccess } from "@/features/company-jobs/hooks/use-company-access";
 import { useCompanyProfile } from "@/features/company-jobs/hooks/use-company-profile";
-import { ReplayTourButton } from "@/features/tour";
+import { groupTourId, ReplayTourButton } from "@/features/tour";
 import { useFilteredNav } from "@/hooks/use-filtered-nav";
 import { authStore } from "@/lib/auth";
-import { isCompanyFeatureItem, type NavItem } from "@/lib/nav-config";
+import {
+  isCompanyFeatureItem,
+  isMentorFeatureItem,
+  NAV_SUBGROUP_LABELS,
+  type NavGroup,
+  type NavItem,
+  type NavSubgroupId,
+} from "@/lib/nav-config";
 import { cn } from "@/lib/utils";
 import { useUIStore } from "@/stores/ui-store";
 
@@ -39,8 +47,18 @@ export function AppSidebar() {
   const pathname = usePathname();
   const { state, isMobile, setOpenMobile } = useSidebar();
   const { resolvedTheme } = useTheme();
-  const { mainItems, managementItems, bottomItems } = useFilteredNav();
+  const {
+    mainItems,
+    managementGroups,
+    defaultOpenGroup,
+    expandAll,
+    isMentorPending,
+    bottomItems,
+  } = useFilteredNav();
   const [isLogoutDialogOpen, setIsLogoutDialogOpen] = useState(false);
+  // Dropdown state lives in memory only: the sidebar stays mounted across
+  // navigation, so it survives page changes and resets on a full reload.
+  const [toggled, setToggled] = useState<Record<string, boolean>>({});
 
   const isCollapsed = state === "collapsed";
 
@@ -85,14 +103,57 @@ export function AppSidebar() {
     }
   }, [isMobile, setOpenMobile]);
 
+  const isPathWithin = useCallback(
+    (href: string) => pathname === href || pathname.startsWith(`${href}/`),
+    [pathname],
+  );
+
+  const toggle = (id: string, currentlyOpen: boolean) =>
+    setToggled((prev) => ({ ...prev, [id]: !currentlyOpen }));
+
+  // Opening a page reveals its workspace. Keyed on the pathname only (groups
+  // are read through a ref), so a nav recompute never re-opens a workspace the
+  // user just collapsed.
+  const groupsRef = useRef(managementGroups);
+  groupsRef.current = managementGroups;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: pathname is the intended trigger
+  useEffect(() => {
+    const current = groupsRef.current.find((group) =>
+      group.items.some((item) => isPathWithin(item.href)),
+    );
+    if (current) setToggled((prev) => ({ ...prev, [current.id]: true }));
+  }, [pathname]);
+
   const renderNavItem = (item: NavItem) => {
     const active = isActive(item.href);
 
-    // Determine if this item is a locked company feature
+    // Locked until the company is verified / the mentor is approved.
     const isRestrictedCompanyFeature =
       isCompanyOwner && isCompanyUnverified && isCompanyFeatureItem(item);
+    const isRestrictedMentorFeature =
+      isMentorPending && isMentorFeatureItem(item);
+    const isRestricted =
+      isRestrictedCompanyFeature || isRestrictedMentorFeature;
 
-    const Icon = isRestrictedCompanyFeature ? Lock : item.icon;
+    const Icon = isRestricted ? Lock : item.icon;
+    const rowContent = (
+      <>
+        <Icon
+          className={cn(
+            "w-5 h-5 shrink-0",
+            isRestricted && "text-muted-foreground/70",
+          )}
+        />
+        <span
+          className={cn(
+            "text-sm font-medium whitespace-nowrap flex items-center gap-2",
+            isRestricted && "text-muted-foreground",
+          )}
+        >
+          {item.title}
+        </span>
+      </>
+    );
 
     return (
       <SidebarMenuItem key={item.id}>
@@ -102,40 +163,117 @@ export function AppSidebar() {
           tooltip={
             isRestrictedCompanyFeature
               ? "Available after company verification"
-              : item.title
+              : isRestrictedMentorFeature
+                ? "Available after mentor approval"
+                : item.title
           }
           className={cn(
             "rounded-xl h-auto py-2.5 px-3 gap-3 transition-all",
             active
               ? "!bg-brand-blue !text-primary-foreground !shadow-md"
               : "text-muted-foreground hover:bg-accent hover:text-accent-foreground",
-            isRestrictedCompanyFeature && "opacity-70",
+            isRestricted && "opacity-70",
           )}
         >
-          <Link
-            href={item.linkHref ?? item.href}
-            prefetch={false}
-            data-tour-id={item.id}
-            onClick={handleNavClick}
-          >
-            <Icon
-              className={cn(
-                "w-5 h-5 shrink-0",
-                isRestrictedCompanyFeature && "text-muted-foreground/70",
-              )}
-            />
+          {isRestrictedMentorFeature ? (
+            // Not a link: these mentor pages need an approved application.
             <span
-              className={cn(
-                "text-sm font-medium whitespace-nowrap flex items-center gap-2",
-                isRestrictedCompanyFeature && "text-muted-foreground",
-              )}
+              aria-disabled="true"
+              data-tour-id={item.id}
+              className="cursor-not-allowed"
             >
-              {item.title}
+              {rowContent}
             </span>
-          </Link>
+          ) : (
+            <Link
+              href={item.linkHref ?? item.href}
+              prefetch={false}
+              data-tour-id={item.id}
+              onClick={handleNavClick}
+            >
+              {rowContent}
+            </Link>
+          )}
         </SidebarMenuButton>
       </SidebarMenuItem>
     );
+  };
+
+  const renderGroupItems = (group: NavGroup) => {
+    // The company list is long; split it once it grows past a handful of rows.
+    if (group.id !== "company" || group.items.length <= 6) {
+      return group.items.map(renderNavItem);
+    }
+    return (Object.keys(NAV_SUBGROUP_LABELS) as NavSubgroupId[]).flatMap(
+      (subgroup) => {
+        const items = group.items.filter((item) => item.subgroup === subgroup);
+        if (items.length === 0) return [];
+        return [
+          <li
+            key={`sub-${subgroup}`}
+            className="px-3 pt-2 text-[11px] font-medium uppercase tracking-wide text-muted-foreground/70"
+          >
+            {NAV_SUBGROUP_LABELS[subgroup]}
+          </li>,
+          ...items.map(renderNavItem),
+        ];
+      },
+    );
+  };
+
+  const renderManagement = () => {
+    // A single workspace: expanded, nothing to toggle. With two or more,
+    // each is a dropdown below.
+    if (expandAll) {
+      return managementGroups.map((group, index) => (
+        <SidebarGroup key={group.id} className="p-0 pt-2">
+          {isCollapsed && index > 0 && <SidebarSeparator className="mx-0" />}
+          <SidebarGroupLabel className={cn(isCollapsed && "sr-only")}>
+            {group.label}
+          </SidebarGroupLabel>
+          <SidebarGroupContent>
+            <SidebarMenu className="gap-1">
+              {renderGroupItems(group)}
+            </SidebarMenu>
+          </SidebarGroupContent>
+        </SidebarGroup>
+      ));
+    }
+
+    return managementGroups.map((group, index) => {
+      // One workspace starts open (staff: Management, others: their own),
+      // the rest closed; the user's toggle (and landing on a page inside a
+      // workspace) overrides that.
+      const open =
+        isCollapsed || (toggled[group.id] ?? group.id === defaultOpenGroup);
+      return (
+        <SidebarGroup key={group.id} className="p-0 pt-2">
+          {isCollapsed && index > 0 && <SidebarSeparator className="mx-0" />}
+          <SidebarGroupLabel asChild className={cn(isCollapsed && "sr-only")}>
+            <button
+              type="button"
+              // The tour points here when a step's row sits in a closed workspace.
+              data-tour-id={groupTourId(group.id)}
+              aria-expanded={open}
+              onClick={() => toggle(group.id, open)}
+              className="w-full cursor-pointer justify-between hover:text-sidebar-foreground"
+            >
+              {group.label}
+              <ChevronDown
+                className={cn("transition-transform", !open && "-rotate-90")}
+              />
+            </button>
+          </SidebarGroupLabel>
+          {open && (
+            <SidebarGroupContent>
+              <SidebarMenu className="gap-1">
+                {renderGroupItems(group)}
+              </SidebarMenu>
+            </SidebarGroupContent>
+          )}
+        </SidebarGroup>
+      );
+    });
   };
 
   return (
@@ -172,18 +310,7 @@ export function AppSidebar() {
             </SidebarGroupContent>
           </SidebarGroup>
 
-          {managementItems.length > 0 && (
-            <SidebarGroup className="p-0 pt-2">
-              <SidebarGroupLabel className={cn(isCollapsed && "sr-only")}>
-                Management
-              </SidebarGroupLabel>
-              <SidebarGroupContent>
-                <SidebarMenu className="gap-1">
-                  {managementItems.map(renderNavItem)}
-                </SidebarMenu>
-              </SidebarGroupContent>
-            </SidebarGroup>
-          )}
+          {renderManagement()}
         </SidebarContent>
 
         <SidebarFooter

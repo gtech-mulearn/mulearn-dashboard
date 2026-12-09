@@ -34,7 +34,7 @@ interface EditTaskDialogProps {
   isPending: boolean;
   onClose: () => void;
   onFormChange: (form: TaskForm) => void;
-  onSubmit: (e: React.FormEvent) => void;
+  onSubmit: (e: React.SyntheticEvent) => void;
 }
 
 export function EditTaskDialog({
@@ -53,10 +53,8 @@ export function EditTaskDialog({
         onOpenAutoFocus={(e) => e.preventDefault()}
       >
         <DialogHeader className="pr-8">
-          <DialogTitle className="text-xl font-black uppercase tracking-widest">
-            Edit Task
-          </DialogTitle>
-          <DialogDescription className="text-xs font-bold text-muted-foreground uppercase tracking-wider">
+          <DialogTitle className="text-xl font-semibold">Edit Task</DialogTitle>
+          <DialogDescription className="text-sm text-muted-foreground">
             Update task details. Assignee changes are not supported via edit.
           </DialogDescription>
         </DialogHeader>
@@ -64,10 +62,12 @@ export function EditTaskDialog({
           <div className="space-y-5 pt-2 my-2 pr-1 max-h-[60vh] overflow-y-auto w-full min-w-0">
             {/* Title */}
             <div className="space-y-2">
-              <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">
-                Title
+              <Label className="text-xs font-medium text-muted-foreground">
+                Title <span className="text-destructive">*</span>
               </Label>
               <Input
+                required
+                maxLength={150}
                 value={form.title}
                 onChange={(e) =>
                   onFormChange({ ...form, title: e.target.value })
@@ -78,10 +78,11 @@ export function EditTaskDialog({
 
             {/* Description */}
             <div className="space-y-2">
-              <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">
-                Description
+              <Label className="text-xs font-medium text-muted-foreground">
+                Description <span className="text-destructive">*</span>
               </Label>
               <Textarea
+                required
                 value={form.description}
                 onChange={(e) =>
                   onFormChange({ ...form, description: e.target.value })
@@ -94,7 +95,7 @@ export function EditTaskDialog({
             <div className="space-y-2">
               <Label
                 htmlFor="edit-task-hashtag"
-                className="text-[10px] font-black uppercase tracking-widest text-muted-foreground"
+                className="text-xs font-medium text-muted-foreground"
               >
                 Hashtag
               </Label>
@@ -109,7 +110,7 @@ export function EditTaskDialog({
                 className="h-10 bg-background/50 border-border/50 font-bold rounded-xl focus-visible:ring-brand-blue"
               />
               {editTask?.is_verified && (
-                <p className="text-[11px] text-muted-foreground">
+                <p className="text-xs text-muted-foreground">
                   Revoke verification to change the hashtag.
                 </p>
               )}
@@ -118,21 +119,22 @@ export function EditTaskDialog({
             {/* Team & Category Row */}
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="space-y-2">
-                <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">
+                <Label className="text-xs font-medium text-muted-foreground">
                   Team
                 </Label>
                 <Input
                   value={form.team}
                   readOnly
                   disabled
-                  className="h-10 bg-muted/40 border-border/40 font-bold text-xs uppercase cursor-not-allowed select-none rounded-xl"
+                  className="h-10 bg-muted/40 border-border/40 font-medium text-xs cursor-not-allowed select-none rounded-xl"
                 />
               </div>
               <div className="space-y-2">
-                <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">
-                  Category
+                <Label className="text-xs font-medium text-muted-foreground">
+                  Category <span className="text-destructive">*</span>
                 </Label>
                 <CategoryInput
+                  required
                   value={form.category}
                   suggestions={categorySuggestions}
                   onChange={(v) => onFormChange({ ...form, category: v })}
@@ -143,7 +145,7 @@ export function EditTaskDialog({
             {/* Complexity & Deadline Row (karma is set on verify) */}
             <div className="grid grid-cols-2 gap-4">
               <div className="space-y-2">
-                <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">
+                <Label className="text-xs font-medium text-muted-foreground">
                   Complexity
                 </Label>
                 <Select
@@ -160,11 +162,7 @@ export function EditTaskDialog({
                   </SelectTrigger>
                   <SelectContent position="popper" className="rounded-xl">
                     {COMPLEXITY_OPTIONS.map((c) => (
-                      <SelectItem
-                        key={c}
-                        value={c}
-                        className="font-bold text-xs uppercase"
-                      >
+                      <SelectItem key={c} value={c} className="text-xs">
                         {c}
                       </SelectItem>
                     ))}
@@ -172,11 +170,12 @@ export function EditTaskDialog({
                 </Select>
               </div>
               <div className="space-y-2">
-                <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">
-                  Deadline
+                <Label className="text-xs font-medium text-muted-foreground">
+                  Deadline <span className="text-destructive">*</span>
                 </Label>
                 <Input
                   type="date"
+                  required
                   value={form.deadline}
                   onChange={(e) =>
                     onFormChange({ ...form, deadline: e.target.value })

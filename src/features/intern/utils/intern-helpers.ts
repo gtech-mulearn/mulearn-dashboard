@@ -43,7 +43,7 @@ export const TIMESHEET_TASK_STATUS_OPTIONS: Array<{
 }> = [
   { value: "NOT_STARTED", label: "Not Started" },
   { value: "IN_PROGRESS", label: "In Progress" },
-  { value: "WAITING_FOR_REVIEW", label: "Waiting for Review" },
+  { value: "WAITING_FOR_REVIEW", label: "In Review" },
   { value: "COMPLETED", label: "Completed" },
   { value: "ON_HOLD", label: "On Hold" },
   { value: "OVERDUE", label: "Overdue" },
@@ -172,12 +172,16 @@ export function normalizeHashtag(hashtag: string): string {
   return hashtag.trim().toLowerCase();
 }
 
+export function getHashtagPrefix(teamCode?: string): string {
+  return teamCode ? `#intern-${teamCode.toLowerCase()}-` : "#intern-";
+}
+
 /** Mirrors the backend rule: `#intern-{team code}-{slug}`. Null when valid. */
 export function getHashtagError(
   hashtag: string,
   teamCode?: string,
 ): string | null {
-  const prefix = teamCode ? `#intern-${teamCode.toLowerCase()}-` : "#intern-";
+  const prefix = getHashtagPrefix(teamCode);
   if (hashtag.length > HASHTAG_MAX) {
     return `Hashtag can be at most ${HASHTAG_MAX} characters.`;
   }

@@ -326,20 +326,16 @@ export interface TLeaveSubmitPayload {
   start_date: string;
   end_date: string;
   reason: string;
-  duration_days?: number;
 }
 
+/** `intern/leave/balance/`: approved leave days used per type. */
 export interface TLeaveBalanceItem {
-  limit: number | null;
   used: number;
-  remaining: number | null;
-  period: string;
 }
 
 export interface TLeaveBalance {
   SICK: TLeaveBalanceItem;
   CASUAL: TLeaveBalanceItem;
-  WFH: TLeaveBalanceItem;
   EMERGENCY: TLeaveBalanceItem;
 }
 
@@ -437,7 +433,7 @@ export interface TCreateTaskPayload {
   hashtag: string;
   complexity: string;
   assigned_to: string;
-  deadline?: string;
+  deadline: string;
 }
 
 export interface TUpdateTaskPayload {

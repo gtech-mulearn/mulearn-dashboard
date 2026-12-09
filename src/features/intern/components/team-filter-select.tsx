@@ -14,11 +14,7 @@ import type { TTeamRef } from "../types";
 /** Team code badge (name on hover). */
 export function TeamBadge({ team }: { team?: TTeamRef | null }) {
   return (
-    <Badge
-      variant="outline"
-      className="font-bold uppercase tracking-wider"
-      title={team?.name}
-    >
+    <Badge variant="outline" className="font-semibold" title={team?.name}>
       {team?.code ?? "-"}
     </Badge>
   );
@@ -53,17 +49,17 @@ export function TeamFilterSelect({
       <SelectTrigger
         className={
           className ??
-          "w-full sm:w-44 h-12 bg-card/40 border-border/40 font-black uppercase text-[10px] tracking-widest rounded-md"
+          "w-full sm:w-44 h-12 bg-card/40 border-border/40 font-medium text-xs rounded-md"
         }
       >
         <SelectValue placeholder="Team" />
       </SelectTrigger>
-      <SelectContent position="popper" className="bg-card font-bold">
-        <SelectItem value="ALL" className="uppercase text-[10px]">
+      <SelectContent position="popper" className="bg-card font-medium">
+        <SelectItem value="ALL" className="text-xs">
           All Teams
         </SelectItem>
         {teams.map((t) => (
-          <SelectItem key={t.id} value={t.id} className="text-[10px]">
+          <SelectItem key={t.id} value={t.id} className="text-xs">
             {t.name} ({t.code})
           </SelectItem>
         ))}

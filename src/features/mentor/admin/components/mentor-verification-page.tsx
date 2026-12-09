@@ -4,7 +4,6 @@ import {
   CheckCircle,
   Eye,
   GitPullRequestArrow,
-  Search,
   ShieldCheck,
   ShieldOff,
   UserPlus,
@@ -19,11 +18,11 @@ import { RowActionButton } from "@/components/dashboard/table/row-action-button"
 import { nextSortState } from "@/components/dashboard/table/sort-cycle";
 import type { Data } from "@/components/dashboard/table/Table";
 import Table from "@/components/dashboard/table/Table";
+import TableTop from "@/components/dashboard/table/TableTop";
 import THead from "@/components/dashboard/table/Thead";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
-import { Input } from "@/components/ui/input";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { formatShortDate } from "@/lib/datetime";
@@ -82,6 +81,7 @@ function MentorTable({
   onScopes,
   onRevokeTier,
   page,
+  perPage,
   totalPages,
   totalCount,
   onPageChange,
@@ -99,6 +99,7 @@ function MentorTable({
   onScopes: (m: MentorApplicationListItem) => void;
   onRevokeTier: (m: MentorApplicationListItem) => void;
   page: number;
+  perPage: number;
   totalPages: number;
   totalCount: number | undefined;
   onPageChange: (page: number) => void;
@@ -150,7 +151,7 @@ function MentorTable({
         rows={rows}
         isLoading={isLoading}
         page={page}
-        perPage={PER_PAGE}
+        perPage={perPage}
         columnOrder={columns}
         id={showActions ? ["id"] : undefined}
         customCellRender={customCellRender}
@@ -210,7 +211,7 @@ function MentorTable({
           <Pagination
             currentPage={page}
             totalPages={totalPages}
-            perPage={PER_PAGE}
+            perPage={perPage}
             totalCount={totalCount}
             currentPageCount={items?.length}
             handlePreviousClick={() => onPageChange(Math.max(1, page - 1))}
@@ -224,10 +225,9 @@ function MentorTable({
 
 // ─── Page Component ───────────────────────────────────────────────────────────
 
-const PER_PAGE = 10;
-
 export function MentorVerificationPanel() {
   const [search, setSearch] = useState("");
+  const [perPage, setPerPage] = useState(10);
   const [pendingPage, setPendingPage] = useState(1);
   const [allPage, setAllPage] = useState(1);
   const [changeRequestsPage, setChangeRequestsPage] = useState(1);
@@ -254,46 +254,53 @@ export function MentorVerificationPanel() {
     status: "PENDING",
     search: search || undefined,
     page: pendingPage,
-    perPage: PER_PAGE,
+    perPage,
     sortBy: pendingSort || undefined,
   });
   const { data: all, isLoading: allLoading } = useMentorList({
     search: search || undefined,
     page: allPage,
-    perPage: PER_PAGE,
+    perPage,
     sortBy: allSort || undefined,
   });
   const { data: changeRequests, isLoading: changeRequestsLoading } =
     useMentorChangeRequests({
       search: search || undefined,
       page: changeRequestsPage,
-      perPage: PER_PAGE,
+      perPage,
       sortBy: changeRequestsSort || undefined,
     });
 
   return (
     <TooltipProvider delayDuration={200}>
       <div className="space-y-6">
-        <div className="flex items-center justify-end">
-          <div className="flex items-center gap-2">
-            <div className="relative w-64">
-              <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-              <Input
-                placeholder="Search by name or email…"
-                className="pl-8"
-                value={search}
-                onChange={(e) => {
-                  setSearch(e.target.value);
-                  setPendingPage(1);
-                  setAllPage(1);
-                }}
-              />
-            </div>
-            <Button className="gap-2" onClick={() => setAssignOpen(true)}>
-              <UserPlus className="h-4 w-4" />
-              Assign mentors
-            </Button>
+        <div className="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
+          <div className="min-w-0 flex-1">
+            <TableTop
+              onSearchText={(text) => {
+                setSearch(text);
+                setPendingPage(1);
+                setAllPage(1);
+                setChangeRequestsPage(1);
+              }}
+              onPerPageNumber={(n) => {
+                setPerPage(n);
+                setPendingPage(1);
+                setAllPage(1);
+                setChangeRequestsPage(1);
+              }}
+              CSV=""
+              perPage={perPage}
+              perPageOptions={[10, 25, 50, 100]}
+              searchPlaceholder="Search by name or email…"
+              searchSize="sm"
+              searchPosition="left"
+            />
           </div>
+          <Button className="gap-2" onClick={() => setAssignOpen(true)}>
+            <UserPlus className="h-4 w-4" />
+            Assign mentors
+          </Button>
         </div>
 
         <Tabs defaultValue="pending">
@@ -343,6 +350,7 @@ export function MentorVerificationPanel() {
               onScopes={setGrantsFor}
               onRevokeTier={setRevokeFor}
               page={pendingPage}
+              perPage={perPage}
               totalPages={pending?.totalPages ?? 1}
               totalCount={pending?.totalItems}
               onPageChange={setPendingPage}
@@ -364,6 +372,7 @@ export function MentorVerificationPanel() {
               onScopes={setGrantsFor}
               onRevokeTier={setRevokeFor}
               page={allPage}
+              perPage={perPage}
               totalPages={all?.totalPages ?? 1}
               totalCount={all?.totalItems}
               onPageChange={setAllPage}
@@ -390,6 +399,7 @@ export function MentorVerificationPanel() {
               onScopes={setGrantsFor}
               onRevokeTier={setRevokeFor}
               page={changeRequestsPage}
+              perPage={perPage}
               totalPages={changeRequests?.totalPages ?? 1}
               totalCount={changeRequests?.totalItems}
               onPageChange={setChangeRequestsPage}

@@ -1,9 +1,10 @@
 "use client";
 
-import { Trophy } from "lucide-react";
+import { LineChart, Trophy } from "lucide-react";
 import {
   formatDateOnly,
   formatReviewMonth,
+  InternPageHeader,
   MonthlyReviewForm,
   useMonthlyReviewPrefill,
 } from "@/features/intern";
@@ -21,53 +22,51 @@ export function MonthlyReviewPageClient() {
   const status = STATUS_LABEL[prefill?.existing_review?.status ?? "NONE"];
 
   return (
-    <div className="w-full space-y-8">
-      <div
-        className="flex flex-col md:flex-row md:items-center justify-between gap-6"
+    <div className="w-full space-y-6">
+      <InternPageHeader
         data-tour-id="page:intern-monthly-review:header"
+        icon={LineChart}
+        iconTone="bg-brand-purple/10 text-brand-purple"
+        title="Monthly Review"
+        description={
+          prefill ? (
+            <>
+              {formatReviewMonth(prefill)} · window{" "}
+              <strong className="text-foreground">
+                {formatDateOnly(prefill.opens_on)} –{" "}
+                {formatDateOnly(prefill.closes_on)}
+              </strong>{" "}
+              (IST)
+            </>
+          ) : (
+            "Reflect on your month during the last 2 and first 2 days of each month."
+          )
+        }
       >
-        <div>
-          <h2 className="text-4xl font-black tracking-tighter text-foreground uppercase flex items-center gap-3">
-            Monthly Review
-          </h2>
-          <p className="text-muted-foreground mt-1 font-medium italic">
-            {prefill ? (
-              <>
-                {formatReviewMonth(prefill)} · window{" "}
-                <strong className="text-foreground">
-                  {formatDateOnly(prefill.opens_on)} –{" "}
-                  {formatDateOnly(prefill.closes_on)}
-                </strong>{" "}
-                (IST)
-              </>
-            ) : (
-              "Reflect on your month during the last 2 and first 2 days of each month."
-            )}
-          </p>
-        </div>
-
         {prefill && (
           <div
-            className="flex items-center gap-3 bg-card/40 backdrop-blur-md border border-border/40 p-4 rounded-2xl shadow-xl"
+            className="flex items-center gap-3 rounded-xl border border-border/60 bg-card p-3"
             data-tour-id="page:intern-monthly-review:status"
           >
             <div className="p-2 bg-brand-blue/10 rounded-xl">
               <Trophy className="w-6 h-6 text-brand-blue" />
             </div>
             <div className="flex flex-col justify-center gap-1">
-              <span className="text-sm font-black text-brand-blue uppercase tracking-widest leading-none">
+              <span className="text-sm font-semibold text-brand-blue leading-none">
                 {formatReviewMonth(prefill)}
               </span>
-              <span className="text-[10px] font-bold text-muted-foreground uppercase leading-none">
+              <span className="text-xs font-medium text-muted-foreground leading-none">
                 Status:{" "}
-                <span className={`font-black ${status.className}`}>
+                <span className={`font-semibold ${status.className}`}>
                   {status.label}
                 </span>
                 {" · "}
                 {prefill.window_open ? (
-                  <span className="text-success font-black">Window open</span>
+                  <span className="text-success font-semibold">
+                    Window open
+                  </span>
                 ) : (
-                  <span className="font-black">
+                  <span className="font-semibold">
                     Opens {formatDateOnly(prefill.opens_on)}
                   </span>
                 )}
@@ -75,7 +74,7 @@ export function MonthlyReviewPageClient() {
             </div>
           </div>
         )}
-      </div>
+      </InternPageHeader>
 
       <div
         className="max-w-4xl mx-auto"

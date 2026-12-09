@@ -10,6 +10,7 @@ import { ROLES } from "@/lib/auth/roles";
 import type { TourStep } from "../types";
 import {
   baseNavSteps,
+  collaborationInvitesStep,
   finishStep,
   manageEventsStep,
   welcomeStep,
@@ -44,6 +45,7 @@ export const campusSteps: TourStep[] = [
     requiresRole: CAMPUS_ROLES,
     requiresFlag: (ctx) => ctx.can("campus:view_dashboard"),
   },
+  collaborationInvitesStep,
   manageEventsStep,
   finishStep,
 ];

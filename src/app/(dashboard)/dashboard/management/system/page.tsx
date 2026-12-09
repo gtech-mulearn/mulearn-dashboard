@@ -1,72 +1,15 @@
-import {
-  AlertTriangle,
-  ChevronLeft,
-  ChevronRight,
-  type LucideIcon,
-  Settings2,
-  Ticket,
-  ToggleRight,
-} from "lucide-react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { hasAnyRole } from "@/lib/auth/permissions";
-import {
-  ADMIN_ROLES,
-  FELLOW_MANAGEMENT_ROLES,
-  MANAGEMENT_ROLES,
-  TECH_ROLES,
-} from "@/lib/auth/roles";
 import { requireAuth } from "@/lib/auth/server";
+import { SYSTEM_ITEMS } from "@/lib/management-sections";
 
 export const metadata: Metadata = {
   title: "System & Configurations | Management",
   description: "Configure point distribution, system diagnostics, and types.",
 };
-
-interface SystemItem {
-  title: string;
-  description: string;
-  href: string;
-  icon: LucideIcon;
-  iconBg: string;
-  roles: readonly string[];
-}
-
-const SYSTEM_ITEMS: SystemItem[] = [
-  {
-    title: "Features",
-    description: "Manage system feature flags and toggles.",
-    href: "/dashboard/management/system/features",
-    icon: ToggleRight,
-    iconBg: "bg-emerald-500/15 text-emerald-500",
-    roles: MANAGEMENT_ROLES,
-  },
-  {
-    title: "Karma Voucher",
-    description: "Manage karma point vouchers and distribution.",
-    href: "/dashboard/management/karma-voucher",
-    icon: Ticket,
-    iconBg: "bg-warning/15 text-warning",
-    roles: FELLOW_MANAGEMENT_ROLES,
-  },
-  {
-    title: "Error Log",
-    description: "View and manage system error reports.",
-    href: "/dashboard/management/error-log",
-    icon: AlertTriangle,
-    iconBg: "bg-destructive/15 text-destructive",
-    roles: TECH_ROLES,
-  },
-  {
-    title: "Dynamic Type",
-    description: "Configure dynamic content types.",
-    href: "/dashboard/management/dynamic-type",
-    icon: Settings2,
-    iconBg: "bg-brand-blue/15 text-brand-blue",
-    roles: ADMIN_ROLES,
-  },
-];
 
 export default async function SystemPage() {
   const user = await requireAuth();

@@ -16,7 +16,7 @@ export function InternDashboardPageClient() {
   const [isLeaveOpen, setIsLeaveOpen] = useState(false);
 
   return (
-    <div className="w-full space-y-8">
+    <div className="w-full space-y-4">
       {/* Header Section */}
       <div data-tour-id="page:intern-dashboard:header">
         <ErrorBoundary FallbackComponent={SectionErrorFallback}>

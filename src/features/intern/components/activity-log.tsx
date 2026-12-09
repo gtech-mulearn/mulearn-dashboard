@@ -54,11 +54,11 @@ export function QuestLog() {
     return (
       <Card className="h-full border-border/40 bg-card/40 backdrop-blur-md flex flex-col py-4 px-5">
         <CardHeader className="pt-0 px-0 pb-2 border-b border-border/20">
-          <CardTitle className="text-lg font-black uppercase tracking-widest flex items-center gap-2">
+          <CardTitle className="text-lg font-semibold flex items-center gap-2">
             <Activity className="w-5 h-5 text-muted-foreground" />
             Activity Log
           </CardTitle>
-          <CardDescription className="text-xs font-bold uppercase text-muted-foreground/60">
+          <CardDescription className="text-xs text-muted-foreground">
             Review activities
           </CardDescription>
         </CardHeader>
@@ -119,25 +119,25 @@ export function QuestLog() {
   return (
     <Card className="@container h-full border-border/40 bg-card/40 backdrop-blur-md flex flex-col py-4 px-5">
       <CardHeader className="pt-0 px-0 pb-2 border-b border-border/20">
-        <CardTitle className="text-lg font-black uppercase tracking-widest flex items-center gap-2">
+        <CardTitle className="text-lg font-semibold flex items-center gap-2">
           <Activity className="w-5 h-5 text-muted-foreground" />
           Activity Log
         </CardTitle>
-        <CardDescription className="text-xs font-bold uppercase text-muted-foreground/60">
-          Recent activites
+        <CardDescription className="text-xs text-muted-foreground">
+          Recent activities
         </CardDescription>
       </CardHeader>
       <CardContent className="pt-3 px-0 pb-0 flex-1 overflow-x-auto">
         <Table>
           <TableHeader>
             <TableRow className="bg-muted/10 border-b border-border/20 hover:bg-transparent">
-              <TableHead className="font-black uppercase text-[9px] tracking-[0.2em] text-muted-foreground pl-4 py-2">
+              <TableHead className="font-semibold text-xs text-muted-foreground pl-4 py-2">
                 Activity
               </TableHead>
-              <TableHead className="font-black uppercase text-[9px] tracking-[0.2em] text-muted-foreground py-2 hidden @md:table-cell w-[140px]">
+              <TableHead className="font-semibold text-xs text-muted-foreground py-2 hidden @md:table-cell w-[140px]">
                 Submitted
               </TableHead>
-              <TableHead className="font-black uppercase text-[9px] tracking-[0.2em] text-muted-foreground pr-4 py-2 text-right w-[130px]">
+              <TableHead className="font-semibold text-xs text-muted-foreground pr-4 py-2 text-right w-[130px]">
                 Status
               </TableHead>
             </TableRow>
@@ -165,12 +165,12 @@ export function QuestLog() {
                         {activity.title}
                       </span>
                       <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 mt-0.5">
-                        <span className="text-[9px] text-muted-foreground @md:hidden">
+                        <span className="text-xs text-muted-foreground @md:hidden">
                           {activity.dateStr}
                         </span>
                         {activity.type === "completed_task" && (
                           <div className="flex items-center gap-1.5">
-                            <span className="inline-flex items-center rounded bg-success/10 px-1 py-0.2 text-[8px] font-black uppercase text-success">
+                            <span className="inline-flex items-center rounded bg-success/10 px-1.5 py-0.5 text-xs font-semibold text-success">
                               +{activity.karma ?? 0} Karma
                             </span>
                           </div>
@@ -179,7 +179,7 @@ export function QuestLog() {
                     </div>
                   </div>
                 </TableCell>
-                <TableCell className="py-3 text-[11px] font-medium text-muted-foreground whitespace-nowrap hidden @md:table-cell w-[140px]">
+                <TableCell className="py-3 text-xs font-medium text-muted-foreground whitespace-nowrap hidden @md:table-cell w-[140px]">
                   {activity.dateStr}
                 </TableCell>
                 <TableCell className="pr-4 py-3 text-right w-[130px]">
@@ -199,7 +199,7 @@ export function QuestLog() {
               <TableRow>
                 <TableCell
                   colSpan={3}
-                  className="text-center py-8 text-xs font-bold text-muted-foreground uppercase tracking-wider italic"
+                  className="text-center py-8 text-sm text-muted-foreground italic"
                 >
                   No recent activity
                 </TableCell>
@@ -213,7 +213,7 @@ export function QuestLog() {
           <Button
             size="lg"
             variant="outline"
-            className="w-full gap-2 text-xs tracking-widest shadow-lg"
+            className="w-full gap-2 text-xs shadow-lg"
           >
             View History
           </Button>

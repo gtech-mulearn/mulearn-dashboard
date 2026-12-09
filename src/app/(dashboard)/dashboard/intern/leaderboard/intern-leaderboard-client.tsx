@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { useUserInfo, useUserProfile } from "@/features/auth";
 import {
+  InternPageHeader,
   isCurrentLeaderboardUser,
   useLeaderboard,
   useLeaderboardMe,
@@ -255,7 +256,7 @@ export function LeaderboardPageClient() {
           </Avatar>
           <span className="font-medium">{data}</span>
           {row.isCurrentUser && (
-            <Badge variant="outline" className="text-[10px] h-4">
+            <Badge variant="outline" className="text-xs h-5">
               YOU
             </Badge>
           )}
@@ -341,7 +342,7 @@ export function LeaderboardPageClient() {
             className={`${
               isCenter
                 ? "text-xs md:text-sm font-bold text-warning"
-                : "text-[10px] md:text-xs text-muted-foreground font-semibold"
+                : "text-xs text-muted-foreground font-medium"
             } mt-1`}
           >
             {user.points.toLocaleString()} Karma
@@ -361,21 +362,14 @@ export function LeaderboardPageClient() {
   };
 
   return (
-    <div className="space-y-8 max-w-7xl mx-auto w-full">
-      <div
-        className="flex flex-col sm:flex-row sm:items-center justify-between gap-4"
+    <div className="space-y-4 mx-auto w-full">
+      <InternPageHeader
         data-tour-id="page:intern-leaderboard:header"
-      >
-        <div>
-          <h2 className="text-3xl font-bold tracking-tight text-foreground flex items-center gap-2">
-            <Trophy className="w-8 h-8 text-warning" />
-            Reward Leaderboard
-          </h2>
-          <p className="text-muted-foreground mt-1">
-            Compete with others and earn rewards.
-          </p>
-        </div>
-      </div>
+        icon={Trophy}
+        iconTone="bg-warning/10 text-warning"
+        title="Reward Leaderboard"
+        description="Compete with others and earn rewards."
+      />
 
       {/* Podium Section */}
       <div
@@ -423,7 +417,7 @@ export function LeaderboardPageClient() {
         </div>
 
         {/* Top 3 Badge */}
-        <div className="relative z-10 flex items-center gap-1.5 px-4 py-1.5 bg-success/15 dark:bg-success/25 border border-success/30 text-success rounded-full text-xs font-black tracking-wider uppercase mb-8 md:mb-12 shadow-xs">
+        <div className="relative z-10 flex items-center gap-1.5 px-4 py-1.5 bg-success/15 dark:bg-success/25 border border-success/30 text-success rounded-full text-xs font-semibold mb-8 md:mb-12 shadow-xs">
           <Trophy className="w-3.5 h-3.5" />
           <span>Top 3 Interns</span>
         </div>
@@ -446,8 +440,9 @@ export function LeaderboardPageClient() {
         className="bg-brand-blue/10 border border-brand-blue/20 rounded-full py-3 px-8 text-center text-sm font-medium text-brand-blue max-w-2xl mx-auto flex items-center justify-center gap-2 mb-12 animate-pulse"
         data-tour-id="page:intern-leaderboard:your-rank"
       >
-        You are ranked <span className="font-black">#{userRank}</span> with{" "}
-        <span className="font-black">{userKarma.toLocaleString()}</span> karma
+        You are ranked <span className="font-semibold">#{userRank}</span> with{" "}
+        <span className="font-semibold">{userKarma.toLocaleString()}</span>{" "}
+        karma
       </div>
 
       {/* Rankings Table */}
@@ -493,7 +488,7 @@ export function LeaderboardPageClient() {
             <tr>
               {tableColumns.map((column) => (
                 <th
-                  className={`border-b border-border px-3.5 py-3 text-left text-sm font-bold tracking-wider ${(column as { width?: string }).width || ""} bg-muted/20 border-b border-border/20 h-12 font-black uppercase text-[9px] tracking-[0.3em]`}
+                  className={`border-b border-border px-3.5 py-3 text-left text-xs font-semibold ${(column as { width?: string }).width || ""} bg-muted/20 border-b border-border/20 h-12`}
                   key={column.column}
                 >
                   <div className="flex items-center gap-2">

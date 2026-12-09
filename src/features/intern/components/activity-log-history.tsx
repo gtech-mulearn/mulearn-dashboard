@@ -212,20 +212,21 @@ export function QuestLogHistory() {
     : allActivities.length > 0;
 
   return (
-    <div className="flex-1 space-y-6 p-4 md:p-8 pt-6 max-w-7xl mx-auto w-full bg-background/50">
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
+    <div className="flex-1 space-y-4 mx-auto w-full">
+      <div
+        className="flex flex-col md:flex-row md:items-center justify-between gap-6"
+        data-tour-id="page:intern-quest-log:header"
+      >
         <div>
           <div className="flex items-center gap-2 mb-2">
             <Badge
               variant="default"
-              className="px-3 py-1 rounded-full font-black text-[10px] uppercase tracking-widest"
+              className="px-3 py-1 rounded-full font-semibold text-xs"
             >
               Activity Log
             </Badge>
           </div>
-          <h2 className="text-4xl font-black tracking-tighter text-foreground uppercase">
-            Activity Log
-          </h2>
+          <h2 className="text-2xl font-bold text-foreground">Activity Log</h2>
           <p className="text-muted-foreground mt-1 font-medium italic">
             Review your submissions, check validation remarks, and edit rejected
             ones.
@@ -233,7 +234,10 @@ export function QuestLogHistory() {
         </div>
       </div>
 
-      <div className="flex flex-col sm:flex-row gap-4 items-center justify-between bg-card/20 backdrop-blur-md p-4 rounded-xl border border-border/20">
+      <div
+        className="flex flex-col sm:flex-row gap-4 items-center justify-between bg-card/20 backdrop-blur-md p-4 rounded-xl border border-border/20"
+        data-tour-id="page:intern-quest-log:filters"
+      >
         <div className="relative w-full sm:max-w-md">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
           <Input
@@ -256,23 +260,23 @@ export function QuestLogHistory() {
                 setFilterStatus("all");
               }}
             >
-              <SelectTrigger className="w-full bg-background/40 border-border/40 font-bold uppercase text-[10px] tracking-wider">
+              <SelectTrigger className="w-full bg-background/40 border-border/40 font-medium text-xs">
                 <SelectValue placeholder="All Types" />
               </SelectTrigger>
               <SelectContent
                 position="popper"
                 className="bg-card font-bold border-border/60"
               >
-                <SelectItem value="all" className="uppercase text-[9px]">
+                <SelectItem value="all" className="text-xs">
                   All Types
                 </SelectItem>
-                <SelectItem value="timesheet" className="uppercase text-[9px]">
+                <SelectItem value="timesheet" className="text-xs">
                   Timesheets
                 </SelectItem>
-                <SelectItem value="review" className="uppercase text-[9px]">
+                <SelectItem value="review" className="text-xs">
                   Monthly Reviews
                 </SelectItem>
-                <SelectItem value="task" className="uppercase text-[9px]">
+                <SelectItem value="task" className="text-xs">
                   Tasks
                 </SelectItem>
               </SelectContent>
@@ -285,21 +289,21 @@ export function QuestLogHistory() {
                 value={filterStatus}
                 onValueChange={(val) => setFilterStatus(val as TFilterStatus)}
               >
-                <SelectTrigger className="w-full bg-background/40 border-border/40 font-bold uppercase text-[10px] tracking-wider">
+                <SelectTrigger className="w-full bg-background/40 border-border/40 font-medium text-xs">
                   <SelectValue placeholder="All Statuses" />
                 </SelectTrigger>
                 <SelectContent
                   position="popper"
                   className="bg-card font-bold border-border/60"
                 >
-                  <SelectItem value="all" className="uppercase text-[9px]">
+                  <SelectItem value="all" className="text-xs">
                     All Statuses
                   </SelectItem>
                   {STATUS_OPTIONS[filterType].map((opt) => (
                     <SelectItem
                       key={opt.value}
                       value={opt.value}
-                      className="uppercase text-[9px]"
+                      className="text-xs"
                     >
                       {opt.label}
                     </SelectItem>
@@ -312,27 +316,30 @@ export function QuestLogHistory() {
       </div>
 
       {filterType === "all" && (
-        <p className="text-[10px] font-bold uppercase tracking-widest text-muted-foreground/70">
+        <p className="text-xs text-muted-foreground">
           Showing recent activity. Filter by Timesheets to browse your full
           timesheet history.
         </p>
       )}
 
       <div className="space-y-4">
-        <Card className="border-border/40 bg-card/40 backdrop-blur-md overflow-hidden">
+        <Card
+          className="border-border/40 bg-card/40 backdrop-blur-md overflow-hidden"
+          data-tour-id="page:intern-quest-log:table"
+        >
           <Table>
             <TableHeader>
               <TableRow className="bg-muted/10 border-b border-border/20 hover:bg-transparent">
-                <TableHead className="font-black uppercase text-[9px] tracking-[0.2em] text-muted-foreground pl-6 py-3">
+                <TableHead className="font-semibold text-xs text-muted-foreground pl-6 py-3">
                   Activity
                 </TableHead>
-                <TableHead className="font-black uppercase text-[9px] tracking-[0.2em] text-muted-foreground py-3">
+                <TableHead className="font-semibold text-xs text-muted-foreground py-3">
                   Submitted
                 </TableHead>
-                <TableHead className="font-black uppercase text-[9px] tracking-[0.2em] text-muted-foreground py-3 hidden md:table-cell">
+                <TableHead className="font-semibold text-xs text-muted-foreground py-3 hidden md:table-cell">
                   Description
                 </TableHead>
-                <TableHead className="font-black uppercase text-[9px] tracking-[0.2em] text-muted-foreground pr-6 py-3 text-right">
+                <TableHead className="font-semibold text-xs text-muted-foreground pr-6 py-3 text-right">
                   Status
                 </TableHead>
               </TableRow>
@@ -362,7 +369,7 @@ export function QuestLogHistory() {
                         <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 mt-1">
                           {activity.type === "completed_task" && (
                             <div className="flex items-center gap-1.5">
-                              <span className="inline-flex items-center rounded bg-success/10 px-1 py-0.2 text-[8px] font-black uppercase text-success">
+                              <span className="inline-flex items-center rounded bg-success/10 px-1.5 py-0.5 text-xs font-semibold text-success">
                                 +{activity.karma ?? 0} Karma
                               </span>
                             </div>
@@ -398,7 +405,7 @@ export function QuestLogHistory() {
                 <TableRow>
                   <TableCell
                     colSpan={4}
-                    className="text-center py-12 text-sm font-bold text-muted-foreground uppercase tracking-wider italic"
+                    className="text-center py-12 text-sm text-muted-foreground italic"
                   >
                     {hasAnyActivity
                       ? "No matching quests found."
@@ -417,11 +424,11 @@ export function QuestLogHistory() {
               disabled={page === 1}
               variant="outline"
               size="default"
-              className="rounded-full text-xs font-black uppercase tracking-wider"
+              className="rounded-full text-xs font-semibold"
             >
               <ChevronLeft className="w-4 h-4 mr-1" /> Prev
             </Button>
-            <span className="text-xs font-black text-muted-foreground uppercase tracking-widest flex items-center gap-2">
+            <span className="text-xs font-medium text-muted-foreground flex items-center gap-2">
               Page {page} of {totalPages}
               {isTimesheetMode && isPagedFetching && (
                 <Spinner className="w-3 h-3" />
@@ -432,7 +439,7 @@ export function QuestLogHistory() {
               disabled={page === totalPages}
               variant="outline"
               size="default"
-              className="rounded-full text-xs font-black uppercase tracking-wider"
+              className="rounded-full text-xs font-semibold"
             >
               Next <ChevronRight className="w-4 h-4 ml-1" />
             </Button>
@@ -440,7 +447,9 @@ export function QuestLogHistory() {
         )}
       </div>
 
-      <KarmaHistory />
+      <div data-tour-id="page:intern-quest-log:karma-history">
+        <KarmaHistory />
+      </div>
 
       <ActivityDetailDialog
         selectedItem={selectedItem}

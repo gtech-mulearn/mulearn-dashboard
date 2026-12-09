@@ -847,20 +847,12 @@ export function TalentPoolPageClient() {
         </TabsContent>
 
         {/* ── Shortlisted tab ── */}
-        <TabsContent
-          value="shortlisted"
-          className="mt-0"
-          data-tour-id="page:talent-pool:shortlisted"
-        >
+        <TabsContent value="shortlisted" className="mt-0">
           <ShortlistedTab />
         </TabsContent>
 
         {/* ── Insights tab ── */}
-        <TabsContent
-          value="insights"
-          className="mt-0"
-          data-tour-id="page:talent-pool:insights"
-        >
+        <TabsContent value="insights" className="mt-0">
           <InsightsTab />
         </TabsContent>
       </Tabs>

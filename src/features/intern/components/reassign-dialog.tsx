@@ -23,6 +23,9 @@ import { useReassignInterns } from "../hooks/use-manage-interns";
 import { getISTDateString } from "../utils/intern-helpers";
 import { useManageTeamOptions } from "./team-filter-select";
 
+/** Backend rejects more than 200 `user_ids` per request. */
+const REASSIGN_MAX = 200;
+
 /** Admin only: move selected interns (user ids) to another team. */
 export function ReassignDialog({
   userIds,
@@ -40,6 +43,7 @@ export function ReassignDialog({
   const [teamId, setTeamId] = useState("");
   const [endDate, setEndDate] = useState("");
   const today = getISTDateString();
+  const tooMany = userIds.length > REASSIGN_MAX;
 
   useEffect(() => {
     if (open) {
@@ -52,7 +56,7 @@ export function ReassignDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="w-full max-w-[calc(100%-2rem)] sm:max-w-md border-border/40 bg-card rounded-2xl">
         <DialogHeader>
-          <DialogTitle className="text-lg font-black uppercase tracking-widest">
+          <DialogTitle className="text-lg font-semibold">
             Reassign {userIds.length} Intern{userIds.length === 1 ? "" : "s"}
           </DialogTitle>
           <DialogDescription className="text-xs">
@@ -62,7 +66,7 @@ export function ReassignDialog({
         </DialogHeader>
         <div className="space-y-4">
           <div className="space-y-1.5">
-            <Label className="text-[10px] font-black uppercase tracking-widest">
+            <Label className="text-xs font-medium">
               Team <span className="text-destructive">*</span>
             </Label>
             <Select value={teamId} onValueChange={setTeamId}>
@@ -81,10 +85,7 @@ export function ReassignDialog({
             </Select>
           </div>
           <div className="space-y-1.5">
-            <Label
-              htmlFor="reassign-end-date"
-              className="text-[10px] font-black uppercase tracking-widest"
-            >
+            <Label htmlFor="reassign-end-date" className="text-xs font-medium">
               Planned end date <span className="text-destructive">*</span>
             </Label>
             <Input
@@ -105,8 +106,13 @@ export function ReassignDialog({
           >
             Cancel
           </Button>
+          {tooMany && (
+            <p className="mr-auto self-center text-xs text-destructive">
+              Select at most {REASSIGN_MAX} interns at a time.
+            </p>
+          )}
           <Button
-            disabled={!teamId || !endDate || reassign.isPending}
+            disabled={!teamId || !endDate || tooMany || reassign.isPending}
             onClick={() =>
               reassign.mutate(
                 { user_ids: userIds, team_id: teamId, end_date: endDate },

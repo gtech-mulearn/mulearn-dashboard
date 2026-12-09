@@ -9,6 +9,7 @@ import {
   CheckCircle2,
   Crown,
   Download,
+  Eye,
   ListTodo,
   PauseCircle,
   Pencil,
@@ -230,18 +231,14 @@ export function ManageInternsPageClient() {
         Label: "Intern Name",
         isSortable: true,
         wrap: (data: string, _id: string, row: Data) => (
-          <button
-            type="button"
-            onClick={() => setDetailUserId(String(row.user))}
-            className="flex flex-col text-left hover:underline"
-          >
-            <span className="font-bold text-foreground uppercase tracking-tight text-sm">
+          <div className="flex flex-col text-left">
+            <span className="font-semibold text-foreground text-sm">
               {data}
             </span>
-            <span className="text-[10px] text-muted-foreground font-black uppercase tracking-widest leading-none mt-1">
+            <span className="text-xs text-muted-foreground font-medium leading-none mt-1">
               {row.muid as string}
             </span>
-          </button>
+          </div>
         ),
       },
       {
@@ -260,7 +257,7 @@ export function ManageInternsPageClient() {
           row.is_lead ? (
             <Badge
               variant="outline"
-              className="gap-1 font-bold text-amber-500 border-amber-500/30 bg-amber-500/5"
+              className="gap-1 font-semibold text-amber-500 border-amber-500/30 bg-amber-500/5"
             >
               <Crown className="w-3 h-3" />
               Intern Lead
@@ -268,7 +265,7 @@ export function ManageInternsPageClient() {
           ) : (
             <Badge
               variant="outline"
-              className="font-bold text-muted-foreground border-border"
+              className="font-semibold text-muted-foreground border-border"
             >
               Intern
             </Badge>
@@ -289,13 +286,13 @@ export function ManageInternsPageClient() {
         Label: "Tenure",
         isSortable: false,
         wrap: (_data: string, _id: string, row: Data) => (
-          <div className="flex flex-col text-xs font-bold text-foreground">
+          <div className="flex flex-col text-xs font-semibold text-foreground">
             <span>
               {row.join_date ? formatDateOnly(String(row.join_date)) : "—"} –{" "}
               {row.end_date ? formatDateOnly(String(row.end_date)) : "—"}
             </span>
             {row.days_left !== null && row.days_left !== undefined && (
-              <span className="text-[10px] text-muted-foreground">
+              <span className="text-xs text-muted-foreground">
                 {String(row.days_left)} days left
               </span>
             )}
@@ -306,11 +303,11 @@ export function ManageInternsPageClient() {
   }, [isAdmin, selected, toggleSelected]);
 
   return (
-    <div className="space-y-8 max-w-7xl mx-auto w-full">
+    <div className="space-y-4 w-full">
       {/* Page Header */}
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-6">
         <div>
-          <h2 className="text-4xl font-black tracking-tighter text-foreground uppercase flex items-center gap-3">
+          <h2 className="text-2xl font-bold text-foreground flex items-center gap-3">
             <Users className="w-10 h-10 text-primary" />
             Manage Interns
           </h2>
@@ -323,7 +320,7 @@ export function ManageInternsPageClient() {
             size="lg"
             onClick={() => setIsOnboardOpen(true)}
             variant="default"
-            className="gap-2 text-xs tracking-widest shadow-lg"
+            className="gap-2 text-xs shadow-lg"
           >
             <Plus className="w-4 h-4" />
             Onboard Intern
@@ -332,7 +329,7 @@ export function ManageInternsPageClient() {
             <Button
               size="lg"
               variant="default"
-              className="gap-2 text-xs tracking-widest shadow-lg"
+              className="gap-2 text-xs shadow-lg"
             >
               <CheckCircle2 className="w-4 h-4" />
               Timesheets
@@ -342,7 +339,7 @@ export function ManageInternsPageClient() {
             <Button
               size="lg"
               variant="default"
-              className="gap-2 text-xs tracking-widest shadow-lg"
+              className="gap-2 text-xs shadow-lg"
             >
               <Calendar className="w-4 h-4" />
               Leaves
@@ -352,7 +349,7 @@ export function ManageInternsPageClient() {
             <Button
               size="lg"
               variant="default"
-              className="gap-2 text-xs tracking-widest shadow-lg"
+              className="gap-2 text-xs shadow-lg"
             >
               <ListTodo className="w-4 h-4" />
               Tasks
@@ -362,7 +359,7 @@ export function ManageInternsPageClient() {
             <Button
               size="lg"
               variant="default"
-              className="gap-2 text-xs tracking-widest shadow-lg"
+              className="gap-2 text-xs shadow-lg"
             >
               <Users className="w-4 h-4" />
               Teams
@@ -381,10 +378,8 @@ export function ManageInternsPageClient() {
         <div className="space-y-4">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
             <div>
-              <h3 className="text-xl font-black uppercase tracking-widest">
-                Intern Directory
-              </h3>
-              <p className="text-[10px] font-bold uppercase text-muted-foreground/60 tracking-wider mt-0.5">
+              <h3 className="text-xl font-semibold">Intern Directory</h3>
+              <p className="text-xs text-muted-foreground mt-0.5">
                 Manage profiles and track progress
               </p>
             </div>
@@ -430,7 +425,7 @@ export function ManageInternsPageClient() {
                     setPage(1);
                   }}
                 >
-                  <SelectTrigger className="h-10 w-[88px] rounded-xl border-border bg-background/50 font-bold text-xs">
+                  <SelectTrigger className="h-10 w-[88px] rounded-xl border-border bg-background/50 font-medium text-xs">
                     <SelectValue placeholder="Rows" />
                   </SelectTrigger>
                   <SelectContent>
@@ -455,7 +450,7 @@ export function ManageInternsPageClient() {
                   }}
                 >
                   <SelectTrigger
-                    className={`w-full sm:w-[160px] h-10 font-black uppercase text-[10px] tracking-widest border-border/40 bg-card/40 ${statusColorClass[statusFilter] ?? ""}`}
+                    className={`w-full sm:w-[160px] h-10 font-medium text-xs border-border/40 bg-card/40 ${statusColorClass[statusFilter] ?? ""}`}
                   >
                     <SelectValue placeholder="Filter by Status" />
                   </SelectTrigger>
@@ -463,34 +458,19 @@ export function ManageInternsPageClient() {
                     position="popper"
                     className="bg-card/95 backdrop-blur-xl border-border/60"
                   >
-                    <SelectItem
-                      value="all"
-                      className="font-bold uppercase text-[10px]"
-                    >
+                    <SelectItem value="all" className="text-xs">
                       All Statuses
                     </SelectItem>
-                    <SelectItem
-                      value="ACTIVE"
-                      className="font-bold uppercase text-[10px]"
-                    >
+                    <SelectItem value="ACTIVE" className="text-xs">
                       Active
                     </SelectItem>
-                    <SelectItem
-                      value="AT_RISK"
-                      className="font-bold uppercase text-[10px]"
-                    >
+                    <SelectItem value="AT_RISK" className="text-xs">
                       At Risk
                     </SelectItem>
-                    <SelectItem
-                      value="ON_LEAVE"
-                      className="font-bold uppercase text-[10px]"
-                    >
+                    <SelectItem value="ON_LEAVE" className="text-xs">
                       On Leave
                     </SelectItem>
-                    <SelectItem
-                      value="INACTIVE"
-                      className="font-bold uppercase text-[10px]"
-                    >
+                    <SelectItem value="INACTIVE" className="text-xs">
                       Inactive
                     </SelectItem>
                   </SelectContent>
@@ -502,7 +482,7 @@ export function ManageInternsPageClient() {
                     setTeamFilter(v);
                     setPage(1);
                   }}
-                  className="w-full sm:w-[160px] h-10 font-black uppercase text-[10px] tracking-widest border-border/40 bg-card/40"
+                  className="w-full sm:w-[160px] h-10 font-medium text-xs border-border/40 bg-card/40"
                 />
 
                 <Select
@@ -512,28 +492,22 @@ export function ManageInternsPageClient() {
                     setPage(1);
                   }}
                 >
-                  <SelectTrigger className="w-full sm:w-[160px] h-10 font-black uppercase text-[10px] tracking-widest border-border/40 bg-card/40">
+                  <SelectTrigger className="w-full sm:w-[160px] h-10 font-medium text-xs border-border/40 bg-card/40">
                     <SelectValue placeholder="Filter by Role" />
                   </SelectTrigger>
                   <SelectContent
                     position="popper"
                     className="bg-card/95 backdrop-blur-xl border-border/60"
                   >
-                    <SelectItem
-                      value="all"
-                      className="font-bold uppercase text-[10px]"
-                    >
+                    <SelectItem value="all" className="text-xs">
                       All Roles
                     </SelectItem>
-                    <SelectItem
-                      value="INTERN"
-                      className="font-bold uppercase text-[10px]"
-                    >
+                    <SelectItem value="INTERN" className="text-xs">
                       Intern
                     </SelectItem>
                     <SelectItem
                       value="INTERN_LEAD"
-                      className="font-bold uppercase text-[10px] text-amber-500"
+                      className="text-xs text-amber-500"
                     >
                       ⭐ Intern Lead
                     </SelectItem>
@@ -555,7 +529,7 @@ export function ManageInternsPageClient() {
                       setPage(1);
                     }}
                   >
-                    <SelectTrigger className="h-10 w-[88px] rounded-xl border-border bg-background/50 font-bold text-xs">
+                    <SelectTrigger className="h-10 w-[88px] rounded-xl border-border bg-background/50 font-medium text-xs">
                       <SelectValue placeholder="Rows" />
                     </SelectTrigger>
                     <SelectContent>
@@ -572,7 +546,7 @@ export function ManageInternsPageClient() {
                   <Button
                     variant="outline"
                     onClick={() => setReassignOpen(true)}
-                    className="h-10 px-4 rounded-xl font-bold shrink-0"
+                    className="h-10 px-4 rounded-xl font-semibold shrink-0"
                   >
                     Reassign ({selected.size})
                   </Button>
@@ -583,7 +557,7 @@ export function ManageInternsPageClient() {
                     await exportCsv(filters);
                   }}
                   disabled={isExporting}
-                  className="h-10 px-4 rounded-xl border-2 border-brand-blue text-brand-blue hover:bg-linear-to-r hover:bg-brand-blue hover:text-primary-foreground font-bold cursor-pointer transition-all duration-300 w-auto shrink-0"
+                  className="h-10 px-4 rounded-xl border-2 border-brand-blue text-brand-blue hover:bg-linear-to-r hover:bg-brand-blue hover:text-primary-foreground font-semibold cursor-pointer transition-all duration-300 w-auto shrink-0"
                 >
                   <Download className="mr-2 size-4" />
                   Export CSV
@@ -599,13 +573,22 @@ export function ManageInternsPageClient() {
             perPage={perPage}
             columnOrder={tableColumns}
             id={["user"]}
-            slNoCellClassName="font-black text-muted-foreground/40 w-16"
+            slNoCellClassName="font-semibold text-muted-foreground/40 w-16"
             customActionRender={(row) => {
               const intern = row as unknown as TManageInternItem;
               // INACTIVE = still a member, marked inactive (reactivate via status).
               const isInactive = intern.status === "INACTIVE";
               return (
                 <div className="flex items-center gap-1.5 justify-center">
+                  <Button
+                    size="icon-sm"
+                    variant="ghost"
+                    onClick={() => setDetailUserId(String(intern.user))}
+                    className="rounded-md text-muted-foreground hover:bg-muted hover:text-foreground"
+                    title="View Intern"
+                  >
+                    <Eye className="size-4" />
+                  </Button>
                   <Button
                     size="icon-sm"
                     variant="ghost"
@@ -641,13 +624,13 @@ export function ManageInternsPageClient() {
           >
             <thead>
               <tr>
-                <th className="border-b border-border px-3.5 py-3 text-left text-sm font-bold uppercase tracking-wider w-16 bg-muted/20 h-12 font-black text-[9px] tracking-[0.3em]">
+                <th className="border-b border-border px-3.5 py-3 text-left text-xs font-semibold w-16 bg-muted/20 h-12">
                   Sl.no
                 </th>
                 {tableColumns.map((col) => (
                   <th
                     key={col.column}
-                    className={`border-b border-border px-3.5 py-3 text-left text-sm font-bold tracking-wider bg-muted/20 h-12 font-black uppercase text-[9px] tracking-[0.3em] ${
+                    className={`border-b border-border px-3.5 py-3 text-left text-xs font-semibold bg-muted/20 h-12 ${
                       col.isSortable
                         ? "cursor-pointer select-none hover:bg-muted/10 transition-colors"
                         : ""
@@ -672,7 +655,7 @@ export function ManageInternsPageClient() {
                     </div>
                   </th>
                 ))}
-                <th className="border-b border-border px-3.5 py-3 text-center text-sm font-bold tracking-wider w-32 bg-muted/20 h-12 font-black uppercase text-[9px] tracking-[0.3em]">
+                <th className="border-b border-border px-3.5 py-3 text-center text-xs font-semibold w-32 bg-muted/20 h-12">
                   Action
                 </th>
               </tr>

@@ -45,6 +45,7 @@ import { useUserProfile } from "@/features/auth";
 import {
   ActivityDetailDialog,
   getISTDateString,
+  InternPageHeader,
   TIMESHEET_TASK_STATUS_OPTIONS,
   type TInternTaskStatus,
   type TTimesheet,
@@ -259,7 +260,7 @@ export function TimesheetPageClient() {
     setEntryDate("");
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = (e: React.SyntheticEvent) => {
     e.preventDefault();
     if (validationError) {
       toast.error(validationError);
@@ -307,21 +308,13 @@ export function TimesheetPageClient() {
   const isAllSubmitted = availableDates.length === 0;
 
   return (
-    <div className="space-y-8 max-w-7xl mx-auto w-full">
-      <div
-        className="flex flex-col md:flex-row md:items-center justify-between gap-6"
+    <div className="space-y-4 mx-auto w-full">
+      <InternPageHeader
         data-tour-id="page:intern-timesheet:header"
-      >
-        <div>
-          <h2 className="text-4xl font-black tracking-tighter text-foreground uppercase">
-            Daily Timesheet
-          </h2>
-          <p className="text-muted-foreground mt-1 font-medium italic">
-            Log what you worked on today. Missed yesterday? You can still log
-            it.
-          </p>
-        </div>
-      </div>
+        icon={Clock}
+        title="Daily Timesheet"
+        description="Log what you worked on today. Missed yesterday? You can still log it."
+      />
 
       <div className="grid gap-8 md:grid-cols-3 items-start">
         {/* Submit Form */}
@@ -335,7 +328,7 @@ export function TimesheetPageClient() {
                 <Alert className="bg-success/10 text-success border-success/20 py-6 px-6 rounded-xl flex items-start gap-4">
                   <CheckCircle2 className="h-8 w-8 text-success mt-1" />
                   <div className="space-y-2">
-                    <AlertTitle className="text-2xl font-black uppercase tracking-tight">
+                    <AlertTitle className="text-xl font-semibold">
                       Daily timesheet committed
                     </AlertTitle>
                     <AlertDescription className="font-bold opacity-80 text-sm">
@@ -359,10 +352,10 @@ export function TimesheetPageClient() {
                 <CardHeader className="border-b border-border/20">
                   <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
                     <div>
-                      <CardTitle className="text-2xl font-black uppercase tracking-tighter">
+                      <CardTitle className="text-xl font-semibold">
                         Submit Progress
                       </CardTitle>
-                      <CardDescription className="font-bold text-muted-foreground/60 uppercase text-[10px] tracking-[0.1em]">
+                      <CardDescription className="text-xs text-muted-foreground">
                         Detail your heroic deeds
                       </CardDescription>
                     </div>
@@ -391,7 +384,7 @@ export function TimesheetPageClient() {
                     ) : (
                       <Badge
                         variant="default"
-                        className="px-4 py-1.5 font-black text-xs"
+                        className="px-4 py-1.5 font-semibold text-xs"
                       >
                         {effectiveEntryDate === yesterdayStr
                           ? "Yesterday · "
@@ -405,7 +398,7 @@ export function TimesheetPageClient() {
                   {isOnLeave && (
                     <Alert className="bg-warning/10 text-warning border-warning/30">
                       <AlertTriangle className="h-4 w-4" />
-                      <AlertTitle className="font-black uppercase tracking-tight">
+                      <AlertTitle className="font-semibold">
                         You're on approved leave
                       </AlertTitle>
                       <AlertDescription className="font-bold opacity-80 text-xs">
@@ -416,7 +409,7 @@ export function TimesheetPageClient() {
 
                   <fieldset disabled={isOnLeave} className="space-y-6">
                     <div className="space-y-2 md:w-1/2">
-                      <Label className="text-[10px] font-black uppercase tracking-[0.2em] text-muted-foreground flex items-center gap-2">
+                      <Label className="text-xs font-medium text-muted-foreground flex items-center gap-2">
                         <Clock className="w-3 h-3" />
                         Time Channelled
                       </Label>
@@ -435,7 +428,7 @@ export function TimesheetPageClient() {
 
                     <div className="space-y-3">
                       <div className="flex items-center justify-between">
-                        <Label className="text-[10px] font-black uppercase tracking-[0.2em] text-muted-foreground">
+                        <Label className="text-xs font-medium text-muted-foreground">
                           Task Updates (Optional)
                         </Label>
                         <Button
@@ -444,14 +437,14 @@ export function TimesheetPageClient() {
                           size="sm"
                           onClick={addTaskRow}
                           disabled={!canAddTaskRow}
-                          className="h-7 text-[10px] font-black uppercase tracking-wider"
+                          className="h-7 text-xs font-semibold"
                         >
                           <Plus className="w-3 h-3 mr-1" />
                           Add Task
                         </Button>
                       </div>
                       {prefillTasks.length === 0 && (
-                        <p className="text-[11px] font-bold text-muted-foreground/70">
+                        <p className="text-xs text-muted-foreground">
                           No open tasks assigned to you.
                         </p>
                       )}
@@ -496,7 +489,7 @@ export function TimesheetPageClient() {
                                     >
                                       {task.title}
                                       {task.is_overdue && (
-                                        <span className="ml-2 text-[9px] font-black uppercase text-destructive">
+                                        <span className="ml-2 text-xs font-semibold text-destructive">
                                           Overdue
                                         </span>
                                       )}
@@ -524,7 +517,7 @@ export function TimesheetPageClient() {
                                         opt.value === "COMPLETED" &&
                                         !selectedTask?.output_link
                                       }
-                                      className="font-bold uppercase text-xs"
+                                      className="font-medium text-xs"
                                     >
                                       {opt.label}
                                     </SelectItem>
@@ -543,7 +536,7 @@ export function TimesheetPageClient() {
                               </Button>
                             </div>
                             {selectedTask && !selectedTask.output_link && (
-                              <p className="text-[10px] font-bold text-muted-foreground/70">
+                              <p className="text-xs text-muted-foreground">
                                 Add an output link on the Tasks page to mark
                                 this task completed.
                               </p>
@@ -564,7 +557,7 @@ export function TimesheetPageClient() {
                     </div>
 
                     <div className="space-y-2">
-                      <Label className="text-[10px] font-black uppercase tracking-[0.2em] text-muted-foreground flex items-center justify-between gap-2">
+                      <Label className="text-xs font-medium text-muted-foreground flex items-center justify-between gap-2">
                         <span className="flex items-center gap-2">
                           <FileText className="w-3 h-3" />
                           Daily Achievement Log
@@ -592,7 +585,7 @@ export function TimesheetPageClient() {
 
                     <div className="grid gap-6 md:grid-cols-2">
                       <div className="space-y-2">
-                        <Label className="text-[10px] font-black uppercase tracking-[0.2em] text-muted-foreground">
+                        <Label className="text-xs font-medium text-muted-foreground">
                           Blockers Encountered (Optional)
                         </Label>
                         <Textarea
@@ -604,7 +597,7 @@ export function TimesheetPageClient() {
                         />
                       </div>
                       <div className="space-y-2">
-                        <Label className="text-[10px] font-black uppercase tracking-[0.2em] text-muted-foreground">
+                        <Label className="text-xs font-medium text-muted-foreground">
                           End of Day Note (Optional)
                         </Label>
                         <Textarea
@@ -650,11 +643,11 @@ export function TimesheetPageClient() {
             <CardHeader className="pb-2 border-b border-border/20">
               <div className="flex items-center justify-between">
                 <div>
-                  <CardTitle className="text-sm font-black uppercase tracking-widest flex items-center gap-2">
+                  <CardTitle className="text-sm font-semibold flex items-center gap-2">
                     <Calendar className="w-4 h-4 text-brand-blue" />
                     Daily History
                   </CardTitle>
-                  <p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground mt-1 pl-6">
+                  <p className="text-xs font-medium text-muted-foreground mt-1 pl-6">
                     {new Date(year, month).toLocaleDateString(undefined, {
                       month: "long",
                       year: "numeric",
@@ -690,7 +683,7 @@ export function TimesheetPageClient() {
               </div>
             </CardHeader>
             <CardContent className="pt-1.5">
-              <div className="grid grid-cols-7 gap-1.5 sm:gap-2 text-center text-[10px] font-black uppercase mb-2 text-muted-foreground tracking-widest">
+              <div className="grid grid-cols-7 gap-1.5 sm:gap-2 text-center text-xs font-semibold mb-2 text-muted-foreground">
                 <div>Su</div>
                 <div>Mo</div>
                 <div>Tu</div>
@@ -725,13 +718,13 @@ export function TimesheetPageClient() {
                             type="button"
                             onClick={() => openEntry(prev.entry)}
                             disabled={!prev.entry}
-                            className={`aspect-square flex items-center justify-center rounded-lg text-xs font-black border transition-all opacity-50 ${prev.entry ? "cursor-pointer" : "cursor-help"} ${prevStyles}`}
+                            className={`aspect-square flex items-center justify-center rounded-lg text-xs font-semibold border transition-all opacity-50 ${prev.entry ? "cursor-pointer" : "cursor-help"} ${prevStyles}`}
                           >
                             {prev.dayNum}
                           </button>
                         </TooltipTrigger>
                         <TooltipContent>
-                          <p className="font-bold text-xs uppercase tracking-wider">
+                          <p className="font-semibold text-xs">
                             {prev.date.toLocaleDateString()} &bull;{" "}
                             {prev.status}
                           </p>
@@ -768,7 +761,7 @@ export function TimesheetPageClient() {
                           <button
                             type="button"
                             onClick={() => openEntry(day.entry)}
-                            className={`aspect-square flex items-center justify-center rounded-lg text-xs font-black border transition-all ${
+                            className={`aspect-square flex items-center justify-center rounded-lg text-xs font-semibold border transition-all ${
                               isCalendarDisabled
                                 ? "cursor-not-allowed opacity-40"
                                 : day.entry
@@ -780,7 +773,7 @@ export function TimesheetPageClient() {
                           </button>
                         </TooltipTrigger>
                         <TooltipContent>
-                          <p className="font-bold text-xs uppercase tracking-wider">
+                          <p className="font-semibold text-xs">
                             {day.date.toLocaleDateString()} &bull; {day.status}
                             {day.entry ? " · click to view" : ""}
                           </p>
@@ -792,15 +785,15 @@ export function TimesheetPageClient() {
               </TooltipProvider>
 
               <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1">
-                <div className="flex items-center gap-1.5 text-[9px] font-black uppercase tracking-widest text-muted-foreground">
+                <div className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
                   <div className="w-2 h-2 rounded-full bg-success/40 border border-success" />{" "}
                   Submitted
                 </div>
-                <div className="flex items-center gap-1.5 text-[9px] font-black uppercase tracking-widest text-muted-foreground">
+                <div className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
                   <div className="w-2 h-2 rounded-full bg-destructive/40 border border-destructive" />{" "}
                   Missed
                 </div>
-                <div className="flex items-center gap-1.5 text-[9px] font-black uppercase tracking-widest text-muted-foreground">
+                <div className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
                   <div className="w-2 h-2 rounded-full bg-brand-blue/40 border-2 border-brand-blue" />{" "}
                   Today
                 </div>

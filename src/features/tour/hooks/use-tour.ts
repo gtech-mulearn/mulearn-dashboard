@@ -27,6 +27,7 @@ import { useCompanyProfile } from "@/features/company-jobs/hooks";
 import { useMentorApplicationStatus } from "@/features/mentor/onboarding/hooks/use-onboarding";
 import { useFilteredNav } from "@/hooks/use-filtered-nav";
 import { usePermissions } from "@/hooks/use-permissions";
+import { getRoleHomePath } from "@/lib/auth";
 import { ROLES } from "@/lib/auth/roles";
 import { recordTourOutcome } from "../actions";
 import { PAGE_TOURS_SKIP_KEY, TOUR_VERSIONS } from "../constants";
@@ -196,7 +197,14 @@ export function useTour({ state, setState, blocked = false }: UseTourOptions) {
 
   useEffect(() => {
     if (!tourKey || hasLaunchedRef.current || !user) return;
-    if (pathname !== TOUR_HOME_ROUTE[tourKey]) return;
+    // Starts on `/dashboard` or wherever login lands this role (intern,
+    // campus, zonal and district users never see `/dashboard` first).
+    if (
+      pathname !== TOUR_HOME_ROUTE[tourKey] &&
+      pathname !== getRoleHomePath(user.roles)
+    ) {
+      return;
+    }
     if (blocked) return;
     // Radix primitives (used throughout this codebase) set this attribute.
     if (document.querySelector('[role="dialog"][data-state="open"]')) return;
@@ -319,30 +327,48 @@ export function usePageTour({
     const dismissed = state[PAGE_TOURS_SKIP_KEY];
     if (dismissed && dismissed.version >= config.version) return;
 
-    const resolvedSteps = buildSteps(config.steps, ctx).filter((s) => {
-      if (s.centered) return true;
-      const selector = s.navId ?? s.elementId;
-      return (
-        !!selector && !!document.querySelector(`[data-tour-id="${selector}"]`)
-      );
-    });
-    if (resolvedSteps.length === 0) return;
+    const allowedSteps = buildSteps(config.steps, ctx);
+    const wantsTargets = allowedSteps.some((s) => !s.centered);
+    let attempts = 0;
+    let timer: ReturnType<typeof setTimeout> | undefined;
 
-    launchedForPathRef.current = pathname;
-    launchDriver(resolvedSteps, {
-      onSkip: () =>
-        void commitOutcome(
-          PAGE_TOURS_SKIP_KEY,
-          latestPageTourVersion(),
-          "skipped",
-        ),
-      onComplete: () =>
-        void commitOutcome(
-          PAGE_TOURS_SKIP_KEY,
-          latestPageTourVersion(),
-          "completed",
-        ),
-    });
+    // Pages that show a spinner while loading render their targets late; wait
+    // for them (up to ~5s) instead of launching with only the centered intro.
+    const tryLaunch = () => {
+      if (isAnyTourActive()) return;
+      const resolvedSteps = allowedSteps.filter((s) => {
+        if (s.centered) return true;
+        const selector = s.navId ?? s.elementId;
+        return (
+          !!selector && !!document.querySelector(`[data-tour-id="${selector}"]`)
+        );
+      });
+      const hasTargets = resolvedSteps.some((s) => !s.centered);
+      if (wantsTargets && !hasTargets && attempts < 10) {
+        attempts += 1;
+        timer = setTimeout(tryLaunch, 500);
+        return;
+      }
+      if (resolvedSteps.length === 0) return;
+
+      launchedForPathRef.current = pathname;
+      launchDriver(resolvedSteps, {
+        onSkip: () =>
+          void commitOutcome(
+            PAGE_TOURS_SKIP_KEY,
+            latestPageTourVersion(),
+            "skipped",
+          ),
+        onComplete: () =>
+          void commitOutcome(
+            PAGE_TOURS_SKIP_KEY,
+            latestPageTourVersion(),
+            "completed",
+          ),
+      });
+    };
+    tryLaunch();
+    return () => clearTimeout(timer);
   }, [pathname, user, ctx, state, blocked, commitOutcome]);
 }
 

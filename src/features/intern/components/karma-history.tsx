@@ -24,8 +24,8 @@ const COLUMN_ORDER = [
     isSortable: false,
     wrap: (title: string, _id: string, row: { hashtag?: unknown }) => (
       <>
-        <p className="text-sm font-bold text-foreground">{title}</p>
-        <p className="text-[11px] font-mono text-brand-blue break-all">
+        <p className="text-sm font-semibold text-foreground">{title}</p>
+        <p className="text-xs font-mono text-brand-blue break-all">
           {String(row.hashtag ?? "")}
         </p>
       </>
@@ -54,9 +54,7 @@ export function KarmaHistory() {
 
   return (
     <section className="space-y-4">
-      <h3 className="text-xl font-black tracking-tight text-foreground uppercase">
-        Karma History
-      </h3>
+      <h3 className="text-xl font-semibold text-foreground">Karma History</h3>
       {isError && !data ? (
         <QueryErrorState
           title="Could not load karma history."

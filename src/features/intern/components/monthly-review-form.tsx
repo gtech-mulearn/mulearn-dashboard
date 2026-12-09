@@ -129,7 +129,7 @@ function ReviewSummary({ review }: { review: TMonthlyReview }) {
   ];
   return (
     <div className="space-y-4 text-sm">
-      <div className="flex flex-wrap gap-4 text-[10px] font-black uppercase tracking-widest text-muted-foreground">
+      <div className="flex flex-wrap gap-4 text-xs font-medium text-muted-foreground">
         <span>Team: {review.team?.name || "-"}</span>
         <span>Leave days: {review.leave_days}</span>
         {remarks?.rating ? <span>Rating: {remarks.rating} / 5</span> : null}
@@ -146,9 +146,7 @@ function ReviewSummary({ review }: { review: TMonthlyReview }) {
         .filter(([, value]) => value)
         .map(([label, value]) => (
           <div key={label} className="space-y-1">
-            <p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">
-              {label}
-            </p>
+            <p className="text-xs font-medium text-muted-foreground">{label}</p>
             <p className="text-xs text-foreground leading-relaxed break-words">
               {value}
             </p>
@@ -156,7 +154,7 @@ function ReviewSummary({ review }: { review: TMonthlyReview }) {
         ))}
       {review.review_note && (
         <div className="space-y-1 pt-2 border-t border-border/20">
-          <p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">
+          <p className="text-xs font-medium text-muted-foreground">
             Reviewer Note
           </p>
           <p className="text-xs text-foreground leading-relaxed break-words">
@@ -262,7 +260,7 @@ export function MonthlyReviewForm({ onSuccess }: MonthlyReviewFormProps) {
       <div className="space-y-6">
         <Card className="border-border/40 bg-card/30 backdrop-blur-md shadow-2xl py-4 md:py-6">
           <CardHeader className="px-4 md:px-6">
-            <CardTitle className="text-xl md:text-2xl font-black uppercase tracking-tighter flex items-center gap-2">
+            <CardTitle className="text-xl font-semibold flex items-center gap-2">
               <CalendarClock className="w-5 h-5 text-brand-blue" />
               Submission window closed
             </CardTitle>
@@ -282,7 +280,7 @@ export function MonthlyReviewForm({ onSuccess }: MonthlyReviewFormProps) {
         {current?.window && (
           <Card className="border-border/40 bg-card/30 backdrop-blur-md shadow-xl py-4 md:py-6">
             <CardHeader className="px-4 md:px-6">
-              <CardTitle className="text-base font-black uppercase tracking-tight">
+              <CardTitle className="text-base font-semibold">
                 Last review · {formatReviewMonth(current.window)}
               </CardTitle>
             </CardHeader>
@@ -311,7 +309,7 @@ export function MonthlyReviewForm({ onSuccess }: MonthlyReviewFormProps) {
           <Alert className="bg-success/10 text-success border-success/20 py-4 md:py-6 px-4 md:px-6 rounded-xl">
             <CheckCircle2 className="h-6 w-6" />
             <div className="ml-2">
-              <AlertTitle className="text-base md:text-lg font-black uppercase tracking-tight">
+              <AlertTitle className="text-base font-semibold">
                 {formatReviewMonth(prefill)} review approved
               </AlertTitle>
               <AlertDescription className="font-bold opacity-95 text-xs md:text-sm mt-1">
@@ -340,7 +338,7 @@ export function MonthlyReviewForm({ onSuccess }: MonthlyReviewFormProps) {
       name={name}
       render={({ field }) => (
         <FormItem>
-          <FormLabel className="text-[10px] font-black uppercase tracking-[0.2em] text-muted-foreground">
+          <FormLabel className="text-xs font-medium text-muted-foreground">
             {label}
           </FormLabel>
           <FormControl>
@@ -363,7 +361,7 @@ export function MonthlyReviewForm({ onSuccess }: MonthlyReviewFormProps) {
       {isRejected && (
         <Alert className="bg-destructive/10 text-destructive border-destructive/30">
           <XCircle className="h-4 w-4" />
-          <AlertTitle className="font-black uppercase tracking-tight">
+          <AlertTitle className="font-semibold">
             Your review was rejected
           </AlertTitle>
           <AlertDescription className="font-bold text-xs">
@@ -379,10 +377,10 @@ export function MonthlyReviewForm({ onSuccess }: MonthlyReviewFormProps) {
           <Target className="w-64 h-64 text-primary" />
         </div>
         <CardHeader className="border-b border-border/20 bg-muted/20 px-4 md:px-6">
-          <CardTitle className="text-2xl md:text-3xl font-black uppercase tracking-tighter">
+          <CardTitle className="text-2xl font-bold">
             {isPendingEdit ? "Update Review" : "Monthly Review"}
           </CardTitle>
-          <CardDescription className="font-bold text-muted-foreground/60 uppercase text-[10px] tracking-widest mt-1">
+          <CardDescription className="text-xs text-muted-foreground mt-1">
             {formatReviewMonth(prefill)} · open until{" "}
             {formatDateOnly(prefill.closes_on)} (IST)
           </CardDescription>
@@ -405,7 +403,7 @@ export function MonthlyReviewForm({ onSuccess }: MonthlyReviewFormProps) {
                   ["Leave days so far", String(prefill.leave_days)],
                 ].map(([label, value]) => (
                   <div key={label} className="space-y-1 min-w-0">
-                    <p className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">
+                    <p className="text-xs font-medium text-muted-foreground">
                       {label}
                     </p>
                     <p className="text-sm font-bold text-foreground truncate">
@@ -417,7 +415,7 @@ export function MonthlyReviewForm({ onSuccess }: MonthlyReviewFormProps) {
 
               {/* Tasks this month (read-only) */}
               <div className="space-y-2">
-                <p className="text-[10px] font-black uppercase tracking-[0.2em] text-muted-foreground flex items-center gap-2">
+                <p className="text-xs font-medium text-muted-foreground flex items-center gap-2">
                   <ListChecks className="w-3 h-3" />
                   Tasks this month
                 </p>
@@ -435,16 +433,15 @@ export function MonthlyReviewForm({ onSuccess }: MonthlyReviewFormProps) {
                         <span className="text-xs font-bold text-foreground truncate">
                           {t.title}
                         </span>
-                        <span className="text-[9px] font-black uppercase tracking-wider text-brand-blue shrink-0">
+                        <span className="text-xs font-semibold text-brand-blue shrink-0">
                           {formatTaskStatus(t.status)}
                         </span>
                       </li>
                     ))}
                   </ul>
                 )}
-                <p className="text-[10px] font-bold text-muted-foreground/70">
-                  Completed / waiting-for-review tasks are attached
-                  automatically.
+                <p className="text-xs text-muted-foreground">
+                  Completed / in-review tasks are attached automatically.
                 </p>
               </div>
 
@@ -453,7 +450,7 @@ export function MonthlyReviewForm({ onSuccess }: MonthlyReviewFormProps) {
                 name="rating"
                 render={({ field }) => (
                   <FormItem className="md:w-1/2">
-                    <FormLabel className="text-[10px] font-black uppercase tracking-[0.2em] text-muted-foreground">
+                    <FormLabel className="text-xs font-medium text-muted-foreground">
                       Monthly Rating (1-5)
                     </FormLabel>
                     <Select
@@ -518,7 +515,7 @@ export function MonthlyReviewForm({ onSuccess }: MonthlyReviewFormProps) {
                 name="monthlyReview"
                 render={({ field }) => (
                   <FormItem>
-                    <FormLabel className="text-[10px] font-black uppercase tracking-[0.2em] text-muted-foreground">
+                    <FormLabel className="text-xs font-medium text-muted-foreground">
                       Monthly Review
                     </FormLabel>
                     <FormControl>
@@ -530,7 +527,7 @@ export function MonthlyReviewForm({ onSuccess }: MonthlyReviewFormProps) {
                         className="min-h-[140px] bg-background/50 border-border/50 font-bold focus:ring-brand-blue/30 rounded-md p-4 resize-none"
                       />
                     </FormControl>
-                    <FormDescription className="text-[10px] font-bold text-muted-foreground/60">
+                    <FormDescription className="text-xs text-muted-foreground">
                       Optional if you filled in learnings, challenges or next
                       month's plan.
                     </FormDescription>
