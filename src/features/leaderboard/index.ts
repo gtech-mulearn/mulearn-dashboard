@@ -10,7 +10,9 @@
 // API functions (for direct use if needed)
 export {
   fetchCampusLeaderboard,
+  fetchCampusLeaderboardPage,
   fetchStudentLeaderboard,
+  fetchStudentLeaderboardPage,
 } from "./api";
 
 // Components
@@ -28,6 +30,8 @@ export { useLeaderboard } from "./hooks";
 export type {
   CollegeLeaderboardEntry,
   CollegeLeaderboardResponse,
+  LeaderboardPage,
+  LeaderboardPagination,
   StudentLeaderboardEntry,
   StudentLeaderboardResponse,
 } from "./schemas";
@@ -35,8 +39,10 @@ export type {
 export {
   ApiResponseSchema,
   CollegeLeaderboardEntrySchema,
+  CollegeLeaderboardPageResponseSchema,
   CollegeLeaderboardResponseSchema,
   StudentLeaderboardEntrySchema,
+  StudentLeaderboardPageResponseSchema,
   StudentLeaderboardResponseSchema,
 } from "./schemas";
 
