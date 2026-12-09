@@ -92,7 +92,7 @@ export function TeamsPageClient() {
     setEditing(team);
   };
 
-  const handleSave = (e: React.FormEvent) => {
+  const handleSave = (e: React.SyntheticEvent) => {
     e.preventDefault();
     if (!editing) return;
     const done = { onSuccess: () => setEditing(null) };
@@ -130,7 +130,7 @@ export function TeamsPageClient() {
     <div className="max-w-7xl mx-auto space-y-8">
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
         <div>
-          <h2 className="text-4xl font-black tracking-tighter text-foreground uppercase flex items-center gap-3">
+          <h2 className="text-2xl font-bold text-foreground flex items-center gap-3">
             <Users className="w-10 h-10 text-brand-blue" />
             Teams
           </h2>
@@ -144,7 +144,7 @@ export function TeamsPageClient() {
           <Button
             size="lg"
             onClick={() => openEditor("new")}
-            className="gap-2 text-xs tracking-widest shadow-lg"
+            className="gap-2 text-xs shadow-lg"
           >
             <Plus className="w-4 h-4" /> New Team
           </Button>
@@ -171,16 +171,12 @@ export function TeamsPageClient() {
             setPage(1);
           }}
         >
-          <SelectTrigger className="w-40 h-10 bg-background/50 font-bold text-xs uppercase">
+          <SelectTrigger className="w-40 h-10 bg-background/50 font-medium text-xs">
             <SelectValue />
           </SelectTrigger>
           <SelectContent position="popper">
             {Object.entries(SORTS).map(([value, label]) => (
-              <SelectItem
-                key={value}
-                value={value}
-                className="font-bold text-xs uppercase"
-              >
+              <SelectItem key={value} value={value} className="text-xs">
                 Sort: {label}
               </SelectItem>
             ))}
@@ -223,7 +219,7 @@ export function TeamsPageClient() {
             >
               <div className="flex items-start justify-between gap-3">
                 <div className="min-w-0">
-                  <p className="font-black text-foreground uppercase tracking-tight truncate">
+                  <p className="font-semibold text-foreground truncate">
                     {team.name}
                   </p>
                   <div className="flex items-center gap-2 mt-1">
@@ -278,7 +274,7 @@ export function TeamsPageClient() {
                 {team.description || "No description."}
               </p>
 
-              <div className="flex items-center gap-4 text-xs font-bold text-muted-foreground">
+              <div className="flex items-center gap-4 text-xs font-medium text-muted-foreground">
                 <span>{team.active_member_count} active</span>
                 <span>{team.member_count} total</span>
               </div>
@@ -289,7 +285,7 @@ export function TeamsPageClient() {
                     <Badge
                       key={lead.muid}
                       variant="outline"
-                      className="gap-1 text-[10px] text-warning border-warning/30"
+                      className="gap-1 text-xs text-warning border-warning/30"
                       title={lead.muid}
                     >
                       <Crown className="w-3 h-3" /> {lead.full_name}
@@ -318,7 +314,7 @@ export function TeamsPageClient() {
       <Dialog open={!!editing} onOpenChange={(o) => !o && setEditing(null)}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle className="font-black uppercase tracking-widest">
+            <DialogTitle className="font-semibold">
               {editing === "new" ? "New Team" : "Edit Team"}
             </DialogTitle>
             <DialogDescription>

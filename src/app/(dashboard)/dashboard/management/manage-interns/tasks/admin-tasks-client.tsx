@@ -21,8 +21,10 @@ import { Label } from "@/components/ui/label";
 import { Spinner } from "@/components/ui/spinner";
 import type { TInternTask, TUpdateTaskPayload } from "@/features/intern";
 import {
+  formatTaskStatus,
   getComplexityColor,
   getHashtagError,
+  getHashtagPrefix,
   normalizeHashtag,
   TeamBadge,
   TeamFilterSelect,
@@ -254,17 +256,14 @@ export function AdminTasksPageClient() {
           return (
             <div className="flex flex-col">
               <span
-                className="font-bold text-foreground uppercase tracking-tight text-sm truncate max-w-[150px]"
+                className="font-semibold text-foreground text-sm truncate max-w-[150px]"
                 title={task.title}
               >
                 {task.title}
               </span>
-              <span className="text-[10px] text-muted-foreground font-black uppercase tracking-widest leading-none mt-1 line-clamp-1">
-                {task.description}
-              </span>
               {task.hashtag && (
                 <span
-                  className="text-[10px] font-mono text-brand-blue mt-1 truncate max-w-[150px]"
+                  className="text-xs font-mono text-brand-blue mt-1 truncate max-w-[150px]"
                   title={task.hashtag}
                 >
                   {task.hashtag}
@@ -276,13 +275,13 @@ export function AdminTasksPageClient() {
           return (
             <div className="flex flex-col">
               <span
-                className="font-bold text-foreground uppercase tracking-tight text-sm truncate max-w-[200px]"
+                className="font-semibold text-foreground text-sm truncate max-w-[200px]"
                 title={task.assigned_to_name ?? task.assigned_to}
               >
                 {task.assigned_to_name ?? task.assigned_to}
               </span>
               {task.assigned_to_muid && (
-                <span className="text-[10px] text-muted-foreground font-black uppercase tracking-widest leading-none mt-1">
+                <span className="text-xs text-muted-foreground font-medium leading-none mt-1">
                   {task.assigned_to_muid}
                 </span>
               )}
@@ -293,7 +292,7 @@ export function AdminTasksPageClient() {
         case "complexity":
           return (
             <div
-              className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs transition-colors focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 font-bold uppercase tracking-wider ${getComplexityColor(task.complexity)}`}
+              className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs transition-colors focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 font-semibold ${getComplexityColor(task.complexity)}`}
             >
               {task.complexity}
             </div>
@@ -318,7 +317,7 @@ export function AdminTasksPageClient() {
                         : "text-foreground border-border"
                 }`}
               >
-                {task.status.replace(/_/g, " ")}
+                {formatTaskStatus(task.status)}
               </div>
             </div>
           );
@@ -406,18 +405,22 @@ export function AdminTasksPageClient() {
   );
 
   // ── Create task ───────────────────────────────────────────
-  const handleCreate = (e: React.FormEvent) => {
+  const handleCreate = (e: React.SyntheticEvent) => {
     e.preventDefault();
     if (
       !form.title ||
       !form.description ||
       !form.category ||
-      !form.assigned_to
+      !form.assigned_to ||
+      !form.deadline
     ) {
       toast.error("Please fill in all required fields.");
       return;
     }
-    const hashtag = normalizeHashtag(form.hashtag);
+    // Create dialog holds only the slug; the team prefix is fixed in the UI.
+    const hashtag = normalizeHashtag(
+      getHashtagPrefix(form.teamCode) + form.hashtag.trim(),
+    );
     const hashtagError = getHashtagError(hashtag, form.teamCode);
     if (hashtagError) {
       toast.error(hashtagError);
@@ -431,7 +434,7 @@ export function AdminTasksPageClient() {
         hashtag,
         complexity: form.complexity,
         assigned_to: form.assigned_to,
-        deadline: form.deadline || undefined,
+        deadline: form.deadline,
       },
       {
         onSuccess: () => {
@@ -444,11 +447,18 @@ export function AdminTasksPageClient() {
   };
 
   // ── Update task ───────────────────────────────────────────
-  const handleUpdate = (e: React.FormEvent) => {
+  const handleUpdate = (e: React.SyntheticEvent) => {
     e.preventDefault();
     if (!editTask) return;
     // Sent only when changed; the server checks it against the assignee's team.
     const hashtag = normalizeHashtag(form.hashtag);
+    if (hashtag && hashtag !== editTask.hashtag) {
+      const hashtagError = getHashtagError(hashtag, editTask.team?.code);
+      if (hashtagError) {
+        toast.error(hashtagError);
+        return;
+      }
+    }
     updateMutation.mutate(
       {
         hashtag: hashtag && hashtag !== editTask.hashtag ? hashtag : undefined,
@@ -496,7 +506,7 @@ export function AdminTasksPageClient() {
       {/* Header */}
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
         <div>
-          <h2 className="text-4xl font-black tracking-tighter text-foreground uppercase">
+          <h2 className="text-2xl font-bold text-foreground">
             Task Management
           </h2>
           <p className="text-muted-foreground mt-1 font-medium italic">
@@ -510,7 +520,7 @@ export function AdminTasksPageClient() {
             setAssigneeQuery("");
             setCreateOpen(true);
           }}
-          className="gap-2 text-xs tracking-widest shadow-lg"
+          className="gap-2 text-xs shadow-lg"
         >
           <Plus className="w-4 h-4" />
           Assign New Task
@@ -538,7 +548,7 @@ export function AdminTasksPageClient() {
               setTeamFilter(value);
               setPage(1);
             }}
-            className="w-48 h-10 bg-background/50 border-border/50 font-bold text-xs uppercase"
+            className="w-48 h-10 bg-background/50 border-border/50 font-medium text-xs"
           />
           <div className="flex items-center gap-2">
             <Checkbox
@@ -572,19 +582,19 @@ export function AdminTasksPageClient() {
           perPage={perPage}
           columnOrder={columnOrder}
           id={["id"]}
-          slNoCellClassName="font-black text-muted-foreground/40"
+          slNoCellClassName="font-semibold text-muted-foreground/40"
           customCellRender={customCellRender}
           customActionRender={customActionRender}
         >
           <thead>
             <tr>
-              <th className="border-b border-border px-3.5 py-3 text-left text-sm font-bold uppercase tracking-wider w-16 bg-muted/20 h-12 font-black text-[9px] tracking-[0.3em]">
+              <th className="border-b border-border px-3.5 py-3 text-left text-xs font-semibold w-16 bg-muted/20 h-12">
                 Sl.no
               </th>
               {columnOrder.map((col) => (
                 <th
                   key={col.column}
-                  className={`border-b border-border px-3.5 py-3 text-left text-sm font-bold tracking-wider bg-muted/20 h-12 font-black uppercase text-[9px] tracking-[0.3em] ${
+                  className={`border-b border-border px-3.5 py-3 text-left text-xs font-semibold bg-muted/20 h-12 ${
                     col.isSortable
                       ? "cursor-pointer select-none hover:bg-muted/10 transition-colors"
                       : ""
@@ -609,7 +619,7 @@ export function AdminTasksPageClient() {
                   </div>
                 </th>
               ))}
-              <th className="border-b border-border px-3.5 py-3 text-center text-sm font-bold tracking-wider w-32 bg-muted/20 h-12 font-black uppercase text-[9px] tracking-[0.3em]">
+              <th className="border-b border-border px-3.5 py-3 text-center text-xs font-semibold w-32 bg-muted/20 h-12">
                 Action
               </th>
             </tr>

@@ -7,7 +7,7 @@ import { Card, CardContent } from "@/components/ui/card";
 export function ActiveQuests() {
   return (
     <div className="space-y-4">
-      <h3 className="text-lg font-black uppercase tracking-widest flex items-center gap-2">
+      <h3 className="text-lg font-semibold flex items-center gap-2">
         <Zap className="w-5 h-5 text-warning fill-warning" />
         Activites
       </h3>
@@ -19,7 +19,7 @@ export function ActiveQuests() {
                 <Calendar className="w-8 h-8 text-brand-blue" />
               </div>
               <div>
-                <h4 className="font-black text-lg group-hover:text-brand-blue transition-colors uppercase tracking-tight">
+                <h4 className="font-semibold text-lg group-hover:text-brand-blue transition-colors">
                   Daily Timesheet
                 </h4>
                 <p className="text-xs text-muted-foreground mt-1 font-medium">
@@ -37,7 +37,7 @@ export function ActiveQuests() {
                 <CheckCircle2 className="w-8 h-8 text-success" />
               </div>
               <div>
-                <h4 className="font-black text-lg group-hover:text-success transition-colors uppercase tracking-tight">
+                <h4 className="font-semibold text-lg group-hover:text-success transition-colors">
                   Task Tracker
                 </h4>
                 <p className="text-xs text-muted-foreground mt-1 font-medium">
@@ -55,7 +55,7 @@ export function ActiveQuests() {
                 <LineChart className="w-8 h-8 text-brand-purple" />
               </div>
               <div>
-                <h4 className="font-black text-lg group-hover:text-brand-purple transition-colors uppercase tracking-tight">
+                <h4 className="font-semibold text-lg group-hover:text-brand-purple transition-colors">
                   Monthly Review
                 </h4>
                 <p className="text-xs text-muted-foreground mt-1 font-medium">
@@ -77,7 +77,7 @@ export function ActiveQuests() {
                 <BookOpen className="w-8 h-8 text-warning" />
               </div>
               <div>
-                <h4 className="font-black text-lg group-hover:text-warning transition-colors uppercase tracking-tight">
+                <h4 className="font-semibold text-lg group-hover:text-warning transition-colors">
                   Playbook
                 </h4>
                 <p className="text-xs text-muted-foreground mt-1 font-medium">

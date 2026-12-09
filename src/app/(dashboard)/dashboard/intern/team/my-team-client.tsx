@@ -37,7 +37,7 @@ export function MyTeamPageClient() {
               <ArrowLeft className="w-4 h-4" /> Back
             </Button>
           </Link>
-          <h2 className="text-4xl font-black tracking-tighter text-foreground uppercase flex items-center gap-3">
+          <h2 className="text-2xl font-bold text-foreground flex items-center gap-3">
             <Users className="w-10 h-10 text-brand-blue" />
             {data?.team ? data.team.name : "My Team"}
           </h2>
@@ -48,7 +48,7 @@ export function MyTeamPageClient() {
           )}
         </div>
         {pagination?.count !== undefined && (
-          <p className="text-sm font-bold text-muted-foreground">
+          <p className="text-sm text-muted-foreground">
             {pagination.count} member{pagination.count === 1 ? "" : "s"}
           </p>
         )}
@@ -63,7 +63,7 @@ export function MyTeamPageClient() {
             setSearch(e.target.value);
             setPage(1);
           }}
-          className="pl-12 h-12 bg-card/40 border-border/40 font-bold max-w-xl"
+          className="pl-12 h-12 bg-card/40 border-border/40 font-medium max-w-xl"
         />
       </div>
 
@@ -97,7 +97,7 @@ export function MyTeamPageClient() {
                 </AvatarFallback>
               </Avatar>
               <div className="min-w-0 flex-1">
-                <p className="font-bold text-foreground truncate">
+                <p className="font-semibold text-foreground truncate">
                   {m.full_name}
                 </p>
                 <p className="font-mono text-xs text-muted-foreground">

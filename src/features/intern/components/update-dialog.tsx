@@ -94,7 +94,7 @@ export function UpdateDialog({
     (statusChanged || leadChanged || endChanged) &&
     (!statusChanged || reason.trim().length > 0);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = (e: React.SyntheticEvent) => {
     e.preventDefault();
     if (!canSave) return;
     updateMutation.mutate(payload, { onSuccess: () => onOpenChange(false) });
@@ -104,7 +104,7 @@ export function UpdateDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="bg-card/95 backdrop-blur-xl border-border/60 w-full max-w-[calc(100%-2rem)] sm:max-w-md p-4 sm:p-6 rounded-2xl max-h-[calc(100vh-2rem)] flex flex-col">
         <DialogHeader className="pr-8">
-          <DialogTitle className="text-xl font-black uppercase tracking-wider text-foreground">
+          <DialogTitle className="text-xl font-semibold text-foreground">
             Edit Intern
           </DialogTitle>
           <DialogDescription className="text-xs text-muted-foreground">
@@ -116,7 +116,7 @@ export function UpdateDialog({
         <form onSubmit={handleSubmit} className="flex flex-col min-h-0 w-full">
           <div className="space-y-5 pt-2 my-2 pr-1 overflow-y-auto w-full min-w-0 flex-1">
             <div className="space-y-2">
-              <Label className="text-[10px] font-black uppercase tracking-[0.2em] text-muted-foreground">
+              <Label className="text-xs font-medium text-muted-foreground">
                 Status
               </Label>
               {onLeave ? (
@@ -126,7 +126,7 @@ export function UpdateDialog({
               ) : (
                 <Select value={status} onValueChange={setStatus}>
                   <SelectTrigger
-                    className={`w-full h-10 font-bold uppercase text-xs border-border/40 bg-background/50 ${statusColorClass[status] ?? ""}`}
+                    className={`w-full h-10 font-medium text-xs border-border/40 bg-background/50 ${statusColorClass[status] ?? ""}`}
                   >
                     <SelectValue placeholder="Select Status" />
                   </SelectTrigger>
@@ -134,21 +134,18 @@ export function UpdateDialog({
                     position="popper"
                     className="bg-card/95 backdrop-blur-xl border-border/60"
                   >
-                    <SelectItem
-                      value="ACTIVE"
-                      className="font-bold uppercase text-xs text-success"
-                    >
+                    <SelectItem value="ACTIVE" className="text-xs text-success">
                       Active
                     </SelectItem>
                     <SelectItem
                       value="AT_RISK"
-                      className="font-bold uppercase text-xs text-warning"
+                      className="text-xs text-warning"
                     >
                       At Risk
                     </SelectItem>
                     <SelectItem
                       value="INACTIVE"
-                      className="font-bold uppercase text-xs text-muted-foreground"
+                      className="text-xs text-muted-foreground"
                     >
                       Inactive
                     </SelectItem>
@@ -156,7 +153,7 @@ export function UpdateDialog({
                 </Select>
               )}
               {intern.status_reason && (
-                <p className="text-[10px] text-muted-foreground">
+                <p className="text-xs text-muted-foreground">
                   Current reason: {intern.status_reason}
                 </p>
               )}
@@ -166,7 +163,7 @@ export function UpdateDialog({
               <div className="space-y-2">
                 <Label
                   htmlFor="update-intern-reason"
-                  className="text-[10px] font-black uppercase tracking-[0.2em] text-muted-foreground"
+                  className="text-xs font-medium text-muted-foreground"
                 >
                   Reason <span className="text-destructive">*</span>
                 </Label>
@@ -201,7 +198,7 @@ export function UpdateDialog({
             <div className="space-y-2">
               <Label
                 htmlFor="update-intern-end"
-                className="text-[10px] font-black uppercase tracking-[0.2em] text-muted-foreground"
+                className="text-xs font-medium text-muted-foreground"
               >
                 Planned end date
               </Label>
@@ -214,7 +211,7 @@ export function UpdateDialog({
                 className="h-10"
               />
               {!isAdmin && (
-                <p className="text-[10px] text-muted-foreground">
+                <p className="text-xs text-muted-foreground">
                   Leads can only extend the tenure.
                 </p>
               )}
@@ -227,7 +224,7 @@ export function UpdateDialog({
               variant="outline"
               onClick={() => onOpenChange(false)}
               disabled={updateMutation.isPending}
-              className="gap-2 text-[10px] tracking-widest h-10 shadow-lg"
+              className="gap-2 text-xs h-10 shadow-lg"
             >
               Cancel
             </Button>
@@ -235,7 +232,7 @@ export function UpdateDialog({
               type="submit"
               variant="default"
               disabled={!canSave || updateMutation.isPending}
-              className="gap-2 text-[10px] tracking-widest h-10 shadow-lg"
+              className="gap-2 text-xs h-10 shadow-lg"
             >
               {updateMutation.isPending ? "Saving..." : "Save Changes"}
             </Button>

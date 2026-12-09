@@ -15,10 +15,8 @@ import { formatDateOnly, formatTeam } from "../utils/intern-helpers";
 function Row({ label, value }: { label: string; value: React.ReactNode }) {
   return (
     <div className="flex justify-between gap-4 text-xs">
-      <span className="font-black uppercase tracking-wider text-muted-foreground text-[10px]">
-        {label}
-      </span>
-      <span className="font-bold text-foreground text-right">{value}</span>
+      <span className="font-medium text-muted-foreground text-xs">{label}</span>
+      <span className="font-semibold text-foreground text-right">{value}</span>
     </div>
   );
 }
@@ -40,7 +38,7 @@ export function InternDetailDialog({
     <Dialog open={!!userId} onOpenChange={(open) => !open && onClose()}>
       <DialogContent className="w-full max-w-[calc(100%-2rem)] sm:max-w-lg border-border/40 bg-card rounded-2xl">
         <DialogHeader>
-          <DialogTitle className="text-lg font-black uppercase tracking-widest">
+          <DialogTitle className="text-lg font-semibold">
             {data?.full_name ?? "Intern"}
           </DialogTitle>
           <DialogDescription className="text-xs">
@@ -55,7 +53,7 @@ export function InternDetailDialog({
         ) : (
           <div className="space-y-5 max-h-[60vh] overflow-y-auto pr-1">
             <section className="space-y-2 p-4 rounded-xl border border-border/40 bg-muted/10">
-              <h4 className="text-[10px] font-black uppercase tracking-[0.2em] text-brand-blue">
+              <h4 className="text-xs font-semibold text-brand-blue">
                 Current Team
               </h4>
               {current ? (
@@ -68,7 +66,7 @@ export function InternDetailDialog({
                   <Row
                     label="Status"
                     value={
-                      <Badge variant="outline" className="text-[10px]">
+                      <Badge variant="outline" className="text-xs">
                         {current.status.replaceAll("_", " ")}
                       </Badge>
                     }
@@ -92,7 +90,7 @@ export function InternDetailDialog({
             </section>
 
             <section className="space-y-2">
-              <h4 className="text-[10px] font-black uppercase tracking-[0.2em] text-muted-foreground">
+              <h4 className="text-xs font-semibold text-muted-foreground">
                 Previous Teams
               </h4>
               {data?.previous_teams.length ? (

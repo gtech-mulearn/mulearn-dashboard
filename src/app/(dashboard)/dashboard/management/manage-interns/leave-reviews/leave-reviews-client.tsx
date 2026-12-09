@@ -106,14 +106,14 @@ export function LeaveReviewsPageClient() {
       isSortable: false,
       wrap: (data: string, _id: string, row: Data) => (
         <div className="flex flex-col">
-          <span className="font-bold text-foreground uppercase tracking-tight text-sm">
+          <span className="font-semibold text-foreground text-sm">
             {String(
               data ||
                 (row as unknown as { full_name?: string }).full_name ||
                 "Unknown",
             )}
           </span>
-          <span className="text-[10px] text-muted-foreground font-black uppercase tracking-widest leading-none mt-1">
+          <span className="text-xs text-muted-foreground font-medium leading-none mt-1">
             {String(row.user_muid || row.muid || "")}
           </span>
         </div>
@@ -133,10 +133,7 @@ export function LeaveReviewsPageClient() {
       Label: "Leave Type",
       isSortable: false,
       wrap: (data: string) => (
-        <Badge
-          variant="outline"
-          className="font-bold uppercase text-muted-foreground/80 tracking-wider"
-        >
+        <Badge variant="outline" className="font-medium text-muted-foreground">
           {String(data)}
         </Badge>
       ),
@@ -249,7 +246,7 @@ export function LeaveReviewsPageClient() {
     <div className="max-w-7xl mx-auto space-y-8">
       <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
         <div>
-          <h2 className="text-4xl font-black tracking-tighter text-foreground uppercase flex items-center gap-3">
+          <h2 className="text-2xl font-bold text-foreground flex items-center gap-3">
             <Trophy className="w-10 h-10 text-warning" />
             Leave Reviews
           </h2>
@@ -284,7 +281,7 @@ export function LeaveReviewsPageClient() {
                 setTeamFilter(v);
                 setPage(1);
               }}
-              className="w-48 h-12 bg-card/40 border-border/40 font-black uppercase text-[10px] tracking-widest rounded-md"
+              className="w-48 h-12 bg-card/40 border-border/40 font-medium text-xs rounded-md"
             />
             <div className="flex items-center gap-2">
               <Checkbox
@@ -312,7 +309,7 @@ export function LeaveReviewsPageClient() {
                 }}
               >
                 <SelectTrigger
-                  className={`w-full h-12 bg-card/40 border-border/40 font-black uppercase text-[10px] tracking-widest rounded-md ${statusColorClass[statusFilter] ?? ""}`}
+                  className={`w-full h-12 bg-card/40 border-border/40 font-medium text-xs rounded-md ${statusColorClass[statusFilter] ?? ""}`}
                 >
                   <SelectValue placeholder="Pending" />
                 </SelectTrigger>
@@ -320,30 +317,24 @@ export function LeaveReviewsPageClient() {
                   position="popper"
                   className="bg-card font-bold border-border/60"
                 >
-                  <SelectItem value="ALL" className="uppercase text-[10px]">
+                  <SelectItem value="ALL" className="text-xs">
                     All Leaves
                   </SelectItem>
-                  <SelectItem
-                    value="PENDING"
-                    className="uppercase text-[10px] text-warning"
-                  >
+                  <SelectItem value="PENDING" className="text-xs text-warning">
                     Pending
                   </SelectItem>
-                  <SelectItem
-                    value="APPROVED"
-                    className="uppercase text-[10px] text-success"
-                  >
+                  <SelectItem value="APPROVED" className="text-xs text-success">
                     Approved
                   </SelectItem>
                   <SelectItem
                     value="REJECTED"
-                    className="uppercase text-[10px] text-destructive"
+                    className="text-xs text-destructive"
                   >
                     Rejected
                   </SelectItem>
                   <SelectItem
                     value="CANCELLED"
-                    className="uppercase text-[10px] text-muted-foreground"
+                    className="text-xs text-muted-foreground"
                   >
                     Cancelled
                   </SelectItem>
@@ -360,7 +351,7 @@ export function LeaveReviewsPageClient() {
           perPage={perPage}
           columnOrder={columnOrder}
           id={["id"]}
-          slNoCellClassName="font-black text-muted-foreground/40 w-16"
+          slNoCellClassName="font-semibold text-muted-foreground/40 w-16"
           customActionRender={(row) => (
             <Button
               size="sm"
@@ -370,7 +361,7 @@ export function LeaveReviewsPageClient() {
                 setReviewNote(row.review_note ? String(row.review_note) : "");
                 setIsReviewOpen(true);
               }}
-              className="rounded-md text-muted-foreground hover:bg-muted hover:text-foreground font-black uppercase text-[9px] tracking-widest px-3 h-7.5"
+              className="rounded-md text-muted-foreground hover:bg-muted hover:text-foreground font-semibold text-xs px-3 h-7.5"
             >
               {row.status === "PENDING" ? "Evaluate" : "View"}
             </Button>
@@ -378,13 +369,13 @@ export function LeaveReviewsPageClient() {
         >
           <thead>
             <tr>
-              <th className="border-b border-border px-3.5 py-3 text-left text-sm font-bold uppercase tracking-wider w-16 bg-muted/20 h-12 font-black text-[9px] tracking-[0.3em]">
+              <th className="border-b border-border px-3.5 py-3 text-left text-xs font-semibold w-16 bg-muted/20 h-12">
                 Sl.no
               </th>
               {columnOrder.map((col) => (
                 <th
                   key={col.column}
-                  className={`border-b border-border px-3.5 py-3 text-left text-sm font-bold tracking-wider bg-muted/20 h-12 font-black uppercase text-[9px] tracking-[0.3em] ${
+                  className={`border-b border-border px-3.5 py-3 text-left text-xs font-semibold bg-muted/20 h-12 ${
                     col.isSortable
                       ? "cursor-pointer select-none hover:bg-muted/10 transition-colors"
                       : ""
@@ -409,7 +400,7 @@ export function LeaveReviewsPageClient() {
                   </div>
                 </th>
               ))}
-              <th className="border-b border-border px-3.5 py-3 text-center text-sm font-bold tracking-wider w-32 bg-muted/20 h-12 font-black uppercase text-[9px] tracking-[0.3em]">
+              <th className="border-b border-border px-3.5 py-3 text-center text-xs font-semibold w-32 bg-muted/20 h-12">
                 Action
               </th>
             </tr>
@@ -438,7 +429,7 @@ export function LeaveReviewsPageClient() {
         onClose={handleCloseDialog}
       />
 
-      <div className="flex items-center justify-center gap-2 text-[10px] font-black uppercase tracking-[0.5em] text-muted-foreground/20 py-8">
+      <div className="flex items-center justify-center gap-2 text-xs font-medium text-muted-foreground/40 py-8">
         <Sparkles className="w-3 h-3" /> Evaluation Chamber{" "}
         <Sparkles className="w-3 h-3" />
       </div>

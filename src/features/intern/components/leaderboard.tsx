@@ -113,11 +113,11 @@ export function EliteLeaders() {
       <Card className="border-border/40 bg-card/40 backdrop-blur-md overflow-hidden pt-6">
         <CardHeader className="flex flex-row items-center justify-between pb-4">
           <div>
-            <CardTitle className="text-lg font-black uppercase tracking-widest flex items-center gap-2">
+            <CardTitle className="text-lg font-semibold flex items-center gap-2">
               <Trophy className="w-5 h-5 text-warning" />
               Top Interns
             </CardTitle>
-            <CardDescription className="text-xs font-bold uppercase text-muted-foreground/60 tracking-tight">
+            <CardDescription className="text-xs text-muted-foreground">
               All-time Hall of Fame
             </CardDescription>
           </div>
@@ -138,11 +138,11 @@ export function EliteLeaders() {
     <Card className="border-border/40 bg-card/40 backdrop-blur-md overflow-hidden pt-6">
       <CardHeader className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4">
         <div>
-          <CardTitle className="text-lg font-black uppercase tracking-widest flex items-center gap-2">
+          <CardTitle className="text-lg font-semibold flex items-center gap-2">
             <Trophy className="w-5 h-5 text-warning" />
             Top Interns
           </CardTitle>
-          <CardDescription className="text-xs font-bold uppercase text-muted-foreground/60 tracking-tight">
+          <CardDescription className="text-xs text-muted-foreground">
             All-time Hall of Fame
           </CardDescription>
         </div>
@@ -150,7 +150,7 @@ export function EliteLeaders() {
           <Button
             size="sm"
             variant="outline"
-            className="gap-2 text-[10px] tracking-widest h-10 shadow-lg"
+            className="gap-2 text-xs h-10 shadow-lg"
           >
             Full Board <ChevronRight className="w-4 h-4 ml-1" />
           </Button>
@@ -160,13 +160,13 @@ export function EliteLeaders() {
         <Table>
           <TableHeader>
             <TableRow className="bg-muted/10 border-b border-border/20 hover:bg-transparent">
-              <TableHead className="font-black uppercase text-[9px] tracking-[0.3em] w-12 text-center text-muted-foreground">
+              <TableHead className="font-semibold text-xsw-12 text-center text-muted-foreground">
                 Rank
               </TableHead>
-              <TableHead className="font-black uppercase text-[9px] tracking-[0.3em] text-muted-foreground">
+              <TableHead className="font-semibold text-xstext-muted-foreground">
                 Intern
               </TableHead>
-              <TableHead className="font-black uppercase text-[9px] tracking-[0.3em] text-right pr-6 text-muted-foreground w-24">
+              <TableHead className="font-semibold text-xstext-right pr-6 text-muted-foreground w-24">
                 Karma
               </TableHead>
             </TableRow>
@@ -187,7 +187,7 @@ export function EliteLeaders() {
                       : "odd:bg-muted/30 even:bg-transparent hover:bg-muted/20",
                   )}
                 >
-                  <TableCell className="font-black text-muted-foreground/60 text-xs text-center py-3">
+                  <TableCell className="font-semibold text-muted-foreground/60 text-xs text-center py-3">
                     {row.rank || index + 1}
                   </TableCell>
                   <TableCell className="py-3">
@@ -203,7 +203,7 @@ export function EliteLeaders() {
                       {isCurrentUser && (
                         <Badge
                           variant="outline"
-                          className="text-[9px] font-black tracking-wide h-4 px-1"
+                          className="text-xs font-semibold h-5 px-1.5"
                         >
                           YOU
                         </Badge>
@@ -222,7 +222,7 @@ export function EliteLeaders() {
               <TableRow>
                 <TableCell
                   colSpan={3}
-                  className="text-center py-8 text-xs text-muted-foreground italic uppercase tracking-wider"
+                  className="text-center py-8 text-sm text-muted-foreground italic"
                 >
                   No top interns yet
                 </TableCell>

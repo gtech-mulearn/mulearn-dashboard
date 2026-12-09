@@ -37,7 +37,7 @@ function Field({
 }) {
   return (
     <div className="flex flex-col gap-1">
-      <span className="text-[10px] font-black text-muted-foreground uppercase tracking-wider block">
+      <span className="text-xs font-medium text-muted-foreground block">
         {label}
       </span>
       {children}
@@ -59,7 +59,7 @@ function TextBlock({
   if (!value) return null;
   return (
     <div className="flex flex-col gap-1 border-t border-border/20 pt-3">
-      <span className="text-[10px] font-black text-muted-foreground uppercase tracking-wider flex items-center gap-1">
+      <span className="text-xs font-medium text-muted-foreground flex items-center gap-1">
         {icon}
         {label}
       </span>
@@ -81,7 +81,7 @@ function ReviewStatusBadge({ status }: { status: string }) {
     return (
       <Badge
         variant="outline"
-        className="gap-1.5 text-success border-success/30 font-bold uppercase text-xs"
+        className="gap-1.5 text-success border-success/30 font-semibold text-xs"
       >
         <CheckCircle2 className="w-3 h-3" /> Approved
       </Badge>
@@ -91,7 +91,7 @@ function ReviewStatusBadge({ status }: { status: string }) {
     return (
       <Badge
         variant="outline"
-        className="gap-1.5 text-destructive border-destructive/30 font-bold uppercase text-xs"
+        className="gap-1.5 text-destructive border-destructive/30 font-semibold text-xs"
       >
         <XCircle className="w-3 h-3" /> Rejected
       </Badge>
@@ -100,7 +100,7 @@ function ReviewStatusBadge({ status }: { status: string }) {
   return (
     <Badge
       variant="outline"
-      className="gap-1.5 text-warning border-warning/30 font-bold uppercase text-xs"
+      className="gap-1.5 text-warning border-warning/30 font-semibold text-xs"
     >
       Pending
     </Badge>
@@ -116,7 +116,7 @@ function ReviewedBy({
 }) {
   if (!reviewer && !at) return null;
   return (
-    <p className="text-[10px] text-muted-foreground">
+    <p className="text-xs text-muted-foreground">
       Reviewed
       {reviewer && ` by ${reviewer.full_name} (${reviewer.muid})`}
       {at && ` · ${new Date(at).toLocaleString()}`}
@@ -196,7 +196,7 @@ function DailyTimesheetDetails({
               >
                 <div className="flex items-center justify-between gap-2">
                   <span className="font-bold text-foreground">{t.title}</span>
-                  <span className="text-[9px] font-black uppercase tracking-wider text-brand-blue">
+                  <span className="text-xs font-semibold text-brand-blue">
                     {formatTaskStatus(t.status)}
                   </span>
                 </div>
@@ -214,7 +214,7 @@ function DailyTimesheetDetails({
       <TextBlock label="Edit Reason" value={timesheet.edit_reason} />
 
       <div className="space-y-2 pt-3 border-t border-border/20 flex flex-col gap-1">
-        <span className="text-[10px] font-black text-muted-foreground uppercase tracking-wider flex items-center justify-between">
+        <span className="text-xs font-medium text-muted-foreground flex items-center justify-between">
           Review Note
           <span className="tabular-nums">
             {reviewNote.length}/{REVIEW_NOTE_MAX}
@@ -263,7 +263,7 @@ function MonthlyReviewDetails({
 
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
         <Field label="Team">
-          <div className="inline-flex items-center rounded-full border border-border/40 px-2 py-0.5 text-foreground font-bold text-xs uppercase tracking-wider mt-1 w-fit">
+          <div className="inline-flex items-center rounded-full border border-border/40 px-2 py-0.5 text-foreground font-semibold text-xs mt-1 w-fit">
             {formatTeam(review.team)}
           </div>
         </Field>
@@ -281,7 +281,7 @@ function MonthlyReviewDetails({
 
       {remarks?.rating ? (
         <div className="flex flex-col gap-1 border-t border-border/20 pt-3">
-          <span className="text-[10px] font-black text-muted-foreground uppercase tracking-wider block">
+          <span className="text-xs font-medium text-muted-foreground block">
             Self Rating
           </span>
           <div className="flex items-center gap-1 mt-1">
@@ -304,7 +304,7 @@ function MonthlyReviewDetails({
 
       {review.monthly_review && (
         <div className="flex flex-col gap-1 border-t border-border/20 pt-3">
-          <span className="text-[10px] font-black text-muted-foreground uppercase tracking-wider block">
+          <span className="text-xs font-medium text-muted-foreground block">
             Monthly Summary
           </span>
           <div className="bg-muted/40 p-2.5 rounded-lg border border-border/20 max-h-40 overflow-y-auto leading-relaxed mt-1">
@@ -317,7 +317,7 @@ function MonthlyReviewDetails({
       )}
 
       <div className="flex flex-col gap-1 border-t border-border/20 pt-3">
-        <span className="text-[10px] font-black text-muted-foreground uppercase tracking-wider block">
+        <span className="text-xs font-medium text-muted-foreground block">
           Tasks Completed
         </span>
         {review.tasks_completed.length === 0 ? (
@@ -345,7 +345,7 @@ function MonthlyReviewDetails({
                     t.title
                   )}
                 </span>
-                <span className="flex items-center gap-2 text-[9px] font-black uppercase tracking-wider">
+                <span className="flex items-center gap-2 text-xs font-semibold">
                   <span className="text-muted-foreground">{t.complexity}</span>
                   <span className="text-brand-blue">
                     {formatTaskStatus(t.final_status)}
@@ -369,7 +369,7 @@ function MonthlyReviewDetails({
 
       {review.status === "PENDING" ? (
         <div className="space-y-2 pt-3 border-t border-border/20 flex flex-col gap-1">
-          <span className="text-[10px] font-black text-muted-foreground uppercase tracking-wider flex items-center justify-between">
+          <span className="text-xs font-medium text-muted-foreground flex items-center justify-between">
             Review Notes / Feedback
             <span className="tabular-nums">
               {reviewNote.length}/{REVIEW_NOTE_MAX}
@@ -386,7 +386,7 @@ function MonthlyReviewDetails({
       ) : (
         (review.review_note || review.reviewed_at) && (
           <div className="pt-3 border-t border-border/20 flex flex-col gap-1">
-            <span className="text-[10px] font-black text-muted-foreground uppercase tracking-wider block">
+            <span className="text-xs font-medium text-muted-foreground block">
               Council Review Note
             </span>
             {review.review_note && (
@@ -451,7 +451,7 @@ export function ReviewDetailDialog({
         }`}
       >
         <DialogHeader>
-          <DialogTitle className="text-xl font-black uppercase tracking-wider text-foreground">
+          <DialogTitle className="text-xl font-semibold text-foreground">
             {selectedMonthlyReview
               ? canReview
                 ? "Evaluate Monthly Review"
@@ -487,7 +487,7 @@ export function ReviewDetailDialog({
                 type="button"
                 variant="outline"
                 onClick={onClose}
-                className="gap-2 text-[10px] tracking-widest h-10 shadow-lg"
+                className="gap-2 text-xs h-10 shadow-lg"
               >
                 Close
               </Button>
@@ -497,7 +497,7 @@ export function ReviewDetailDialog({
                   onClick={() => handleReview("reject")}
                   disabled={reviewMutation.isPending}
                   variant="outline"
-                  className="border-destructive text-destructive hover:bg-destructive hover:text-white hover:border-destructive hover:bg-none gap-2 text-[10px] tracking-widest h-10 shadow-lg font-bold"
+                  className="border-destructive text-destructive hover:bg-destructive hover:text-white hover:border-destructive hover:bg-none gap-2 text-xs h-10 shadow-lg font-semibold"
                 >
                   Reject
                 </Button>
@@ -506,7 +506,7 @@ export function ReviewDetailDialog({
                   onClick={() => handleReview("approve")}
                   disabled={reviewMutation.isPending}
                   variant="outline"
-                  className="border-success text-success hover:bg-success hover:text-white hover:border-success hover:bg-none gap-2 text-[10px] tracking-widest h-10 shadow-lg font-bold"
+                  className="border-success text-success hover:bg-success hover:text-white hover:border-success hover:bg-none gap-2 text-xs h-10 shadow-lg font-semibold"
                 >
                   Approve
                 </Button>
@@ -518,7 +518,7 @@ export function ReviewDetailDialog({
                 type="button"
                 variant="outline"
                 onClick={onClose}
-                className="gap-2 text-[10px] tracking-widest h-10 shadow-lg"
+                className="gap-2 text-xs h-10 shadow-lg"
               >
                 Close
               </Button>
@@ -528,7 +528,7 @@ export function ReviewDetailDialog({
                   noteMutation.mutate(reviewNote.trim(), { onSuccess: onClose })
                 }
                 disabled={!canSaveNote || noteMutation.isPending}
-                className="gap-2 text-[10px] tracking-widest h-10 shadow-lg font-bold"
+                className="gap-2 text-xs h-10 shadow-lg font-semibold"
               >
                 Save Note
               </Button>
@@ -538,7 +538,7 @@ export function ReviewDetailDialog({
               type="button"
               variant="outline"
               onClick={onClose}
-              className="w-full gap-2 text-[10px] tracking-widest h-10 shadow-lg font-bold"
+              className="w-full gap-2 text-xs h-10 shadow-lg font-semibold"
             >
               Close
             </Button>

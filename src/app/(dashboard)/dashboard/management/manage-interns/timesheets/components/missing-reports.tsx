@@ -34,7 +34,7 @@ const PER_PAGE = 10;
 const inputClass =
   "h-12 bg-card/40 border-border/40 font-bold text-xs rounded-md";
 const selectClass =
-  "w-full sm:w-36 h-12 bg-card/40 border-border/40 font-black uppercase text-[10px] tracking-widest rounded-md";
+  "w-full sm:w-36 h-12 bg-card/40 border-border/40 font-medium text-xs rounded-md";
 
 function lastMonth(): { year: number; month: number } {
   const [y, m] = getISTDateString().split("-").map(Number);
@@ -48,10 +48,8 @@ const personColumns = [
     isSortable: false,
     wrap: (data: string, _id: string, row: Data) => (
       <div className="flex flex-col">
-        <span className="font-bold text-foreground uppercase tracking-tight text-sm">
-          {data}
-        </span>
-        <span className="text-[10px] text-muted-foreground font-black uppercase tracking-widest mt-1">
+        <span className="font-semibold text-foreground text-sm">{data}</span>
+        <span className="text-xs text-muted-foreground font-medium mt-1">
           {String(row.muid ?? "")}
         </span>
       </div>
@@ -70,7 +68,7 @@ const personColumns = [
     Label: "Status",
     isSortable: false,
     wrap: (data: string) => (
-      <Badge variant="outline" className="uppercase text-[10px]">
+      <Badge variant="outline" className="text-xs">
         {data.replaceAll("_", " ")}
       </Badge>
     ),
@@ -186,7 +184,7 @@ export function MissingReports() {
           size="sm"
           variant={isDaily ? "default" : "outline"}
           onClick={() => switchKind("DAILY")}
-          className="uppercase text-[10px] tracking-widest"
+          className="text-xs"
         >
           Timesheets
         </Button>
@@ -195,7 +193,7 @@ export function MissingReports() {
           size="sm"
           variant={!isDaily ? "default" : "outline"}
           onClick={() => switchKind("MONTHLY")}
-          className="uppercase text-[10px] tracking-widest"
+          className="text-xs"
         >
           Monthly Reviews
         </Button>
@@ -239,13 +237,13 @@ export function MissingReports() {
                 <SelectValue placeholder="Leave" />
               </SelectTrigger>
               <SelectContent position="popper" className="bg-card font-bold">
-                <SelectItem value="ALL" className="uppercase text-[10px]">
+                <SelectItem value="ALL" className="text-xs">
                   Everyone
                 </SelectItem>
-                <SelectItem value="false" className="uppercase text-[10px]">
+                <SelectItem value="false" className="text-xs">
                   Not on leave
                 </SelectItem>
-                <SelectItem value="true" className="uppercase text-[10px]">
+                <SelectItem value="true" className="text-xs">
                   On leave
                 </SelectItem>
               </SelectContent>
@@ -265,7 +263,7 @@ export function MissingReports() {
               </SelectTrigger>
               <SelectContent position="popper" className="bg-card font-bold">
                 {yearOptions.map((y) => (
-                  <SelectItem key={y} value={String(y)} className="text-[10px]">
+                  <SelectItem key={y} value={String(y)} className="text-xs">
                     {y}
                   </SelectItem>
                 ))}
@@ -283,11 +281,7 @@ export function MissingReports() {
               </SelectTrigger>
               <SelectContent position="popper" className="bg-card font-bold">
                 {Array.from({ length: 12 }, (_, i) => i + 1).map((m) => (
-                  <SelectItem
-                    key={m}
-                    value={String(m)}
-                    className="uppercase text-[10px]"
-                  >
+                  <SelectItem key={m} value={String(m)} className="text-xs">
                     {new Date(2000, m - 1, 1).toLocaleDateString(undefined, {
                       month: "long",
                     })}
@@ -337,7 +331,7 @@ export function MissingReports() {
         page={page}
         perPage={PER_PAGE}
         columnOrder={columns}
-        slNoCellClassName="font-black text-muted-foreground/40 w-16"
+        slNoCellClassName="font-semibold text-muted-foreground/40 w-16"
       >
         <THead columnOrder={columns} onIconClick={() => {}} action={false} />
         <div className="p-4 border-t border-border/20">
@@ -359,7 +353,7 @@ export function MissingReports() {
         <div className="space-y-1">
           <Label
             htmlFor="missing-export-from"
-            className="text-[10px] font-black uppercase tracking-widest"
+            className="text-xs font-semibold"
           >
             From
           </Label>
@@ -373,10 +367,7 @@ export function MissingReports() {
           />
         </div>
         <div className="space-y-1">
-          <Label
-            htmlFor="missing-export-to"
-            className="text-[10px] font-black uppercase tracking-widest"
-          >
+          <Label htmlFor="missing-export-to" className="text-xs font-semibold">
             To
           </Label>
           <Input
@@ -393,11 +384,11 @@ export function MissingReports() {
           variant="outline"
           onClick={handleExport}
           disabled={exportDaily.isPending || exportMonthly.isPending}
-          className="h-12 gap-2 uppercase text-[10px] tracking-widest font-black"
+          className="h-12 gap-2 text-xs font-semibold"
         >
           <Download className="w-4 h-4" /> Export CSV
         </Button>
-        <p className="text-[10px] text-muted-foreground sm:ml-2">
+        <p className="text-xs text-muted-foreground sm:ml-2">
           {isDaily
             ? "Up to 92 days. Empty range exports the selected date."
             : "Up to 24 months. Empty range exports the selected month."}

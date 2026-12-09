@@ -44,9 +44,7 @@ export function ReasonDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="w-full max-w-[calc(100%-2rem)] sm:max-w-md border-border/40 bg-card rounded-2xl">
         <DialogHeader>
-          <DialogTitle className="text-lg font-black uppercase tracking-widest">
-            {title}
-          </DialogTitle>
+          <DialogTitle className="text-lg font-semibold">{title}</DialogTitle>
           <DialogDescription className="text-sm text-muted-foreground">
             {description}
           </DialogDescription>
@@ -54,7 +52,7 @@ export function ReasonDialog({
         <div className="space-y-1.5">
           <Label
             htmlFor="reason-dialog-input"
-            className="text-[10px] font-black uppercase tracking-widest flex justify-between"
+            className="text-xs font-medium flex justify-between"
           >
             <span>
               Reason <span className="text-destructive">*</span>

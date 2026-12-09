@@ -121,50 +121,50 @@ export function getActivityStatusBadge(
   switch (status) {
     case "SUBMITTED":
       return (
-        <div className="bg-success/15 text-success border border-success/30 font-black text-[9px] rounded-full px-2.5 py-0.5 uppercase tracking-wider flex items-center gap-1 shrink-0">
+        <div className="bg-success/15 text-success border border-success/30 font-semibold text-xs rounded-full px-2.5 py-0.5 flex items-center gap-1 shrink-0">
           Submitted
         </div>
       );
     case "MISSING":
       return (
-        <div className="bg-destructive/15 text-destructive border border-destructive/30 font-black text-[9px] rounded-full px-2.5 py-0.5 uppercase tracking-wider flex items-center gap-1 shrink-0">
+        <div className="bg-destructive/15 text-destructive border border-destructive/30 font-semibold text-xs rounded-full px-2.5 py-0.5 flex items-center gap-1 shrink-0">
           Missing
         </div>
       );
     case "APPROVED":
       return (
-        <div className="bg-success/15 text-success border border-success/30 font-black text-[9px] rounded-full px-2.5 py-0.5 uppercase tracking-wider flex items-center gap-1 shrink-0">
+        <div className="bg-success/15 text-success border border-success/30 font-semibold text-xs rounded-full px-2.5 py-0.5 flex items-center gap-1 shrink-0">
           Approved
         </div>
       );
     case "COMPLETED":
       if (isVerified) {
         return (
-          <div className="bg-success/15 text-success border border-success/30 font-black text-[9px] rounded-full px-2.5 py-0.5 uppercase tracking-wider flex items-center gap-1 shrink-0">
+          <div className="bg-success/15 text-success border border-success/30 font-semibold text-xs rounded-full px-2.5 py-0.5 flex items-center gap-1 shrink-0">
             Completed
           </div>
         );
       }
       return (
-        <div className="bg-warning/15 text-warning border border-warning/30 font-black text-[9px] rounded-full px-2.5 py-0.5 uppercase tracking-wider shrink-0">
+        <div className="bg-warning/15 text-warning border border-warning/30 font-semibold text-xs rounded-full px-2.5 py-0.5 shrink-0">
           Pending
         </div>
       );
     case "PENDING":
       return (
-        <div className="bg-warning/15 text-warning border border-warning/30 font-black text-[9px] rounded-full px-2.5 py-0.5 uppercase tracking-wider shrink-0">
+        <div className="bg-warning/15 text-warning border border-warning/30 font-semibold text-xs rounded-full px-2.5 py-0.5 shrink-0">
           Pending
         </div>
       );
     case "REJECTED":
       return (
-        <div className="bg-destructive/15 text-destructive border border-destructive/30 font-black text-[9px] rounded-full px-2.5 py-0.5 uppercase tracking-wider shrink-0">
+        <div className="bg-destructive/15 text-destructive border border-destructive/30 font-semibold text-xs rounded-full px-2.5 py-0.5 shrink-0">
           Rejected
         </div>
       );
     default:
       return (
-        <div className="bg-muted text-muted-foreground border border-border font-black text-[9px] rounded-full px-2.5 py-0.5 uppercase tracking-wider shrink-0">
+        <div className="bg-muted text-muted-foreground border border-border font-semibold text-xs rounded-full px-2.5 py-0.5 shrink-0">
           {status}
         </div>
       );
@@ -332,14 +332,14 @@ export function ActivityDetailDialog({
         {selectedItem && (
           <>
             <DialogHeader className="pr-8 pb-4 border-b border-border/20">
-              <DialogTitle className="text-xl font-black uppercase tracking-tight text-foreground break-all flex items-center gap-2">
+              <DialogTitle className="text-xl font-semibold text-foreground break-all flex items-center gap-2">
                 {selectedItem.type === "timesheet"
                   ? "Daily Timesheet"
                   : selectedMonthlyReview
                     ? `Monthly Review · ${formatReviewMonth(selectedMonthlyReview)}`
                     : "Completed Task"}
               </DialogTitle>
-              <DialogDescription className="text-xs font-bold text-muted-foreground uppercase tracking-wider mt-1 flex items-center gap-1.5">
+              <DialogDescription className="text-xs font-medium text-muted-foreground mt-1 flex items-center gap-1.5">
                 <Clock className="w-3.5 h-3.5" />
                 {selectedItem.type === "completed_task"
                   ? "Completed on"
@@ -352,7 +352,7 @@ export function ActivityDetailDialog({
               {/* Status and Points/Karma Banner */}
               <div className="flex flex-wrap items-center justify-between gap-4 p-3.5 rounded-xl border border-border/40 bg-background/40">
                 <div className="space-y-0.5">
-                  <p className="text-[9px] font-black uppercase tracking-widest text-muted-foreground">
+                  <p className="text-xs font-medium text-muted-foreground">
                     Status
                   </p>
                   <div className="flex items-center gap-2 mt-1">
@@ -368,10 +368,10 @@ export function ActivityDetailDialog({
 
                 {selectedItem.type === "completed_task" && (
                   <div className="text-right">
-                    <p className="text-[9px] font-black uppercase tracking-widest text-muted-foreground">
+                    <p className="text-xs font-medium text-muted-foreground">
                       Karma Earned
                     </p>
-                    <p className="text-sm font-black text-foreground mt-0.5 tabular-nums">
+                    <p className="text-sm font-semibold text-foreground mt-0.5 tabular-nums">
                       +{selectedItem.karma ?? 0} Karma
                     </p>
                   </div>
@@ -383,7 +383,7 @@ export function ActivityDetailDialog({
                 (selectedItem.raw as TTimesheet | TMonthlyReview)
                   .review_note && (
                   <div className="p-3.5 rounded-xl border border-destructive/20 bg-destructive/5 space-y-1">
-                    <p className="text-[10px] font-black uppercase tracking-widest text-destructive flex items-center gap-1">
+                    <p className="text-xs font-semibold text-destructive flex items-center gap-1">
                       <HelpCircle className="w-3.5 h-3.5" />
                       Review Remarks
                     </p>
@@ -394,7 +394,7 @@ export function ActivityDetailDialog({
                       }
                     </p>
                     {selectedMonthlyReview?.reviewed_at && (
-                      <p className="text-[10px] text-muted-foreground">
+                      <p className="text-xs text-muted-foreground">
                         Reviewed{" "}
                         {new Date(
                           selectedMonthlyReview.reviewed_at,
@@ -408,29 +408,29 @@ export function ActivityDetailDialog({
               {selectedItem.type === "completed_task" && (
                 <div className="space-y-4">
                   <div className="space-y-1.5">
-                    <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">
+                    <Label className="text-xs font-medium text-muted-foreground">
                       Category
                     </Label>
                     <Input
                       value={(selectedItem.raw as TInternTask).category || ""}
                       disabled={true}
-                      className="bg-background/50 border-border/50 font-medium cursor-not-allowed uppercase"
+                      className="bg-background/50 border-border/50 font-medium cursor-not-allowed"
                     />
                   </div>
 
                   <div className="space-y-1.5">
-                    <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">
+                    <Label className="text-xs font-medium text-muted-foreground">
                       Complexity
                     </Label>
                     <Input
                       value={(selectedItem.raw as TInternTask).complexity || ""}
                       disabled={true}
-                      className="bg-background/50 border-border/50 font-medium cursor-not-allowed uppercase"
+                      className="bg-background/50 border-border/50 font-medium cursor-not-allowed"
                     />
                   </div>
 
                   <div className="space-y-1.5">
-                    <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">
+                    <Label className="text-xs font-medium text-muted-foreground">
                       Task Description
                     </Label>
                     <Textarea
@@ -444,7 +444,7 @@ export function ActivityDetailDialog({
                   </div>
 
                   <div className="space-y-1.5 p-3 rounded-xl border border-brand-blue/30 bg-brand-blue/5">
-                    <Label className="text-[10px] font-black uppercase tracking-widest text-brand-blue">
+                    <Label className="text-xs font-semibold text-brand-blue">
                       Task Status
                     </Label>
                     <Select
@@ -456,7 +456,7 @@ export function ActivityDetailDialog({
                         );
                       }}
                     >
-                      <SelectTrigger className="w-full bg-background/50 border-border/50 font-bold uppercase text-[10px] tracking-wider mt-1">
+                      <SelectTrigger className="w-full bg-background/50 border-border/50 font-medium text-xs mt-1">
                         <SelectValue />
                       </SelectTrigger>
                       <SelectContent
@@ -465,26 +465,17 @@ export function ActivityDetailDialog({
                       >
                         <SelectItem
                           value="WAITING_FOR_REVIEW"
-                          className="uppercase text-[9px]"
+                          className="text-xs"
                         >
-                          Waiting for Review
+                          In Review
                         </SelectItem>
-                        <SelectItem
-                          value="IN_PROGRESS"
-                          className="uppercase text-[9px]"
-                        >
+                        <SelectItem value="IN_PROGRESS" className="text-xs">
                           In Progress
                         </SelectItem>
-                        <SelectItem
-                          value="COMPLETED"
-                          className="uppercase text-[9px]"
-                        >
+                        <SelectItem value="COMPLETED" className="text-xs">
                           Completed
                         </SelectItem>
-                        <SelectItem
-                          value="ON_HOLD"
-                          className="uppercase text-[9px]"
-                        >
+                        <SelectItem value="ON_HOLD" className="text-xs">
                           On Hold
                         </SelectItem>
                       </SelectContent>
@@ -498,7 +489,7 @@ export function ActivityDetailDialog({
                 <div className="space-y-4">
                   <div className="grid grid-cols-2 gap-3">
                     <div className="space-y-1.5">
-                      <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">
+                      <Label className="text-xs font-medium text-muted-foreground">
                         Entry Date
                       </Label>
                       <Input
@@ -508,7 +499,7 @@ export function ActivityDetailDialog({
                       />
                     </div>
                     <div className="space-y-1.5">
-                      <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">
+                      <Label className="text-xs font-medium text-muted-foreground">
                         Hours Worked
                       </Label>
                       <Input
@@ -527,7 +518,7 @@ export function ActivityDetailDialog({
                   {selectedTimesheet.task &&
                     selectedTimesheet.task.length > 0 && (
                       <div className="space-y-1.5">
-                        <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">
+                        <Label className="text-xs font-medium text-muted-foreground">
                           Task Updates
                         </Label>
                         <ul className="space-y-1.5">
@@ -540,12 +531,12 @@ export function ActivityDetailDialog({
                                 <span className="text-xs font-bold text-foreground">
                                   {t.title}
                                 </span>
-                                <span className="text-[9px] font-black uppercase tracking-wider text-brand-blue">
+                                <span className="text-xs font-semibold text-brand-blue">
                                   {formatTaskStatus(t.status)}
                                 </span>
                               </div>
                               {t.remark && (
-                                <p className="text-[11px] text-muted-foreground mt-1">
+                                <p className="text-xs text-muted-foreground mt-1">
                                   {t.remark}
                                 </p>
                               )}
@@ -556,7 +547,7 @@ export function ActivityDetailDialog({
                     )}
 
                   <div className="space-y-1.5">
-                    <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">
+                    <Label className="text-xs font-medium text-muted-foreground">
                       Work Description
                     </Label>
                     <Textarea
@@ -570,7 +561,7 @@ export function ActivityDetailDialog({
                   </div>
 
                   <div className="space-y-1.5">
-                    <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">
+                    <Label className="text-xs font-medium text-muted-foreground">
                       Blockers
                     </Label>
                     <Textarea
@@ -584,7 +575,7 @@ export function ActivityDetailDialog({
                   </div>
 
                   <div className="space-y-1.5">
-                    <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">
+                    <Label className="text-xs font-medium text-muted-foreground">
                       End of Day Note
                     </Label>
                     <Textarea
@@ -598,8 +589,8 @@ export function ActivityDetailDialog({
                   </div>
 
                   {selectedTimesheet.edit_reason && !isEditMode && (
-                    <p className="text-[11px] text-muted-foreground">
-                      <span className="font-black uppercase tracking-wider text-[9px]">
+                    <p className="text-xs text-muted-foreground">
+                      <span className="font-semibold text-xs">
                         Last edit reason:
                       </span>{" "}
                       {selectedTimesheet.edit_reason}
@@ -607,10 +598,8 @@ export function ActivityDetailDialog({
                   )}
 
                   {selectedTimesheet.team && (
-                    <p className="text-[11px] text-muted-foreground">
-                      <span className="font-black uppercase tracking-wider text-[9px]">
-                        Team:
-                      </span>{" "}
+                    <p className="text-xs text-muted-foreground">
+                      <span className="font-semibold text-xs">Team:</span>{" "}
                       {selectedTimesheet.team.name}
                       {selectedTimesheet.is_current_team === false &&
                         " (previous team)"}
@@ -619,7 +608,7 @@ export function ActivityDetailDialog({
 
                   {selectedTimesheet.review_note && (
                     <div className="p-3 rounded-xl border border-brand-blue/30 bg-brand-blue/5 text-xs space-y-1">
-                      <p className="text-[9px] font-black uppercase tracking-widest text-brand-blue">
+                      <p className="text-xs font-semibold text-brand-blue">
                         Review note
                         {selectedTimesheet.reviewed_by &&
                           ` · ${selectedTimesheet.reviewed_by.full_name}`}
@@ -631,14 +620,14 @@ export function ActivityDetailDialog({
                   )}
 
                   {!canEditTimesheet && (
-                    <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground/70">
+                    <p className="text-xs text-muted-foreground">
                       The edit window for this timesheet has closed.
                     </p>
                   )}
 
                   {isEditMode && (
                     <div className="space-y-1.5 p-3 rounded-xl border border-warning/30 bg-warning/5">
-                      <Label className="text-[10px] font-black uppercase tracking-widest text-warning">
+                      <Label className="text-xs font-semibold text-warning">
                         Edit Reason (Mandatory)
                       </Label>
                       <Input
@@ -649,7 +638,7 @@ export function ActivityDetailDialog({
                         className="bg-background/50 border-border/50 font-medium mt-1"
                       />
                       {timesheetEditError && (
-                        <p className="text-[10px] font-bold text-destructive">
+                        <p className="text-xs font-medium text-destructive">
                           {timesheetEditError}
                         </p>
                       )}
@@ -663,7 +652,7 @@ export function ActivityDetailDialog({
                 <div className="space-y-4">
                   <div className="grid grid-cols-2 gap-3">
                     <div className="space-y-1.5">
-                      <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">
+                      <Label className="text-xs font-medium text-muted-foreground">
                         Period
                       </Label>
                       <Input
@@ -673,7 +662,7 @@ export function ActivityDetailDialog({
                       />
                     </div>
                     <div className="space-y-1.5">
-                      <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">
+                      <Label className="text-xs font-medium text-muted-foreground">
                         Leave Days
                       </Label>
                       <Input
@@ -685,7 +674,7 @@ export function ActivityDetailDialog({
                   </div>
 
                   <div className="space-y-1.5">
-                    <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">
+                    <Label className="text-xs font-medium text-muted-foreground">
                       Tasks Completed
                     </Label>
                     {selectedMonthlyReview.tasks_completed.length === 0 ? (
@@ -713,7 +702,7 @@ export function ActivityDetailDialog({
                                 t.title
                               )}
                             </span>
-                            <span className="text-[9px] font-black uppercase tracking-wider text-brand-blue">
+                            <span className="text-xs font-semibold text-brand-blue">
                               {formatTaskStatus(t.final_status)}
                             </span>
                           </li>
@@ -723,7 +712,7 @@ export function ActivityDetailDialog({
                   </div>
 
                   <div className="space-y-1.5">
-                    <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">
+                    <Label className="text-xs font-medium text-muted-foreground">
                       Monthly Rating
                     </Label>
                     <Select
@@ -752,7 +741,7 @@ export function ActivityDetailDialog({
                     ] as const
                   ).map(([label, value, setValue]) => (
                     <div key={label} className="space-y-1.5">
-                      <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">
+                      <Label className="text-xs font-medium text-muted-foreground">
                         {label}
                       </Label>
                       <Textarea
@@ -767,7 +756,7 @@ export function ActivityDetailDialog({
                   ))}
 
                   <div className="space-y-1.5">
-                    <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">
+                    <Label className="text-xs font-medium text-muted-foreground">
                       Monthly Review
                     </Label>
                     <Textarea
@@ -787,7 +776,7 @@ export function ActivityDetailDialog({
                     ] as const
                   ).map(([label, value, setValue]) => (
                     <div key={label} className="space-y-1.5">
-                      <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">
+                      <Label className="text-xs font-medium text-muted-foreground">
                         {label}
                       </Label>
                       <Textarea
@@ -803,13 +792,13 @@ export function ActivityDetailDialog({
 
                   {!canEditMonthlyReview &&
                     selectedMonthlyReview.status === "PENDING" && (
-                      <p className="text-[10px] font-bold uppercase tracking-wider text-muted-foreground/70">
+                      <p className="text-xs text-muted-foreground">
                         The submission window for this review has closed.
                       </p>
                     )}
 
                   {isEditMode && monthlyEditError && (
-                    <p className="text-[10px] font-bold text-destructive">
+                    <p className="text-xs font-medium text-destructive">
                       {monthlyEditError}
                     </p>
                   )}
@@ -823,7 +812,7 @@ export function ActivityDetailDialog({
                   <Button
                     type="button"
                     onClick={() => setIsEditMode(true)}
-                    className="font-black text-[10px] uppercase tracking-widest h-9"
+                    className="font-semibold text-xs h-9"
                   >
                     <Edit2 className="w-3.5 h-3.5 mr-1" />
                     Edit Submission
@@ -834,7 +823,7 @@ export function ActivityDetailDialog({
                       type="button"
                       variant="outline"
                       onClick={resetForm}
-                      className="font-black text-[10px] uppercase tracking-widest h-9"
+                      className="font-semibold text-xs h-9"
                     >
                       Cancel
                     </Button>
@@ -842,7 +831,7 @@ export function ActivityDetailDialog({
                       type="button"
                       onClick={handleSaveChanges}
                       disabled={!!saveError || isSaving}
-                      className="font-black text-[10px] uppercase tracking-widest h-9 bg-brand-blue hover:bg-brand-blue/80 text-white"
+                      className="font-semibold text-xs h-9 bg-brand-blue hover:bg-brand-blue/80 text-white"
                     >
                       Save Changes
                     </Button>
@@ -853,7 +842,7 @@ export function ActivityDetailDialog({
                   type="button"
                   variant="outline"
                   onClick={onClose}
-                  className="font-black text-[10px] uppercase tracking-widest h-9"
+                  className="font-semibold text-xs h-9"
                 >
                   Close
                 </Button>

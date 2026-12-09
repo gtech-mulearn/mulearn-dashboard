@@ -169,6 +169,7 @@ export {
   formatTeam,
   getComplexityColor,
   getHashtagError,
+  getHashtagPrefix,
   getISTDateString,
   HASHTAG_MAX,
   isCurrentLeaderboardUser,

@@ -27,7 +27,7 @@ export function MonthlyReviewPageClient() {
         data-tour-id="page:intern-monthly-review:header"
       >
         <div>
-          <h2 className="text-4xl font-black tracking-tighter text-foreground uppercase flex items-center gap-3">
+          <h2 className="text-2xl font-bold text-foreground flex items-center gap-3">
             Monthly Review
           </h2>
           <p className="text-muted-foreground mt-1 font-medium italic">
@@ -55,19 +55,21 @@ export function MonthlyReviewPageClient() {
               <Trophy className="w-6 h-6 text-brand-blue" />
             </div>
             <div className="flex flex-col justify-center gap-1">
-              <span className="text-sm font-black text-brand-blue uppercase tracking-widest leading-none">
+              <span className="text-sm font-semibold text-brand-blue leading-none">
                 {formatReviewMonth(prefill)}
               </span>
-              <span className="text-[10px] font-bold text-muted-foreground uppercase leading-none">
+              <span className="text-xs font-medium text-muted-foreground leading-none">
                 Status:{" "}
-                <span className={`font-black ${status.className}`}>
+                <span className={`font-semibold ${status.className}`}>
                   {status.label}
                 </span>
                 {" · "}
                 {prefill.window_open ? (
-                  <span className="text-success font-black">Window open</span>
+                  <span className="text-success font-semibold">
+                    Window open
+                  </span>
                 ) : (
-                  <span className="font-black">
+                  <span className="font-semibold">
                     Opens {formatDateOnly(prefill.opens_on)}
                   </span>
                 )}

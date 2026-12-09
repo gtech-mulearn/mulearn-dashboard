@@ -56,7 +56,7 @@ export function InternTeamFields({
   return (
     <div className="space-y-3">
       <div className="space-y-1.5">
-        <Label className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+        <Label className="text-xs font-medium text-muted-foreground">
           Team <span className="text-destructive">*</span>
         </Label>
         <Combobox
@@ -73,7 +73,7 @@ export function InternTeamFields({
         <div className="space-y-1.5">
           <Label
             htmlFor="intern-team-join"
-            className="text-xs font-semibold uppercase tracking-wide text-muted-foreground"
+            className="text-xs font-medium text-muted-foreground"
           >
             Join Date
           </Label>
@@ -90,7 +90,7 @@ export function InternTeamFields({
         <div className="space-y-1.5">
           <Label
             htmlFor="intern-team-end"
-            className="text-xs font-semibold uppercase tracking-wide text-muted-foreground"
+            className="text-xs font-medium text-muted-foreground"
           >
             End Date
           </Label>
@@ -105,7 +105,7 @@ export function InternTeamFields({
           />
         </div>
       </div>
-      <p className="text-[11px] text-muted-foreground">
+      <p className="text-xs text-muted-foreground">
         Dates are required when the person isn't an intern yet. Leave them empty
         to promote an existing intern.
       </p>

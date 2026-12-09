@@ -72,24 +72,24 @@ export function InternHeader() {
                 className="rounded-2xl object-cover"
               />
             )}
-            <AvatarFallback className="rounded-2xl bg-gradient-to-br from-brand-purple to-brand-blue text-white text-xl font-bold">
+            <AvatarFallback className="rounded-2xl bg-gradient-to-br from-brand-purple to-brand-blue text-white text-xl font-semibold">
               {initials}
             </AvatarFallback>
           </Avatar>
           {userStatus === "ACTIVE" && (
             <div className="absolute -bottom-1 -right-1 bg-background rounded-full p-0.5 border border-border">
-              <div className="w-5 h-5 rounded-full bg-success flex items-center justify-center text-[10px] text-white font-bold">
+              <div className="w-5 h-5 rounded-full bg-success flex items-center justify-center text-xs text-white font-semibold">
                 ✓
               </div>
             </div>
           )}
         </div>
         <div>
-          <h2 className="text-2xl sm:text-3xl font-black tracking-tight text-foreground flex items-center gap-2">
+          <h2 className="text-2xl font-bold text-foreground flex items-center gap-2">
             Welcome back, {userDisplayName}
           </h2>
           <div className="flex flex-wrap items-center gap-2 sm:gap-3 mt-1">
-            <span className="text-xs font-bold text-muted-foreground uppercase tracking-widest">
+            <span className="text-xs font-medium text-muted-foreground">
               {userLevel}
             </span>
           </div>
@@ -98,11 +98,7 @@ export function InternHeader() {
       <div className="flex flex-wrap items-center gap-3">
         {overview?.team && (
           <Link href="/dashboard/intern/team">
-            <Button
-              size="lg"
-              variant="outline"
-              className="gap-2 text-xs tracking-widest"
-            >
+            <Button size="lg" variant="outline" className="gap-2 text-xs">
               <Users className="w-4 h-4" />
               My Team
             </Button>
@@ -112,7 +108,7 @@ export function InternHeader() {
           <Button
             size="lg"
             variant="default"
-            className="gap-2 text-xs tracking-widest shadow-lg"
+            className="gap-2 text-xs shadow-lg"
           >
             <Calendar className="w-4 h-4" />
             Leave Desk
@@ -122,7 +118,7 @@ export function InternHeader() {
           <Badge
             variant="outline"
             className={cn(
-              "px-4 py-1.5 text-sm font-bold rounded-full",
+              "px-4 py-1.5 text-sm font-semibold rounded-full",
               statusStyle,
             )}
           >
