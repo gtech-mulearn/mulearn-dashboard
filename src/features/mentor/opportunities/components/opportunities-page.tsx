@@ -73,6 +73,14 @@ function OpportunityTable({
   isPublishing: boolean;
   isClosing: boolean;
 }) {
+  // List shrank under the current page (e.g. last row on the last page was
+  // closed): step back to a valid page instead of stranding the user.
+  useEffect(() => {
+    if (!isLoading && items && page > totalPages) {
+      onPageChange(Math.max(1, totalPages));
+    }
+  }, [isLoading, items, page, totalPages, onPageChange]);
+
   if (isLoading) {
     return (
       <div className="space-y-2">

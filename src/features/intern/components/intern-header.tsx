@@ -14,7 +14,7 @@ import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useUserInfo, useUserProfile } from "@/features/auth";
 import { useInternOverview } from "@/features/intern";
-import { parseLevelNumber } from "@/features/profile/utils/level.utils";
+import { parseLevelNumber } from "@/features/profile";
 import { cn } from "@/lib/utils";
 
 interface StatusStyle {

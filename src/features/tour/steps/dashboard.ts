@@ -12,6 +12,7 @@ import { hasIgLeadRole } from "@/lib/auth/roles";
 import type { TourStep } from "../types";
 import {
   baseNavSteps,
+  collaborationInvitesStep,
   finishStep,
   manageEventsStep,
   welcomeStep,
@@ -39,6 +40,7 @@ export const dashboardSteps: TourStep[] = [
     requiresFlag: (ctx) => hasIgLeadRole(ctx.roles),
   },
 
+  collaborationInvitesStep,
   manageEventsStep,
   finishStep,
 ];

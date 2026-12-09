@@ -160,13 +160,13 @@ export function EliteLeaders() {
         <Table>
           <TableHeader>
             <TableRow className="bg-muted/10 border-b border-border/20 hover:bg-transparent">
-              <TableHead className="font-semibold text-xsw-12 text-center text-muted-foreground">
+              <TableHead className="font-semibold text-xs w-12 text-center text-muted-foreground">
                 Rank
               </TableHead>
-              <TableHead className="font-semibold text-xstext-muted-foreground">
+              <TableHead className="font-semibold text-xs text-muted-foreground">
                 Intern
               </TableHead>
-              <TableHead className="font-semibold text-xstext-right pr-6 text-muted-foreground w-24">
+              <TableHead className="font-semibold text-xs text-right pr-6 text-muted-foreground w-24">
                 Karma
               </TableHead>
             </TableRow>

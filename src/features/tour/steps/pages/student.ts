@@ -53,6 +53,13 @@ export const studentPageTours: readonly PageTourConfig[] = [
         description:
           "Switch between details, karma history, µVoyage, achievements, badges, and projects.",
       },
+      {
+        id: "profile-content",
+        elementId: "page:profile:content",
+        title: "Tab Content",
+        description:
+          "The tab you pick opens here — edit details, review karma, and browse your achievements.",
+      },
     ],
   },
   {

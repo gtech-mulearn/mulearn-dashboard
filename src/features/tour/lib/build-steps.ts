@@ -5,22 +5,16 @@
  */
 
 import { ROLES } from "@/lib/auth/roles";
+import { isCompanyFeatureItem, type NavItem } from "@/lib/nav-config";
 import type { TourStep, TourStepContext } from "../types";
 
 /**
- * `navId`s that render locked (nav-config visible, but disabled) for an
- * unverified Company account — mirrors `isRestrictedCompanyFeature` in
- * `src/components/dashboard/app-sidebar.tsx:75-84`. The tour must skip
- * these instead of spotlighting a disabled link.
+ * Nav items that render locked for an unverified Company account — same rule
+ * as `isCompanyFeatureItem` in `src/lib/nav-config.ts`, which the sidebar uses.
+ * The tour must skip these instead of spotlighting a disabled link.
  */
-const COMPANY_RESTRICTED_NAV_IDS = new Set([
-  "talent-pool",
-  "company-jobs",
-  "company-tasks",
-  "company-mentors",
-  "company-ig-requests",
-  "company-analytics",
-]);
+const isCompanyRestrictedNavId = (navId: string) =>
+  isCompanyFeatureItem({ id: navId } as NavItem);
 
 export function buildSteps(
   allSteps: readonly TourStep[],
@@ -33,7 +27,7 @@ export function buildSteps(
     if (
       isRestrictedCompany &&
       step.navId &&
-      COMPANY_RESTRICTED_NAV_IDS.has(step.navId)
+      isCompanyRestrictedNavId(step.navId)
     ) {
       return false;
     }

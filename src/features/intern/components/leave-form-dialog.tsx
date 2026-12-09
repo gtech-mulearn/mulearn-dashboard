@@ -22,32 +22,20 @@ import {
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { useSubmitLeave } from "../hooks/use-intern";
+import { getISTDateString } from "../utils/intern-helpers";
 
 interface LeaveFormDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }
 
-const getTodayDateString = () => {
-  const today = new Date();
-  const yyyy = today.getFullYear();
-  const mm = String(today.getMonth() + 1).padStart(2, "0");
-  const dd = String(today.getDate()).padStart(2, "0");
-  return `${yyyy}-${mm}-${dd}`;
-};
-
 // Backend limits: one request spans at most 30 days, ending at most 90 days ahead.
 const LEAVE_MAX_DAYS = 30;
 const LEAVE_MAX_AHEAD_DAYS = 90;
 
-const getMaxEndDateString = () => {
-  const d = new Date();
-  d.setDate(d.getDate() + LEAVE_MAX_AHEAD_DAYS);
-  const yyyy = d.getFullYear();
-  const mm = String(d.getMonth() + 1).padStart(2, "0");
-  const dd = String(d.getDate()).padStart(2, "0");
-  return `${yyyy}-${mm}-${dd}`;
-};
+// Intern dates are IST, not the browser's calendar.
+const getTodayDateString = () => getISTDateString();
+const getMaxEndDateString = () => getISTDateString(LEAVE_MAX_AHEAD_DAYS);
 
 export function LeaveFormDialog({ open, onOpenChange }: LeaveFormDialogProps) {
   const [leaveType, setLeaveType] = useState<"SICK" | "CASUAL" | "EMERGENCY">(

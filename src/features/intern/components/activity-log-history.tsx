@@ -213,7 +213,10 @@ export function QuestLogHistory() {
 
   return (
     <div className="flex-1 space-y-4 mx-auto w-full">
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
+      <div
+        className="flex flex-col md:flex-row md:items-center justify-between gap-6"
+        data-tour-id="page:intern-quest-log:header"
+      >
         <div>
           <div className="flex items-center gap-2 mb-2">
             <Badge
@@ -231,7 +234,10 @@ export function QuestLogHistory() {
         </div>
       </div>
 
-      <div className="flex flex-col sm:flex-row gap-4 items-center justify-between bg-card/20 backdrop-blur-md p-4 rounded-xl border border-border/20">
+      <div
+        className="flex flex-col sm:flex-row gap-4 items-center justify-between bg-card/20 backdrop-blur-md p-4 rounded-xl border border-border/20"
+        data-tour-id="page:intern-quest-log:filters"
+      >
         <div className="relative w-full sm:max-w-md">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground" />
           <Input
@@ -317,7 +323,10 @@ export function QuestLogHistory() {
       )}
 
       <div className="space-y-4">
-        <Card className="border-border/40 bg-card/40 backdrop-blur-md overflow-hidden">
+        <Card
+          className="border-border/40 bg-card/40 backdrop-blur-md overflow-hidden"
+          data-tour-id="page:intern-quest-log:table"
+        >
           <Table>
             <TableHeader>
               <TableRow className="bg-muted/10 border-b border-border/20 hover:bg-transparent">
@@ -438,7 +447,9 @@ export function QuestLogHistory() {
         )}
       </div>
 
-      <KarmaHistory />
+      <div data-tour-id="page:intern-quest-log:karma-history">
+        <KarmaHistory />
+      </div>
 
       <ActivityDetailDialog
         selectedItem={selectedItem}

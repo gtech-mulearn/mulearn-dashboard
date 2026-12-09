@@ -19,6 +19,7 @@ export {
   serializeTourCookiePayload,
 } from "./lib/cookie-payload";
 export { PAGE_TOUR_REGISTRY } from "./lib/page-tour-registry";
+export { groupTourId } from "./lib/resolve-tour-element";
 export { resolveTourKey, TOUR_HOME_ROUTE } from "./lib/resolve-tour-key";
 export { TOUR_STEP_REGISTRY } from "./lib/step-registry";
 export type {

@@ -12,6 +12,7 @@ import {
   baseNavSteps,
   finishStep,
   manageEventsStep,
+  manageTwitchesStep,
   welcomeStep,
 } from "./shared";
 
@@ -34,6 +35,7 @@ export const zonalSteps: TourStep[] = [
       "Compare campuses and districts side by side within your zone.",
     requiresRole: [ROLES.ZONAL_CAMPUS_LEAD],
   },
+  manageTwitchesStep,
   manageEventsStep,
   finishStep,
 ];

@@ -3,14 +3,8 @@
  *
  * 📍 src/features/tour/steps/pages/intern.ts
  *
- * In-page tours for `/dashboard/intern/*` pages (tasks, timesheet, leave,
- * monthly review, leaderboard).
- *
- * `intern/quest-log/page.tsx` is skipped — it renders `QuestLogHistory`, a
- * shared component that lives outside this page's folder
- * (`src/features/intern/components/activity-log-history.tsx`), so there's no
- * in-scope element to point multiple real steps at without editing that
- * shared component.
+ * In-page tours for `/dashboard/intern/*` pages (dashboard, tasks, timesheet,
+ * leave, monthly review, leaderboard, quest log, team).
  */
 
 import type { PageTourConfig } from "../../types";
@@ -214,6 +208,77 @@ export const internPageTours: readonly PageTourConfig[] = [
         title: "Daily History",
         description:
           "See which days you've submitted or missed. Click a submitted day to view or edit it.",
+      },
+    ],
+  },
+  {
+    route: "/dashboard/intern/quest-log",
+    version: 1,
+    steps: [
+      {
+        id: "intern-quest-log-intro",
+        title: "Activity Log",
+        description:
+          "Everything you've submitted in one place — timesheets, monthly reviews, and completed tasks.",
+        centered: true,
+      },
+      {
+        id: "intern-quest-log-header",
+        elementId: "page:intern-quest-log:header",
+        title: "Review Your Submissions",
+        description:
+          "Check validation remarks and edit anything that was rejected.",
+      },
+      {
+        id: "intern-quest-log-filters",
+        elementId: "page:intern-quest-log:filters",
+        title: "Search and Filter",
+        description:
+          "Search by quest or description, narrow by type, and filter by status. Pick Timesheets to browse your full history.",
+      },
+      {
+        id: "intern-quest-log-table",
+        elementId: "page:intern-quest-log:table",
+        title: "Your Activity",
+        description:
+          "Open any row for details, karma earned, and reviewer remarks.",
+      },
+      {
+        id: "intern-quest-log-karma-history",
+        elementId: "page:intern-quest-log:karma-history",
+        title: "Karma History",
+        description:
+          "Every karma award you've earned, with where it came from.",
+      },
+    ],
+  },
+  {
+    route: "/dashboard/intern/team",
+    version: 1,
+    steps: [
+      {
+        id: "intern-team-intro",
+        title: "My Team",
+        description: "See the people in your intern team and who leads it.",
+        centered: true,
+      },
+      {
+        id: "intern-team-header",
+        elementId: "page:intern-team:header",
+        title: "Your Team",
+        description: "Your team's name, code, and member count.",
+      },
+      {
+        id: "intern-team-search",
+        elementId: "page:intern-team:search",
+        title: "Find a Teammate",
+        description: "Search your team by name or MUID.",
+      },
+      {
+        id: "intern-team-members",
+        elementId: "page:intern-team:members",
+        title: "Team Members",
+        description: "Everyone on your team — the Lead is marked with a badge.",
       },
     ],
   },

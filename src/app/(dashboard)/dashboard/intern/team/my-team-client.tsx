@@ -38,6 +38,7 @@ export function MyTeamPageClient() {
         </Link>
       </div>
       <InternPageHeader
+        data-tour-id="page:intern-team:header"
         icon={Users}
         title={
           <span className="flex flex-wrap items-center gap-3">
@@ -57,7 +58,7 @@ export function MyTeamPageClient() {
         )}
       </InternPageHeader>
 
-      <div className="relative">
+      <div className="relative" data-tour-id="page:intern-team:search">
         <Search className="absolute left-4 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground/40" />
         <Input
           placeholder="Search by name or MUID..."
@@ -85,11 +86,15 @@ export function MyTeamPageClient() {
           No members found.
         </p>
       ) : (
-        <div className="grid gap-3 sm:grid-cols-2">
-          {members.map((m) => (
+        <div
+          className="grid gap-3 sm:grid-cols-2"
+          data-tour-id="page:intern-team:members"
+        >
+          {members.map((m, index) => (
             <div
               key={m.muid}
               className="flex items-center gap-3 rounded-2xl border border-border/40 bg-card p-4"
+              data-tour-id={index === 0 ? "page:intern-team:member" : undefined}
             >
               <Avatar className="size-10">
                 {m.profile_pic && (

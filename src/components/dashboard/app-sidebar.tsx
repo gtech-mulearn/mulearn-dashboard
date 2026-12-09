@@ -29,8 +29,7 @@ import { VersionBadge } from "@/components/ui/version-badge";
 // importing @/features/company-jobs here would add ~800 KB of JS to most routes.
 import { useCompanyAccess } from "@/features/company-jobs/hooks/use-company-access";
 import { useCompanyProfile } from "@/features/company-jobs/hooks/use-company-profile";
-import { ReplayTourButton } from "@/features/tour";
-import { groupTourId } from "@/features/tour/lib/resolve-tour-element";
+import { groupTourId, ReplayTourButton } from "@/features/tour";
 import { useFilteredNav } from "@/hooks/use-filtered-nav";
 import { authStore } from "@/lib/auth";
 import {
