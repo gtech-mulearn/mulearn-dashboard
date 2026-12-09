@@ -4,6 +4,8 @@ import { ExternalLink, RefreshCw, Star, Trophy, Users } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import Pagination from "@/components/dashboard/table/pagination";
+import Table from "@/components/dashboard/table/Table";
+import THead from "@/components/dashboard/table/Thead";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -18,14 +20,6 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { StatCard } from "@/components/ui/stat-card";
 import { StateDisplay } from "@/components/ui/state-display";
 import { Switch } from "@/components/ui/switch";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
 import { formatShortDate } from "@/lib/datetime";
 import { cn } from "@/lib/utils";
 import { useCompanyAccess } from "../../hooks/use-company-access";
@@ -39,6 +33,14 @@ import { useCompanyProfile } from "../../hooks/use-company-profile";
 import type { FeedbackInteractionType, ImpactReport } from "../../types";
 
 const PAGE_SIZE = 10;
+
+const FEEDBACK_COLUMNS = [
+  { column: "rating", Label: "Rating", isSortable: false },
+  { column: "comment", Label: "Comment", isSortable: false, width: "max-w-md" },
+  { column: "interaction_type", Label: "For", isSortable: false },
+  { column: "submitted_by_name", Label: "From", isSortable: false },
+  { column: "created_at", Label: "Date", isSortable: false },
+];
 
 const INTERACTION_LABELS: Record<FeedbackInteractionType, string> = {
   JOB: "Job application",
@@ -306,48 +308,40 @@ export function CompanyFeedbackPageClient() {
                 description="Learners can rate your company after they apply to a job, complete a task, attend an event or join a mentorship session."
               />
             ) : (
-              <>
-                <div className="overflow-x-auto rounded-md border">
-                  <Table>
-                    <TableHeader>
-                      <TableRow>
-                        <TableHead>Rating</TableHead>
-                        <TableHead>Comment</TableHead>
-                        <TableHead>For</TableHead>
-                        <TableHead>From</TableHead>
-                        <TableHead>Date</TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {rows.map((f) => (
-                        <TableRow key={f.id}>
-                          <TableCell>
-                            <StarRating value={f.rating} />
-                          </TableCell>
-                          <TableCell className="max-w-md whitespace-normal text-sm">
-                            {f.comment?.trim() ? (
-                              f.comment
-                            ) : (
-                              <span className="text-muted-foreground">
-                                No comment
-                              </span>
-                            )}
-                          </TableCell>
-                          <TableCell className="text-sm text-muted-foreground">
-                            {INTERACTION_LABELS[f.interaction_type]}
-                          </TableCell>
-                          <TableCell className="text-sm">
-                            {f.submitted_by_name || "A learner"}
-                          </TableCell>
-                          <TableCell className="text-sm text-muted-foreground">
-                            {formatShortDate(f.created_at)}
-                          </TableCell>
-                        </TableRow>
-                      ))}
-                    </TableBody>
-                  </Table>
-                </div>
-                {totalPages > 1 && (
+              <Table
+                rows={rows.map((f) => ({
+                  id: f.id,
+                  interaction_type: INTERACTION_LABELS[f.interaction_type],
+                  submitted_by_name: f.submitted_by_name || "A learner",
+                  created_at: formatShortDate(f.created_at),
+                }))}
+                page={page}
+                perPage={PAGE_SIZE}
+                columnOrder={FEEDBACK_COLUMNS}
+                customCellRender={(column, row) => {
+                  const f = rows.find((r) => r.id === row.id);
+                  if (!f) return null;
+                  if (column === "rating") {
+                    return <StarRating value={f.rating} />;
+                  }
+                  if (column === "comment") {
+                    return f.comment?.trim() ? (
+                      <span className="text-sm">{f.comment}</span>
+                    ) : (
+                      <span className="text-sm text-muted-foreground">
+                        No comment
+                      </span>
+                    );
+                  }
+                  return null;
+                }}
+              >
+                <THead
+                  columnOrder={FEEDBACK_COLUMNS}
+                  onIconClick={() => {}}
+                  action={false}
+                />
+                {totalPages > 1 ? (
                   <Pagination
                     currentPage={page}
                     totalPages={totalPages}
@@ -360,8 +354,8 @@ export function CompanyFeedbackPageClient() {
                       setPage((p) => Math.min(totalPages, p + 1))
                     }
                   />
-                )}
-              </>
+                ) : null}
+              </Table>
             )}
           </CardContent>
         </Card>

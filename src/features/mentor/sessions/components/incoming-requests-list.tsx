@@ -2,17 +2,11 @@
 
 import { format } from "date-fns";
 import { useState } from "react";
+import Table from "@/components/dashboard/table/Table";
+import THead from "@/components/dashboard/table/Thead";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
 import { formatSessionType } from "@/lib/enum-casing";
 import { useIncomingRequests } from "../hooks/use-student-requests";
 import type { StudentSessionRequest } from "../schemas";
@@ -27,6 +21,13 @@ function formatMode(mode: string | null | undefined) {
 function sessionTypeLabel(type: string | undefined) {
   return type ? formatSessionType(type) : "Global";
 }
+
+const COLUMNS = [
+  { column: "requested_by", Label: "Requested By", isSortable: false },
+  { column: "title", Label: "Title", isSortable: false },
+  { column: "entity", Label: "Entity", isSortable: false },
+  { column: "proposed_time", Label: "Proposed Time", isSortable: false },
+];
 
 export function IncomingRequestsList() {
   const { data, isLoading } = useIncomingRequests({});
@@ -56,69 +57,83 @@ export function IncomingRequestsList() {
 
   return (
     <>
-      <div className="rounded-md border">
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>Requested By</TableHead>
-              <TableHead>Title</TableHead>
-              <TableHead>Entity</TableHead>
-              <TableHead>Proposed Time</TableHead>
-              <TableHead className="text-right">Actions</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {requests.map((req) => (
-              <TableRow key={req.id}>
-                <TableCell>
-                  <div className="font-medium">{req.requested_by_name}</div>
-                  <div className="text-xs text-muted-foreground">
-                    {req.requested_by_muid}
-                  </div>
-                </TableCell>
-                <TableCell>
-                  <div className="font-medium">{req.title}</div>
-                  <div className="text-xs text-muted-foreground mt-0.5">
-                    {formatMode(req.mode)} •{" "}
-                    {req.max_participants
-                      ? `Max ${req.max_participants} pax`
-                      : "No limit"}
-                  </div>
-                </TableCell>
-                <TableCell>
-                  {req.entity_name ? (
-                    req.entity_name
-                  ) : (
-                    <span className="text-muted-foreground">Global</span>
-                  )}
-                  <div className="text-xs text-muted-foreground mt-0.5">
-                    {sessionTypeLabel(req.session_type)}
-                  </div>
-                </TableCell>
-                <TableCell>
-                  <div className="text-sm">
-                    {format(new Date(req.starts_at), "MMM d, yyyy")}
-                  </div>
-                  <div className="text-xs text-muted-foreground">
-                    {format(new Date(req.starts_at), "h:mm a")} -{" "}
-                    {format(new Date(req.ends_at), "h:mm a")}
-                  </div>
-                </TableCell>
-                <TableCell className="text-right">
-                  {req.status === "REQUESTED" ||
-                  req.status === "PENDING_APPROVAL" ? (
-                    <Button size="sm" onClick={() => setSelectedRequest(req)}>
-                      Review
-                    </Button>
-                  ) : (
-                    <Badge variant="outline">{req.status}</Badge>
-                  )}
-                </TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      </div>
+      <Table
+        rows={requests.map((r) => ({ id: r.id }))}
+        page={1}
+        perPage={requests.length}
+        columnOrder={COLUMNS}
+        id={["id"]}
+        customCellRender={(column, row) => {
+          const req = requests.find((r) => r.id === row.id);
+          if (!req) return null;
+          if (column === "requested_by") {
+            return (
+              <div>
+                <div className="font-medium">{req.requested_by_name}</div>
+                <div className="text-xs text-muted-foreground">
+                  {req.requested_by_muid}
+                </div>
+              </div>
+            );
+          }
+          if (column === "title") {
+            return (
+              <div>
+                <div className="font-medium">{req.title}</div>
+                <div className="mt-0.5 text-xs text-muted-foreground">
+                  {formatMode(req.mode)} •{" "}
+                  {req.max_participants
+                    ? `Max ${req.max_participants} pax`
+                    : "No limit"}
+                </div>
+              </div>
+            );
+          }
+          if (column === "entity") {
+            return (
+              <div>
+                {req.entity_name ? (
+                  req.entity_name
+                ) : (
+                  <span className="text-muted-foreground">Global</span>
+                )}
+                <div className="mt-0.5 text-xs text-muted-foreground">
+                  {sessionTypeLabel(req.session_type)}
+                </div>
+              </div>
+            );
+          }
+          if (column === "proposed_time") {
+            return (
+              <div>
+                <div className="text-sm">
+                  {format(new Date(req.starts_at), "MMM d, yyyy")}
+                </div>
+                <div className="text-xs text-muted-foreground">
+                  {format(new Date(req.starts_at), "h:mm a")} -{" "}
+                  {format(new Date(req.ends_at), "h:mm a")}
+                </div>
+              </div>
+            );
+          }
+          return null;
+        }}
+        customActionRender={(row) => {
+          const req = requests.find((r) => r.id === row.id);
+          if (!req) return null;
+          return req.status === "REQUESTED" ||
+            req.status === "PENDING_APPROVAL" ? (
+            <Button size="sm" onClick={() => setSelectedRequest(req)}>
+              Review
+            </Button>
+          ) : (
+            <Badge variant="outline">{req.status}</Badge>
+          );
+        }}
+      >
+        <THead columnOrder={COLUMNS} onIconClick={() => {}} action />
+        {null}
+      </Table>
 
       <VerifyRequestDialog
         request={selectedRequest}
