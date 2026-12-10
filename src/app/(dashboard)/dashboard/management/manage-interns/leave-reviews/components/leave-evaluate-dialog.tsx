@@ -13,7 +13,11 @@ import {
 } from "@/components/ui/dialog";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { type TLeaveRequest, useReviewLeave } from "@/features/intern";
+import {
+  formatTeam,
+  type TLeaveRequest,
+  useReviewLeave,
+} from "@/features/intern";
 
 const calculateDurationDays = (startStr: string, endStr: string) => {
   if (!startStr || !endStr) return 0;
@@ -51,7 +55,7 @@ export function LeaveEvaluateDialog({
         className="bg-card/95 backdrop-blur-xl border-border/60 w-full max-w-[calc(100%-2rem)] sm:max-w-lg p-4 sm:p-6"
       >
         <DialogHeader>
-          <DialogTitle className="text-xl font-black uppercase tracking-wider text-foreground">
+          <DialogTitle className="text-xl font-semibold text-foreground">
             Evaluate Leave Request
           </DialogTitle>
           <DialogDescription className="text-xs text-muted-foreground">
@@ -76,7 +80,7 @@ export function LeaveEvaluateDialog({
               <div className="space-y-4 py-2 my-2 text-sm max-h-[60vh] overflow-y-auto pr-1 w-full min-w-0">
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div className="flex flex-col gap-1">
-                    <span className="text-[10px] font-black text-muted-foreground uppercase tracking-wider block">
+                    <span className="text-xs font-medium text-muted-foreground block">
                       Intern
                     </span>
                     <span className="font-bold text-foreground text-sm">
@@ -84,7 +88,7 @@ export function LeaveEvaluateDialog({
                     </span>
                   </div>
                   <div className="flex flex-col gap-1">
-                    <span className="text-[10px] font-black text-muted-foreground uppercase tracking-wider block">
+                    <span className="text-xs font-medium text-muted-foreground block">
                       MUID
                     </span>
                     <span className="font-bold text-foreground text-sm">
@@ -95,7 +99,7 @@ export function LeaveEvaluateDialog({
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div className="flex flex-col gap-1">
-                    <span className="text-[10px] font-black text-muted-foreground uppercase tracking-wider block">
+                    <span className="text-xs font-medium text-muted-foreground block">
                       Submission Date
                     </span>
                     <span className="font-bold text-foreground text-sm">
@@ -111,10 +115,10 @@ export function LeaveEvaluateDialog({
                     </span>
                   </div>
                   <div className="flex flex-col gap-1 items-start">
-                    <span className="text-[10px] font-black text-muted-foreground uppercase tracking-wider block">
+                    <span className="text-xs font-medium text-muted-foreground block">
                       Leave Type
                     </span>
-                    <div className="inline-flex items-center rounded-full border px-2.5 py-0.5 transition-colors focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 text-foreground font-bold text-xs uppercase tracking-wider mt-1">
+                    <div className="inline-flex items-center rounded-full border px-2.5 py-0.5 transition-colors focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 text-foreground font-semibold text-xs mt-1">
                       {selectedLeave.leave_type}
                     </div>
                   </div>
@@ -122,7 +126,7 @@ export function LeaveEvaluateDialog({
 
                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                   <div className="flex flex-col gap-1">
-                    <span className="text-[10px] font-black text-muted-foreground uppercase tracking-wider block">
+                    <span className="text-xs font-medium text-muted-foreground block">
                       Start Date
                     </span>
                     <span className="font-bold text-foreground text-sm">
@@ -133,7 +137,7 @@ export function LeaveEvaluateDialog({
                     </span>
                   </div>
                   <div className="flex flex-col gap-1">
-                    <span className="text-[10px] font-black text-muted-foreground uppercase tracking-wider block">
+                    <span className="text-xs font-medium text-muted-foreground block">
                       End Date
                     </span>
                     <span className="font-bold text-foreground text-sm">
@@ -144,7 +148,7 @@ export function LeaveEvaluateDialog({
                     </span>
                   </div>
                   <div className="flex flex-col gap-1">
-                    <span className="text-[10px] font-black text-muted-foreground uppercase tracking-wider block">
+                    <span className="text-xs font-medium text-muted-foreground block">
                       Duration Days
                     </span>
                     <span className="font-bold text-foreground text-sm">
@@ -155,14 +159,14 @@ export function LeaveEvaluateDialog({
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div className="flex flex-col gap-1">
-                    <span className="text-[10px] font-black text-muted-foreground uppercase tracking-wider block">
+                    <span className="text-xs font-medium text-muted-foreground block">
                       Status
                     </span>
                     <div className="mt-1">
                       {selectedLeave.status === "APPROVED" && (
                         <Badge
                           variant="outline"
-                          className="gap-1.5 text-success border-success/30 font-bold uppercase text-xs"
+                          className="gap-1.5 text-success border-success/30 font-semibold text-xs"
                         >
                           <CheckCircle2 className="w-3 h-3" /> Approved
                         </Badge>
@@ -170,7 +174,7 @@ export function LeaveEvaluateDialog({
                       {selectedLeave.status === "REJECTED" && (
                         <Badge
                           variant="outline"
-                          className="gap-1.5 text-destructive border-destructive/30 font-bold uppercase text-xs"
+                          className="gap-1.5 text-destructive border-destructive/30 font-semibold text-xs"
                         >
                           <XCircle className="w-3 h-3" /> Rejected
                         </Badge>
@@ -178,7 +182,7 @@ export function LeaveEvaluateDialog({
                       {selectedLeave.status === "CANCELLED" && (
                         <Badge
                           variant="outline"
-                          className="gap-1.5 text-muted-foreground border-border font-bold uppercase text-xs"
+                          className="gap-1.5 text-muted-foreground border-border font-semibold text-xs"
                         >
                           <Shield className="w-3 h-3" /> Cancelled
                         </Badge>
@@ -186,17 +190,25 @@ export function LeaveEvaluateDialog({
                       {selectedLeave.status === "PENDING" && (
                         <Badge
                           variant="outline"
-                          className="gap-1.5 text-warning border-warning/30 font-bold uppercase text-xs"
+                          className="gap-1.5 text-warning border-warning/30 font-semibold text-xs"
                         >
                           <AlertTriangle className="w-3 h-3" /> Pending
                         </Badge>
                       )}
                     </div>
                   </div>
+                  <div className="flex flex-col gap-1">
+                    <span className="text-xs font-medium text-muted-foreground block">
+                      Team
+                    </span>
+                    <span className="font-bold text-foreground text-sm">
+                      {formatTeam(selectedLeave.team)}
+                    </span>
+                  </div>
                 </div>
 
                 <div className="flex flex-col gap-1">
-                  <span className="text-[10px] font-black text-muted-foreground uppercase tracking-wider block">
+                  <span className="text-xs font-medium text-muted-foreground block">
                     Reason for Respite
                   </span>
                   <p className="bg-muted/40 p-2.5 rounded-lg text-xs font-semibold text-foreground/80 mt-1 border border-border/20 max-h-40 overflow-y-auto leading-relaxed break-words">
@@ -206,25 +218,36 @@ export function LeaveEvaluateDialog({
 
                 {selectedLeave.status === "PENDING" ? (
                   <div className="space-y-2 pt-2 border-t border-border/20 flex flex-col gap-1">
-                    <Label className="text-[10px] font-black uppercase tracking-[0.2em] text-muted-foreground">
+                    <Label className="text-xs font-medium text-muted-foreground">
                       Review Notes / Feedback
                     </Label>
                     <Textarea
                       value={reviewNote}
+                      maxLength={300}
                       onChange={(e) => onReviewNoteChange(e.target.value)}
                       placeholder="Feedback visible to the intern..."
                       className="min-h-[80px] text-xs font-semibold resize-none"
                     />
                   </div>
                 ) : (
-                  selectedLeave.review_note && (
+                  (selectedLeave.review_note || selectedLeave.reviewed_by) && (
                     <div className="pt-2 border-t border-border/20 flex flex-col gap-1">
-                      <span className="text-[10px] font-black text-muted-foreground uppercase tracking-wider block">
+                      <span className="text-xs font-medium text-muted-foreground block">
                         Council Review Note
                       </span>
-                      <p className="p-2.5 bg-muted/20 border rounded-lg text-xs mt-1 text-muted-foreground leading-relaxed break-words">
-                        {selectedLeave.review_note}
-                      </p>
+                      {selectedLeave.review_note && (
+                        <p className="p-2.5 bg-muted/20 border rounded-lg text-xs mt-1 text-muted-foreground leading-relaxed break-words">
+                          {selectedLeave.review_note}
+                        </p>
+                      )}
+                      {selectedLeave.reviewed_by && (
+                        <span className="text-xs text-muted-foreground">
+                          By {selectedLeave.reviewed_by.full_name} (
+                          {selectedLeave.reviewed_by.muid})
+                          {selectedLeave.reviewed_at &&
+                            ` on ${new Date(selectedLeave.reviewed_at).toLocaleDateString()}`}
+                        </span>
+                      )}
                     </div>
                   )
                 )}
@@ -239,7 +262,7 @@ export function LeaveEvaluateDialog({
                 type="button"
                 variant="outline"
                 onClick={onClose}
-                className="gap-2 text-[10px] tracking-widest h-10 shadow-lg"
+                className="gap-2 text-xs h-10 shadow-lg"
               >
                 Close
               </Button>
@@ -254,7 +277,7 @@ export function LeaveEvaluateDialog({
                   }}
                   disabled={reviewMutation.isPending}
                   variant="outline"
-                  className="border-destructive text-destructive hover:bg-destructive hover:text-white hover:border-destructive hover:bg-none gap-2 text-[10px] tracking-widest h-10 shadow-lg font-bold"
+                  className="border-destructive text-destructive hover:bg-destructive hover:text-white hover:border-destructive hover:bg-none gap-2 text-xs h-10 shadow-lg font-bold"
                 >
                   Reject
                 </Button>
@@ -268,7 +291,7 @@ export function LeaveEvaluateDialog({
                   }}
                   disabled={reviewMutation.isPending}
                   variant="outline"
-                  className="border-success text-success hover:bg-success hover:text-white hover:border-success hover:bg-none gap-2 text-[10px] tracking-widest h-10 shadow-lg font-bold"
+                  className="border-success text-success hover:bg-success hover:text-white hover:border-success hover:bg-none gap-2 text-xs h-10 shadow-lg font-bold"
                 >
                   Approve
                 </Button>
@@ -279,7 +302,7 @@ export function LeaveEvaluateDialog({
               type="button"
               variant="outline"
               onClick={onClose}
-              className="w-full gap-2 text-[10px] tracking-widest h-10 shadow-lg font-bold"
+              className="w-full gap-2 text-xs h-10 shadow-lg font-bold"
             >
               Close
             </Button>

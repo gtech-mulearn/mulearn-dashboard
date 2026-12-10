@@ -1,23 +1,33 @@
 import { ApiError, apiClient, endpoints } from "@/api";
+import {
+  MonthlyReviewCurrentResponseSchema,
+  MonthlyReviewListResponseSchema,
+  MonthlyReviewPrefillResponseSchema,
+  MonthlyReviewResponseSchema,
+  MyTeamMembersResponseSchema,
+  TeamRefListResponseSchema,
+} from "../schemas/api.schemas";
 import type {
   TInternActivityLog,
   TInternOverviewStatus,
   TInternTask,
+  TInternTaskStatus,
   TLeaderboardMe,
   TLeaderboardRow,
   TLeaveBalance,
   TLeaveRequest,
   TLeaveSubmitPayload,
-  TMinuteItem,
+  TMonthlyReview,
+  TMonthlyReviewCurrent,
+  TMonthlyReviewPayload,
+  TMonthlyReviewPrefill,
+  TMyTeamMembers,
   TPaginatedData,
-  TSubmitMinutePayload,
+  TTeamRef,
   TTimesheet,
+  TTimesheetPrefill,
   TTimesheetSubmitPayload,
-  TTimesheetSummary,
   TTimesheetUpdatePayload,
-  TWeeklyReview,
-  TWeeklyReviewSubmitPayload,
-  TWeeklyReviewUpdatePayload,
 } from "../types";
 
 export interface TInternQueryParams {
@@ -26,15 +36,44 @@ export interface TInternQueryParams {
   page_size?: number;
   search?: string;
   sortBy?: string;
-  sortOrder?: string;
+  /**
+   * UI-only sort direction. Never sent as its own query param: the backend
+   * expects direction as a `-` prefix on `sortBy` (e.g. `sortBy=-entry_date`).
+   */
+  sortOrder?: "asc" | "desc" | string;
   status?: string;
-  guild?: string;
   complexity?: string;
   category?: string;
-  team?: string;
+  /** Admin only: one team. */
+  team_id?: string;
+  /** `true` includes people who are no longer current members. */
+  include_former?: boolean;
+  /** Admin only (teams list): also list inactive teams. */
+  include_inactive?: boolean;
+  muid?: string;
+  date_from?: string;
+  date_to?: string;
+  year?: number;
+  month?: number;
+  /** Missing timesheets: `YYYY-MM-DD` (default today). */
+  date?: string;
+  /** Missing timesheets: filter on-leave people. */
+  on_leave?: boolean;
+  /** CSV range exports: `YYYY-MM-DD` (timesheets) or `YYYY-MM` (monthly). */
+  from?: string;
+  to?: string;
 }
 
-function buildQueryString(params?: TInternQueryParams): string {
+function buildSortBy(params: TInternQueryParams): string | undefined {
+  if (!params.sortBy) return undefined;
+  const field = params.sortBy.replace(/^-/, "");
+  const isDesc =
+    params.sortOrder === "desc" ||
+    (params.sortOrder === undefined && params.sortBy.startsWith("-"));
+  return isDesc ? `-${field}` : field;
+}
+
+export function buildQueryString(params?: TInternQueryParams): string {
   if (!params) return "";
   const searchParams = new URLSearchParams();
   if (params.page !== undefined) {
@@ -45,13 +84,27 @@ function buildQueryString(params?: TInternQueryParams): string {
     searchParams.set("perPage", String(perPageVal));
   }
   if (params.search) searchParams.set("search", params.search);
-  if (params.sortBy) searchParams.set("sortBy", params.sortBy);
-  if (params.sortOrder) searchParams.set("sortOrder", params.sortOrder);
+  const sortBy = buildSortBy(params);
+  if (sortBy) searchParams.set("sortBy", sortBy);
   if (params.status) searchParams.set("status", params.status);
-  if (params.guild) searchParams.set("guild", params.guild);
   if (params.complexity) searchParams.set("complexity", params.complexity);
   if (params.category) searchParams.set("category", params.category);
-  if (params.team) searchParams.set("team", params.team);
+  if (params.team_id) searchParams.set("team_id", params.team_id);
+  if (params.include_former) searchParams.set("include_former", "true");
+  if (params.include_inactive) searchParams.set("include_inactive", "true");
+  if (params.on_leave !== undefined) {
+    searchParams.set("on_leave", String(params.on_leave));
+  }
+  if (params.date) searchParams.set("date", params.date);
+  if (params.from) searchParams.set("from", params.from);
+  if (params.to) searchParams.set("to", params.to);
+  if (params.muid) searchParams.set("muid", params.muid);
+  if (params.date_from) searchParams.set("date_from", params.date_from);
+  if (params.date_to) searchParams.set("date_to", params.date_to);
+  if (params.year !== undefined) searchParams.set("year", String(params.year));
+  if (params.month !== undefined) {
+    searchParams.set("month", String(params.month));
+  }
   const qStr = searchParams.toString();
   return qStr ? `?${qStr}` : "";
 }
@@ -91,20 +144,8 @@ export const internApi = {
     return apiClient.get<TTimesheet>(endpoints.intern.timesheetDetail(id));
   },
 
-  getTimesheetsPrefill: async (): Promise<{
-    tasks: Array<{
-      task_id: string;
-      title: string;
-      category: string;
-      deadline: string;
-      status: string;
-      complexity: string;
-      output_link: string | null;
-      is_overdue: boolean;
-    }>;
-    on_leave: boolean;
-  }> => {
-    return apiClient.get(endpoints.intern.timesheetsPrefill);
+  getTimesheetsPrefill: async (): Promise<TTimesheetPrefill> => {
+    return apiClient.get<TTimesheetPrefill>(endpoints.intern.timesheetsPrefill);
   },
 
   submitTimesheet: async (payload: TTimesheetSubmitPayload): Promise<void> => {
@@ -118,8 +159,16 @@ export const internApi = {
     await apiClient.patch(endpoints.intern.timesheetDetail(id), payload);
   },
 
-  getTimesheetToday: async (): Promise<TTimesheet> => {
-    return apiClient.get<TTimesheet>(endpoints.intern.timesheetToday);
+  /** Returns `null` when nothing was submitted today (backend answers 400). */
+  getTimesheetToday: async (): Promise<TTimesheet | null> => {
+    try {
+      return await apiClient.get<TTimesheet>(endpoints.intern.timesheetToday);
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 400) {
+        return null;
+      }
+      throw error;
+    }
   },
 
   getTimesheetHistory: async (
@@ -131,66 +180,76 @@ export const internApi = {
     );
   },
 
-  getTimesheetSummary: async (): Promise<TTimesheetSummary> => {
-    return apiClient.get<TTimesheetSummary>(endpoints.intern.timesheetSummary);
-  },
-
-  // ── Weekly Reviews ──────────────────────────────────────────
-  getWeeklyReviews: async (
+  // ── Monthly Reviews ─────────────────────────────────────────
+  getMonthlyReviews: async (
     params?: TInternQueryParams,
-  ): Promise<TPaginatedData<TWeeklyReview>> => {
+  ): Promise<TPaginatedData<TMonthlyReview>> => {
     const qs = buildQueryString(params);
-    return apiClient.get<TPaginatedData<TWeeklyReview>>(
-      `${endpoints.intern.reviews}${qs}`,
+    const res = await apiClient.get(
+      `${endpoints.intern.monthlyReviews}${qs}`,
+      MonthlyReviewListResponseSchema,
     );
+    return res.response;
   },
 
-  getWeeklyReviewDetail: async (id: string): Promise<TWeeklyReview> => {
-    return apiClient.get<TWeeklyReview>(endpoints.intern.reviewDetail(id));
+  getMonthlyReviewDetail: async (id: string): Promise<TMonthlyReview> => {
+    const res = await apiClient.get(
+      endpoints.intern.monthlyReviewDetail(id),
+      MonthlyReviewResponseSchema,
+    );
+    return res.response;
   },
 
-  getWeeklyReviewsPrefill: async (): Promise<{
-    iso_year: number;
-    iso_week: number;
-    week_start: string;
-    week_end: string;
-    tasks: Array<{
-      task_id: string;
-      title: string;
-      category: string;
-      complexity: string;
-      deadline: string;
-      status: string;
-      output_link: string | null;
-    }>;
-  }> => {
-    return apiClient.get(endpoints.intern.reviewsPrefill);
+  getMonthlyReviewPrefill: async (): Promise<TMonthlyReviewPrefill> => {
+    const res = await apiClient.get(
+      endpoints.intern.monthlyReviewsPrefill,
+      MonthlyReviewPrefillResponseSchema,
+    );
+    return res.response;
   },
 
-  submitWeeklyReview: async (
-    payload: TWeeklyReviewSubmitPayload,
-  ): Promise<void> => {
-    await apiClient.post(endpoints.intern.reviews, payload);
+  getMonthlyReviewCurrent: async (): Promise<TMonthlyReviewCurrent> => {
+    const res = await apiClient.get(
+      endpoints.intern.monthlyReviewCurrent,
+      MonthlyReviewCurrentResponseSchema,
+    );
+    return res.response;
   },
 
-  updateWeeklyReview: async (
+  getMonthlyReviewHistory: async (
+    params?: TInternQueryParams,
+  ): Promise<TPaginatedData<TMonthlyReview>> => {
+    const qs = buildQueryString(params);
+    const res = await apiClient.get(
+      `${endpoints.intern.monthlyReviewHistory}${qs}`,
+      MonthlyReviewListResponseSchema,
+    );
+    return res.response;
+  },
+
+  /** Submits (or, after a rejection, resubmits) the open window's review. */
+  submitMonthlyReview: async (
+    payload: TMonthlyReviewPayload,
+  ): Promise<TMonthlyReview> => {
+    const res = await apiClient.post(
+      endpoints.intern.monthlyReviews,
+      payload,
+      MonthlyReviewResponseSchema,
+    );
+    return res.response;
+  },
+
+  /** Edits a `PENDING` review while its window is open. */
+  updateMonthlyReview: async (
     id: string,
-    payload: TWeeklyReviewUpdatePayload,
-  ): Promise<void> => {
-    await apiClient.patch(endpoints.intern.reviewDetail(id), payload);
-  },
-
-  getWeeklyReviewCurrent: async (): Promise<TWeeklyReview> => {
-    return apiClient.get<TWeeklyReview>(endpoints.intern.reviewCurrent);
-  },
-
-  getWeeklyReviewHistory: async (
-    params?: TInternQueryParams,
-  ): Promise<TPaginatedData<TWeeklyReview>> => {
-    const qs = buildQueryString(params);
-    return apiClient.get<TPaginatedData<TWeeklyReview>>(
-      `${endpoints.intern.reviewHistory}${qs}`,
+    payload: TMonthlyReviewPayload,
+  ): Promise<TMonthlyReview> => {
+    const res = await apiClient.patch(
+      endpoints.intern.monthlyReviewDetail(id),
+      payload,
+      MonthlyReviewResponseSchema,
     );
+    return res.response;
   },
 
   // ── Tasks ──────────────────────────────────────────────────
@@ -205,19 +264,13 @@ export const internApi = {
 
   updateMyTaskStatus: async (
     id: string,
-    status: "WAITING_FOR_REVIEW" | "IN_PROGRESS" | "COMPLETED" | "ON_HOLD",
+    status: TInternTaskStatus,
     output_link?: string,
   ): Promise<void> => {
     await apiClient.patch(endpoints.intern.taskSubmit(id), {
       status,
       output_link,
     });
-  },
-
-  getTaskCategories: async (): Promise<Record<string, string[]>> => {
-    return apiClient.get<Record<string, string[]>>(
-      endpoints.intern.tasksCategories,
-    );
   },
 
   getTaskDetail: async (id: string): Promise<TInternTask> => {
@@ -278,35 +331,30 @@ export const internApi = {
       );
     } catch (error) {
       if (error instanceof ApiError && error.status === 400) {
-        return { rank: 0, score: 0 };
+        return { rank: 0, karma: 0 };
       }
       throw error;
     }
   },
 
-  // ── Guilds ─────────────────────────────────────────────────
-  getGuilds: async (): Promise<string[]> => {
-    return apiClient.get<string[]>(endpoints.intern.guilds);
-  },
-
-  // ── Minutes ────────────────────────────────────────────────
-  submitMinute: async (payload: TSubmitMinutePayload): Promise<void> => {
-    await apiClient.post(endpoints.intern.minutes, payload);
-  },
-
-  updateMinute: async (
-    id: string,
-    payload: TSubmitMinutePayload,
-  ): Promise<void> => {
-    await apiClient.put(endpoints.intern.minuteDetail(id), payload);
-  },
-
-  getMyMinutes: async (
-    params?: TInternQueryParams,
-  ): Promise<TPaginatedData<TMinuteItem>> => {
-    const qs = buildQueryString(params);
-    return apiClient.get<TPaginatedData<TMinuteItem>>(
-      `${endpoints.intern.minutes}${qs}`,
+  // ── Teams ──────────────────────────────────────────────────
+  /** Active teams for dropdowns (not paginated). */
+  getActiveTeams: async (): Promise<TTeamRef[]> => {
+    const res = await apiClient.get(
+      endpoints.intern.teams,
+      TeamRefListResponseSchema,
     );
+    return res.response;
+  },
+
+  getMyTeamMembers: async (
+    params?: TInternQueryParams,
+  ): Promise<TMyTeamMembers> => {
+    const qs = buildQueryString(params);
+    const res = await apiClient.get(
+      `${endpoints.intern.teamMembers}${qs}`,
+      MyTeamMembersResponseSchema,
+    );
+    return res.response;
   },
 };

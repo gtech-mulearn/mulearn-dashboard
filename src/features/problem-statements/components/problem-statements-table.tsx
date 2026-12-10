@@ -16,12 +16,18 @@ import {
 import { formatDeadline, participantCount } from "../lib/format";
 import type { ProblemStatement } from "../types/problem-statement.types";
 import { ProblemStatementCompany } from "./problem-statement-company";
+import {
+  creatorAsOnBehalfOf,
+  ProblemStatementOnBehalfOf,
+} from "./problem-statement-on-behalf-of";
 import { ProblemStatementStatusBadges } from "./problem-statement-status-badge";
 
 interface ProblemStatementsTableProps {
   statements: ProblemStatement[];
   onView: (statement: ProblemStatement) => void;
   isManageView?: boolean;
+  /** Admin-only: show the user a statement was drafted on behalf of */
+  showOnBehalfOf?: boolean;
   emptyTitle: string;
   emptyDescription: string;
   emptyAction?: ReactNode;
@@ -31,6 +37,7 @@ export function ProblemStatementsTable({
   statements,
   onView,
   isManageView = false,
+  showOnBehalfOf = false,
   emptyTitle,
   emptyDescription,
   emptyAction,
@@ -75,6 +82,14 @@ export function ProblemStatementsTable({
                 <ProblemStatementCompany
                   company={statement.company}
                   className="mt-1"
+                />
+                <ProblemStatementOnBehalfOf
+                  user={
+                    showOnBehalfOf
+                      ? statement.on_behalf_of
+                      : creatorAsOnBehalfOf(statement.creator)
+                  }
+                  className="mt-1 text-xs"
                 />
               </TableCell>
               <TableCell>

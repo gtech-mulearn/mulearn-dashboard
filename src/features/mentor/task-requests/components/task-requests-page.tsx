@@ -14,6 +14,8 @@ import {
 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { type Resolver, useForm } from "react-hook-form";
+import Table from "@/components/dashboard/table/Table";
+import THead from "@/components/dashboard/table/Thead";
 import { TaskDetailDialog } from "@/components/task-detail-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -43,14 +45,6 @@ import {
 } from "@/components/ui/select";
 import { Skeleton } from "@/components/ui/skeleton";
 import { StateDisplay } from "@/components/ui/state-display";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import {
@@ -551,6 +545,14 @@ function TaskStatusBadge({ status }: { status: string }) {
 }
 
 // ─── Tasks Table ──────────────────────────────────────────────────────────────
+const TASK_COLUMNS = [
+  { column: "title", Label: "Task", isSortable: false },
+  { column: "ig", Label: "IG", isSortable: false },
+  { column: "karma", Label: "Karma", isSortable: false },
+  { column: "status", Label: "Status", isSortable: false },
+  { column: "submitted", Label: "Submitted", isSortable: false },
+];
+
 function TasksTable({
   tasks,
   isLoading,
@@ -587,127 +589,130 @@ function TasksTable({
   }
 
   return (
-    <Table>
-      <TableHeader>
-        <TableRow>
-          <TableHead className="w-1/6">Task</TableHead>
-          <TableHead className="w-1/6">IG</TableHead>
-          <TableHead className="w-1/6">Karma</TableHead>
-          <TableHead className="w-1/6">Status</TableHead>
-          <TableHead className="w-1/6">Submitted</TableHead>
-          <TableHead className="w-1/6 text-right">Actions</TableHead>
-        </TableRow>
-      </TableHeader>
-      <TableBody>
-        {tasks.map((task) => (
-          <TableRow
-            key={task.id}
-            className="cursor-pointer"
-            onClick={() => onView(task)}
-          >
-            {/* Title + hashtag */}
-            <TableCell className="font-medium">
-              <div className="flex flex-col gap-0.5">
-                <span>{task.title}</span>
-                {task.hashtag && (
-                  <span className="text-xs text-muted-foreground">
-                    {task.hashtag.startsWith("#")
-                      ? task.hashtag
-                      : `#${task.hashtag}`}
-                  </span>
-                )}
-              </div>
-            </TableCell>
-
-            {/* IG */}
-            <TableCell className="text-sm text-muted-foreground">
+    <Table
+      rows={tasks.map((t) => ({ id: t.id }))}
+      page={1}
+      perPage={tasks.length}
+      columnOrder={TASK_COLUMNS}
+      id={["id"]}
+      onRowClick={(row) => {
+        const task = tasks.find((t) => t.id === row.id);
+        if (task) onView(task);
+      }}
+      customCellRender={(column, row) => {
+        const task = tasks.find((t) => t.id === row.id);
+        if (!task) return null;
+        if (column === "title") {
+          return (
+            <div className="flex flex-col gap-0.5 font-medium">
+              <span>{task.title}</span>
+              {task.hashtag && (
+                <span className="text-xs font-normal text-muted-foreground">
+                  {task.hashtag.startsWith("#")
+                    ? task.hashtag
+                    : `#${task.hashtag}`}
+                </span>
+              )}
+            </div>
+          );
+        }
+        if (column === "ig") {
+          return (
+            <span className="text-sm text-muted-foreground">
               {task.ig ?? "—"}
-            </TableCell>
-
-            {/* Karma */}
-            <TableCell>
-              <span className="font-mono text-sm font-medium">
-                {task.karma} pts
-              </span>
-            </TableCell>
-
-            {/* Status + rejection reason */}
-            <TableCell>
-              <div className="flex flex-col gap-1">
-                <TaskStatusBadge status={task.approval_status} />
-                {task.approval_status === "rejected" &&
-                  task.rejection_reason && (
-                    <Tooltip>
-                      <TooltipTrigger asChild>
-                        <p className="max-w-[140px] truncate text-xs text-destructive cursor-help">
-                          {task.rejection_reason}
-                        </p>
-                      </TooltipTrigger>
-                      <TooltipContent className="max-w-xs">
-                        <p className="text-xs">{task.rejection_reason}</p>
-                      </TooltipContent>
-                    </Tooltip>
-                  )}
-              </div>
-            </TableCell>
-
-            {/* Submitted date */}
-            <TableCell className="text-sm text-muted-foreground">
+            </span>
+          );
+        }
+        if (column === "karma") {
+          return (
+            <span className="font-mono text-sm font-medium">
+              {task.karma} pts
+            </span>
+          );
+        }
+        if (column === "status") {
+          return (
+            <div className="flex flex-col gap-1">
+              <TaskStatusBadge status={task.approval_status} />
+              {task.approval_status === "rejected" && task.rejection_reason && (
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <p className="max-w-[140px] cursor-help truncate text-xs text-destructive">
+                      {task.rejection_reason}
+                    </p>
+                  </TooltipTrigger>
+                  <TooltipContent className="max-w-xs">
+                    <p className="text-xs">{task.rejection_reason}</p>
+                  </TooltipContent>
+                </Tooltip>
+              )}
+            </div>
+          );
+        }
+        if (column === "submitted") {
+          return (
+            <span className="text-sm text-muted-foreground">
               {task.requested_at
                 ? new Date(task.requested_at).toLocaleDateString()
                 : task.created_at
                   ? new Date(task.created_at).toLocaleDateString()
                   : "—"}
-            </TableCell>
+            </span>
+          );
+        }
+        return null;
+      }}
+      customActionRender={(row) => {
+        const task = tasks.find((t) => t.id === row.id);
+        if (!task) return null;
+        return (
+          <div className="flex items-center justify-end gap-1">
+            {/* Edit — available for pending and rejected tasks */}
+            {(task.approval_status === "pending" ||
+              task.approval_status === "rejected") && (
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="h-8 w-8 text-muted-foreground hover:text-foreground"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onEdit(task);
+                    }}
+                  >
+                    <Edit2 className="h-4 w-4" />
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent>Edit</TooltipContent>
+              </Tooltip>
+            )}
 
-            {/* Actions */}
-            <TableCell className="text-right">
-              <div className="flex items-center justify-end gap-1">
-                {/* Edit — available for pending and rejected tasks */}
-                {(task.approval_status === "pending" ||
-                  task.approval_status === "rejected") && (
-                  <Tooltip>
-                    <TooltipTrigger asChild>
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        className="h-8 w-8 text-muted-foreground hover:text-foreground"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          onEdit(task);
-                        }}
-                      >
-                        <Edit2 className="h-4 w-4" />
-                      </Button>
-                    </TooltipTrigger>
-                    <TooltipContent>Edit</TooltipContent>
-                  </Tooltip>
-                )}
-
-                {/* Delete — only for pending tasks */}
-                {task.approval_status === "pending" && (
-                  <Tooltip>
-                    <TooltipTrigger asChild>
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        className="h-8 w-8 text-destructive hover:bg-destructive/10"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          onDelete(task);
-                        }}
-                      >
-                        <Trash2 className="h-4 w-4" />
-                      </Button>
-                    </TooltipTrigger>
-                    <TooltipContent>Delete</TooltipContent>
-                  </Tooltip>
-                )}
-              </div>
-            </TableCell>
-          </TableRow>
-        ))}
-      </TableBody>
+            {/* Delete — only for pending tasks */}
+            {task.approval_status === "pending" && (
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="h-8 w-8 text-destructive hover:bg-destructive/10"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onDelete(task);
+                    }}
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent>Delete</TooltipContent>
+              </Tooltip>
+            )}
+          </div>
+        );
+      }}
+    >
+      <THead columnOrder={TASK_COLUMNS} onIconClick={() => {}} action />
+      {null}
     </Table>
   );
 }
@@ -743,7 +748,10 @@ export function TaskRequestsPage() {
               Submit and track tasks you've requested for admin approval.
             </p>
           </div>
-          <Button onClick={() => setCreateOpen(true)}>
+          <Button
+            onClick={() => setCreateOpen(true)}
+            data-tour-id="page:mentor-task-requests:submit"
+          >
             <Plus className="mr-2 h-4 w-4" />
             Submit Task
           </Button>
@@ -751,7 +759,7 @@ export function TaskRequestsPage() {
 
         {/* Tabs */}
         <Tabs defaultValue="all">
-          <TabsList>
+          <TabsList data-tour-id="page:mentor-task-requests:tabs">
             <TabsTrigger value="all">All Tasks</TabsTrigger>
             <TabsTrigger value="pending">
               Pending
@@ -765,7 +773,11 @@ export function TaskRequestsPage() {
             <TabsTrigger value="rejected">Rejected</TabsTrigger>
           </TabsList>
 
-          <TabsContent value="all" className="mt-4">
+          <TabsContent
+            value="all"
+            className="mt-4"
+            data-tour-id="page:mentor-task-requests:all-tasks"
+          >
             <TasksTable
               tasks={allResult?.data}
               isLoading={allLoading}

@@ -107,7 +107,7 @@ export const endpoints = {
     districts: "/api/v1/register/district/list/",
     /** POST - List of colleges in district */
     collegesInDistrict: "/api/v1/register/college/list/",
-    /** GET - List of schools */
+    /** POST - List of schools in district (requires district) */
     schools: "/api/v1/register/schools/list/",
   },
 
@@ -1015,13 +1015,15 @@ export const endpoints = {
   },
 
   // ============================================
-  // Utility Endpoints
+  // Skill Endpoints
   // ============================================
-  utils: {
-    /** GET - QuickChart QR Code generator */
-    qrCode: (text: string) =>
-      `https://quickchart.io/qr?text=${encodeURIComponent(text)}&centerImageUrl=https://avatars.githubusercontent.com/u/98015594?s=88&v=4`,
+  skills: {
+    /** GET - Paginated skill list (query: search, perPage, pageIndex, sortBy, isAsc, activeOnly) → { skills, pagination } */
+    list: "/api/v1/dashboard/skill/",
+    /** POST - Create skill (admin only). Body: { name, code, description?, icon?, is_active? } */
+    create: "/api/v1/dashboard/skill/create/",
   },
+
   // ============================================
   // URL Shortener Endpoints
   // ============================================
@@ -1477,13 +1479,12 @@ export const endpoints = {
       `/api/v1/dashboard/intern/timesheets/${id}/`,
     timesheetToday: "/api/v1/dashboard/intern/timesheets/today/",
     timesheetHistory: "/api/v1/dashboard/intern/timesheets/history/",
-    timesheetSummary: "/api/v1/dashboard/intern/timesheets/summary/",
-    reviews: "/api/v1/dashboard/intern/reviews/",
-    reviewsPrefill: "/api/v1/dashboard/intern/reviews/prefill/",
-    reviewDetail: (id: string) => `/api/v1/dashboard/intern/reviews/${id}/`,
-    reviewCurrent: "/api/v1/dashboard/intern/reviews/current/",
-    reviewHistory: "/api/v1/dashboard/intern/reviews/history/",
-    tasksCategories: "/api/v1/dashboard/intern/tasks/categories/",
+    monthlyReviews: "/api/v1/dashboard/intern/monthly-reviews/",
+    monthlyReviewsPrefill: "/api/v1/dashboard/intern/monthly-reviews/prefill/",
+    monthlyReviewDetail: (id: string) =>
+      `/api/v1/dashboard/intern/monthly-reviews/${id}/`,
+    monthlyReviewCurrent: "/api/v1/dashboard/intern/monthly-reviews/current/",
+    monthlyReviewHistory: "/api/v1/dashboard/intern/monthly-reviews/history/",
     tasksMine: "/api/v1/dashboard/intern/tasks/mine/",
     taskDetail: (id: string) => `/api/v1/dashboard/intern/tasks/${id}/detail/`,
     taskSubmit: (id: string) => `/api/v1/dashboard/intern/tasks/${id}/`,
@@ -1493,14 +1494,21 @@ export const endpoints = {
     leaveBalance: "/api/v1/dashboard/intern/leave/balance/",
     leaderboard: "/api/v1/dashboard/intern/leaderboard/",
     leaderboardMe: "/api/v1/dashboard/intern/leaderboard/me/",
-    guilds: "/api/v1/dashboard/intern/guilds/",
-    minutes: "/api/v1/dashboard/intern/minutes/",
-    minuteDetail: (id: string) => `/api/v1/dashboard/intern/minutes/${id}/`,
+    /** GET - Active teams `{id,name,code}` for dropdowns (Intern, Admin) */
+    teams: "/api/v1/dashboard/intern/teams/",
+    /** GET - Caller's team + members (paginated) */
+    teamMembers: "/api/v1/dashboard/intern/team/members/",
   },
   manageInterns: {
     interns: "/api/v1/dashboard/manage-interns/interns/",
-    internDetail: (id: string) =>
-      `/api/v1/dashboard/manage-interns/interns/${id}/`,
+    /** GET / PATCH / DELETE by user id */
+    internDetail: (userId: string) =>
+      `/api/v1/dashboard/manage-interns/interns/${userId}/`,
+    reassign: "/api/v1/dashboard/manage-interns/interns/reassign/",
+    teams: "/api/v1/dashboard/manage-interns/teams/",
+    teamDetail: (id: string) => `/api/v1/dashboard/manage-interns/teams/${id}/`,
+    teamActivate: (id: string) =>
+      `/api/v1/dashboard/manage-interns/teams/${id}/activate/`,
     status: "/api/v1/dashboard/manage-interns/status/",
     export: "/api/v1/dashboard/manage-interns/interns/export/",
     tasks: "/api/v1/dashboard/manage-interns/tasks/",
@@ -1515,12 +1523,20 @@ export const endpoints = {
     leaveReview: (id: string) =>
       `/api/v1/dashboard/manage-interns/leave/${id}/review/`,
     timesheetsReview: "/api/v1/dashboard/manage-interns/reviews/timesheets/",
-    timesheetReviewDetail: (id: string) =>
+    /** PATCH - Save a review note `{ review_note }` */
+    timesheetReview: (id: string) =>
       `/api/v1/dashboard/manage-interns/reviews/timesheets/${id}/review/`,
-    reviews: "/api/v1/dashboard/manage-interns/reviews/",
-    weeklyReviewDetail: (id: string) =>
-      `/api/v1/dashboard/manage-interns/reviews/reviews/${id}/review/`,
-    minutes: "/api/v1/dashboard/intern/minutes/",
+    missingTimesheets:
+      "/api/v1/dashboard/manage-interns/reviews/timesheets/missing/",
+    missingTimesheetsExport:
+      "/api/v1/dashboard/manage-interns/reviews/timesheets/missing/export/",
+    missingMonthlyReviews:
+      "/api/v1/dashboard/manage-interns/reviews/monthly/missing/",
+    missingMonthlyReviewsExport:
+      "/api/v1/dashboard/manage-interns/reviews/monthly/missing/export/",
+    monthlyReviews: "/api/v1/dashboard/manage-interns/reviews/monthly/",
+    monthlyReviewDetail: (id: string) =>
+      `/api/v1/dashboard/manage-interns/reviews/monthly/${id}/review/`,
     importTemplate: "/api/v1/dashboard/manage-interns/interns/import/template/",
     bulkImport: "/api/v1/dashboard/manage-interns/interns/import/",
   },

@@ -132,6 +132,9 @@ export const UserProfileSchema = z
     dob: z.string().optional(),
     college_code: z.string().nullable().optional(),
     college_id: z.string().nullable().optional(),
+    /** A mentor's company (college_* is always the college). */
+    company_id: z.string().nullable().optional(),
+    company_name: z.string().nullable().optional(),
     department_id: z.string().nullable().optional(),
     department_name: z.string().nullable().optional(),
     department: z
@@ -168,6 +171,8 @@ export const UserProfileSchema = z
       .default([])
       .transform((igs) => igs.filter((ig) => ig.selected !== false)),
     karma_distribution: KarmaDistributionSchema.optional(),
+    // Backend-computed IG cap (3 below level 5, 6 at 5+). Default 3 for older backends.
+    max_interest_groups: z.coerce.number().optional().default(3),
   })
   .passthrough();
 export type UserProfile = z.infer<typeof UserProfileSchema>;

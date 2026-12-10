@@ -16,12 +16,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import {
-  getComplexityColor,
-  getTaskBaseKarma,
-  getTaskKarma,
-  type TInternTask,
-} from "@/features/intern";
+import { getComplexityColor, type TInternTask } from "@/features/intern";
 
 interface TaskDetailDialogProps {
   task: TInternTask | null;
@@ -45,44 +40,43 @@ export function TaskDetailDialog({
       <DialogContent className="w-full max-w-[calc(100%-2rem)] sm:max-w-2xl border-border/40 bg-card/95 backdrop-blur-2xl shadow-2xl">
         <DialogHeader className="pt-3 sm:pt-0 pr-8 pb-4 border-b border-border/20">
           <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-            <DialogTitle className="text-2xl font-black uppercase tracking-tight text-foreground break-all">
+            <DialogTitle className="text-xl font-semibold text-foreground break-all">
               {task.title}
             </DialogTitle>
             <div className="flex flex-wrap items-center gap-2 shrink-0">
               <Badge
                 variant="outline"
-                className={`text-[9px] uppercase font-black tracking-widest ${getComplexityColor(task.complexity)}`}
+                className={`text-xs font-semibold ${getComplexityColor(task.complexity)}`}
               >
                 {task.complexity}
               </Badge>
               {task.team && (
                 <Badge
                   variant="default"
-                  className="text-[9px] font-black rounded-md uppercase tracking-wider px-2 py-0.5"
+                  className="text-xs font-semibold rounded-md px-2 py-0.5"
                 >
-                  {task.team}
+                  {task.team.name}
                 </Badge>
               )}
               <Badge
                 variant="outline"
-                className="bg-success/10 text-success border-success/20 text-[9px] font-black rounded-md uppercase tracking-wider px-2 py-0.5"
+                className="bg-success/10 text-success border-success/20 text-xs font-semibold rounded-md px-2 py-0.5"
               >
-                {getTaskBaseKarma(task)} Karma
-              </Badge>
-              <Badge
-                variant="outline"
-                className="bg-brand-purple/10 text-brand-purple border-brand-purple/20 text-[9px] font-black rounded-md uppercase tracking-wider px-2 py-0.5"
-              >
-                {getTaskKarma(task)} Pts
+                {task.karma_awarded ?? 0} Karma
               </Badge>
               <Badge
                 variant="default"
-                className="text-[9px] font-black rounded-md uppercase tracking-wider px-2 py-0.5"
+                className="text-xs font-semibold rounded-md px-2 py-0.5"
               >
                 {task.category}
               </Badge>
             </div>
           </div>
+          {task.hashtag && (
+            <p className="text-xs font-mono text-brand-blue break-all">
+              {task.hashtag}
+            </p>
+          )}
           <DialogDescription className="hidden">
             Task details and description view
           </DialogDescription>
@@ -91,7 +85,7 @@ export function TaskDetailDialog({
         <div className="overflow-y-auto max-h-[calc(80vh-10rem)] space-y-6 pt-4 pr-1">
           {/* Description */}
           <div className="space-y-2">
-            <h4 className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">
+            <h4 className="text-xs font-medium text-muted-foreground">
               Description
             </h4>
             <div className="p-4 rounded-xl border border-border/40 bg-background/40 max-h-[220px] overflow-y-auto w-full min-w-0">
@@ -104,11 +98,11 @@ export function TaskDetailDialog({
           {/* Grid info */}
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div className="space-y-1 bg-background/25 border border-border/20 p-3 rounded-xl">
-              <p className="text-[9px] font-black uppercase tracking-widest text-muted-foreground/60 flex items-center gap-1">
+              <p className="text-xs font-medium text-muted-foreground flex items-center gap-1">
                 <Clock className="w-3 h-3 text-muted-foreground/50" />
                 Deadline
               </p>
-              <p className="text-sm font-bold text-foreground">
+              <p className="text-sm font-semibold text-foreground">
                 {task.deadline
                   ? new Date(task.deadline).toLocaleDateString(undefined, {
                       month: "short",
@@ -119,39 +113,29 @@ export function TaskDetailDialog({
               </p>
             </div>
             <div className="space-y-1 bg-background/25 border border-border/20 p-3 rounded-xl">
-              <p className="text-[9px] font-black uppercase tracking-widest text-muted-foreground/60">
+              <p className="text-xs font-medium text-muted-foreground">
                 Created By
               </p>
-              <p className="text-sm font-bold text-foreground">
-                {task.created_by_name || task.created_by || "Admin/Mentor"}
+              <p className="text-sm font-semibold text-foreground">
+                {task.created_by_name || task.created_by || "Admin/Intern Lead"}
               </p>
             </div>
             <div className="space-y-1 bg-background/25 border border-border/20 p-3 rounded-xl">
-              <p className="text-[9px] font-black uppercase tracking-widest text-muted-foreground/60">
-                Karma
-              </p>
-              <p className="text-sm font-bold text-foreground">
-                {getTaskBaseKarma(task)}
-              </p>
-            </div>
-            <div className="space-y-1 bg-background/25 border border-border/20 p-3 rounded-xl">
-              <p className="text-[9px] font-black uppercase tracking-widest text-muted-foreground/60">
-                Points
-              </p>
-              <p className="text-sm font-bold text-foreground">
-                {getTaskKarma(task)}
+              <p className="text-xs font-medium text-muted-foreground">Karma</p>
+              <p className="text-sm font-semibold text-foreground">
+                {task.karma_awarded ?? 0}
               </p>
             </div>
             {task.status === "COMPLETED" && task.output_link && (
               <div className="space-y-1 bg-background/25 border border-border/20 p-3 rounded-xl col-span-1 sm:col-span-2">
-                <p className="text-[9px] font-black uppercase tracking-widest text-muted-foreground/60">
+                <p className="text-xs font-medium text-muted-foreground">
                   Submission Link
                 </p>
                 <a
                   href={task.output_link}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="text-xs font-bold text-brand-blue hover:underline break-all"
+                  className="text-xs font-semibold text-brand-blue hover:underline break-all"
                 >
                   {task.output_link}
                 </a>
@@ -162,10 +146,10 @@ export function TaskDetailDialog({
           {/* Status Updater inside modal */}
           <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 p-4 rounded-xl border border-border/40 bg-brand-blue/5">
             <div>
-              <h4 className="text-xs font-black uppercase tracking-wider text-foreground">
+              <h4 className="text-sm font-semibold text-foreground">
                 Task Status
               </h4>
-              <p className="text-[10px] font-bold text-muted-foreground uppercase tracking-wide mt-0.5">
+              <p className="text-xs text-muted-foreground mt-0.5">
                 Update your work progress on this task
               </p>
             </div>
@@ -193,32 +177,23 @@ export function TaskDetailDialog({
                 }}
                 disabled={isStatusUpdating}
               >
-                <SelectTrigger className="h-9 font-black uppercase text-[10px] tracking-widest w-fit min-w-[130px] px-3 border-border/50 bg-background/50 rounded-lg">
+                <SelectTrigger className="h-9 font-medium text-xs w-fit min-w-[130px] px-3 border-border/50 bg-background/50 rounded-lg">
                   <SelectValue placeholder="TODO" />
                 </SelectTrigger>
                 <SelectContent
                   position="popper"
-                  className="bg-card font-bold border-border/60"
+                  className="bg-card font-medium border-border/60"
                 >
-                  <SelectItem
-                    value="WAITING_FOR_REVIEW"
-                    className="uppercase text-[9px]"
-                  >
-                    Waiting for Review
+                  <SelectItem value="WAITING_FOR_REVIEW" className="text-xs">
+                    In Review
                   </SelectItem>
-                  <SelectItem
-                    value="IN_PROGRESS"
-                    className="uppercase text-[9px]"
-                  >
+                  <SelectItem value="IN_PROGRESS" className="text-xs">
                     In Progress
                   </SelectItem>
-                  <SelectItem
-                    value="COMPLETED"
-                    className="uppercase text-[9px]"
-                  >
+                  <SelectItem value="COMPLETED" className="text-xs">
                     Completed
                   </SelectItem>
-                  <SelectItem value="ON_HOLD" className="uppercase text-[9px]">
+                  <SelectItem value="ON_HOLD" className="text-xs">
                     On Hold
                   </SelectItem>
                 </SelectContent>

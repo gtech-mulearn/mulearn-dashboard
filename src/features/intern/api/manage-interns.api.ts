@@ -1,43 +1,35 @@
 import { apiClient, endpoints } from "@/api";
+import {
+  AdminMonthlyReviewListResponseSchema,
+  AdminMonthlyReviewResponseSchema,
+  MissingMonthlyReviewsResponseSchema,
+  TeamDeactivateResponseSchema,
+  TeamListResponseSchema,
+  TeamResponseSchema,
+} from "../schemas/api.schemas";
 import type {
+  TAdminMonthlyReview,
   TBulkImportResponse,
   TCreateTaskPayload,
+  TInternDetail,
   TInternTask,
   TLeaveRequest,
   TLeaveReviewPayload,
   TManageInternItem,
-  TMinuteItem,
+  TMissingMonthlyReviews,
+  TMissingTimesheets,
+  TMonthlyReviewReviewPayload,
   TOnboardInternPayload,
   TPaginatedData,
+  TReassignInternsPayload,
+  TReassignInternsResponse,
+  TTeam,
+  TTeamPayload,
   TTimesheet,
-  TTimesheetReviewPayload,
   TUpdateInternPayload,
   TUpdateTaskPayload,
-  TWeeklyReview,
-  TWeeklyReviewReviewPayload,
 } from "../types";
-import type { TInternQueryParams } from "./intern.api";
-
-function buildQueryString(params?: TInternQueryParams): string {
-  if (!params) return "";
-  const searchParams = new URLSearchParams();
-  if (params.page !== undefined) {
-    searchParams.set("pageIndex", String(params.page));
-  }
-  if (params.perPage !== undefined) {
-    searchParams.set("perPage", String(params.perPage));
-  }
-  if (params.search) searchParams.set("search", params.search);
-  if (params.sortBy) searchParams.set("sortBy", params.sortBy);
-  if (params.sortOrder) searchParams.set("sortOrder", params.sortOrder);
-  if (params.status) searchParams.set("status", params.status);
-  if (params.guild) searchParams.set("guild", params.guild);
-  if (params.complexity) searchParams.set("complexity", params.complexity);
-  if (params.category) searchParams.set("category", params.category);
-  if (params.team) searchParams.set("team", params.team);
-  const qStr = searchParams.toString();
-  return qStr ? `?${qStr}` : "";
-}
+import { buildQueryString, type TInternQueryParams } from "./intern.api";
 
 export const manageInternsApi = {
   // ── Interns Management ─────────────────────────────────────
@@ -50,25 +42,94 @@ export const manageInternsApi = {
     );
   },
 
-  getInternDetail: async (id: string): Promise<TManageInternItem> => {
-    return apiClient.get<TManageInternItem>(
-      endpoints.manageInterns.internDetail(id),
+  getInternDetail: async (userId: string): Promise<TInternDetail> => {
+    return apiClient.get<TInternDetail>(
+      endpoints.manageInterns.internDetail(userId),
     );
   },
 
-  onboardIntern: async (payload: TOnboardInternPayload): Promise<void> => {
-    await apiClient.post(endpoints.manageInterns.interns, payload);
+  onboardIntern: async (
+    payload: TOnboardInternPayload,
+  ): Promise<TManageInternItem> => {
+    return apiClient.post<TManageInternItem>(
+      endpoints.manageInterns.interns,
+      payload,
+    );
   },
 
   updateIntern: async (
-    id: string,
+    userId: string,
     payload: TUpdateInternPayload,
-  ): Promise<void> => {
-    await apiClient.patch(endpoints.manageInterns.internDetail(id), payload);
+  ): Promise<TManageInternItem> => {
+    return apiClient.patch<TManageInternItem>(
+      endpoints.manageInterns.internDetail(userId),
+      payload,
+    );
   },
 
-  deactivateIntern: async (id: string): Promise<void> => {
-    await apiClient.delete(endpoints.manageInterns.internDetail(id));
+  deactivateIntern: async (userId: string, reason: string): Promise<void> => {
+    await apiClient.delete(endpoints.manageInterns.internDetail(userId), {
+      reason,
+    });
+  },
+
+  reassignInterns: async (
+    payload: TReassignInternsPayload,
+  ): Promise<TReassignInternsResponse> => {
+    return apiClient.post<TReassignInternsResponse>(
+      endpoints.manageInterns.reassign,
+      payload,
+    );
+  },
+
+  // ── Teams ──────────────────────────────────────────────────
+  getTeams: async (
+    params?: TInternQueryParams,
+  ): Promise<TPaginatedData<TTeam>> => {
+    const qs = buildQueryString(params);
+    const res = await apiClient.get(
+      `${endpoints.manageInterns.teams}${qs}`,
+      TeamListResponseSchema,
+    );
+    return res.response;
+  },
+
+  createTeam: async (payload: TTeamPayload): Promise<TTeam> => {
+    const res = await apiClient.post(
+      endpoints.manageInterns.teams,
+      payload,
+      TeamResponseSchema,
+    );
+    return res.response;
+  },
+
+  updateTeam: async (id: string, payload: TTeamPayload): Promise<TTeam> => {
+    const res = await apiClient.patch(
+      endpoints.manageInterns.teamDetail(id),
+      payload,
+      TeamResponseSchema,
+    );
+    return res.response;
+  },
+
+  deactivateTeam: async (
+    id: string,
+  ): Promise<{ ended_memberships: number }> => {
+    const res = await apiClient.delete(
+      endpoints.manageInterns.teamDetail(id),
+      undefined,
+      TeamDeactivateResponseSchema,
+    );
+    return res.response;
+  },
+
+  activateTeam: async (id: string): Promise<TTeam> => {
+    const res = await apiClient.post(
+      endpoints.manageInterns.teamActivate(id),
+      {},
+      TeamResponseSchema,
+    );
+    return res.response;
   },
 
   getInternsStatus: async (): Promise<Record<string, number>> => {
@@ -77,10 +138,12 @@ export const manageInternsApi = {
     );
   },
 
-  exportInternsList: async (): Promise<Blob> => {
-    return apiClient.get<Blob>(endpoints.manageInterns.export, undefined, {
-      responseType: "blob",
-    });
+  exportInternsList: async (params?: TInternQueryParams): Promise<Blob> => {
+    return apiClient.get<Blob>(
+      `${endpoints.manageInterns.export}${buildQueryString(params)}`,
+      undefined,
+      { responseType: "blob" },
+    );
   },
 
   // ── Task Management ────────────────────────────────────────
@@ -152,7 +215,7 @@ export const manageInternsApi = {
     await apiClient.patch(endpoints.manageInterns.leaveReview(id), payload);
   },
 
-  // ── Timesheet Review ───────────────────────────────────────
+  // ── Timesheets (no approval; review note only) ─────────────
   getTimesheetsList: async (
     params?: TInternQueryParams,
   ): Promise<TPaginatedData<TTimesheet>> => {
@@ -162,56 +225,78 @@ export const manageInternsApi = {
     );
   },
 
-  getTimesheetDetail: async (id: string): Promise<TTimesheet> => {
-    return apiClient.get<TTimesheet>(
-      endpoints.manageInterns.timesheetReviewDetail(id),
-    );
-  },
-
-  reviewTimesheet: async (
+  saveTimesheetReviewNote: async (
     id: string,
-    payload: TTimesheetReviewPayload,
-  ): Promise<void> => {
-    await apiClient.patch(
-      endpoints.manageInterns.timesheetReviewDetail(id),
-      payload,
+    review_note: string,
+  ): Promise<TTimesheet> => {
+    return apiClient.patch<TTimesheet>(
+      endpoints.manageInterns.timesheetReview(id),
+      { review_note },
     );
   },
 
-  // ── Weekly Review ──────────────────────────────────────────
-  getWeeklyReviews: async (
+  // ── Missing reports ────────────────────────────────────────
+  getMissingTimesheets: async (
     params?: TInternQueryParams,
-  ): Promise<TPaginatedData<TWeeklyReview>> => {
+  ): Promise<TMissingTimesheets> => {
+    return apiClient.get<TMissingTimesheets>(
+      `${endpoints.manageInterns.missingTimesheets}${buildQueryString(params)}`,
+    );
+  },
+
+  exportMissingTimesheets: async (
+    params: TInternQueryParams,
+  ): Promise<Blob> => {
+    return apiClient.get<Blob>(
+      `${endpoints.manageInterns.missingTimesheetsExport}${buildQueryString(params)}`,
+      undefined,
+      { responseType: "blob" },
+    );
+  },
+
+  getMissingMonthlyReviews: async (
+    params?: TInternQueryParams,
+  ): Promise<TMissingMonthlyReviews> => {
+    const res = await apiClient.get(
+      `${endpoints.manageInterns.missingMonthlyReviews}${buildQueryString(params)}`,
+      MissingMonthlyReviewsResponseSchema,
+    );
+    return res.response;
+  },
+
+  exportMissingMonthlyReviews: async (
+    params: TInternQueryParams,
+  ): Promise<Blob> => {
+    return apiClient.get<Blob>(
+      `${endpoints.manageInterns.missingMonthlyReviewsExport}${buildQueryString(params)}`,
+      undefined,
+      { responseType: "blob" },
+    );
+  },
+
+  // ── Monthly Review ─────────────────────────────────────────
+  getMonthlyReviews: async (
+    params?: TInternQueryParams,
+  ): Promise<TPaginatedData<TAdminMonthlyReview>> => {
     const qs = buildQueryString(params);
-    return apiClient.get<TPaginatedData<TWeeklyReview>>(
-      `${endpoints.manageInterns.reviews}${qs}`,
+    const res = await apiClient.get(
+      `${endpoints.manageInterns.monthlyReviews}${qs}`,
+      AdminMonthlyReviewListResponseSchema,
     );
+    return res.response;
   },
 
-  getWeeklyReviewDetail: async (id: string): Promise<TWeeklyReview> => {
-    return apiClient.get<TWeeklyReview>(
-      endpoints.manageInterns.weeklyReviewDetail(id),
-    );
-  },
-
-  reviewWeeklyReview: async (
+  /** Approve or reject a `PENDING` monthly review. */
+  reviewMonthlyReview: async (
     id: string,
-    payload: TWeeklyReviewReviewPayload,
-  ): Promise<void> => {
-    await apiClient.patch(
-      endpoints.manageInterns.weeklyReviewDetail(id),
+    payload: TMonthlyReviewReviewPayload,
+  ): Promise<TAdminMonthlyReview> => {
+    const res = await apiClient.patch(
+      endpoints.manageInterns.monthlyReviewDetail(id),
       payload,
+      AdminMonthlyReviewResponseSchema,
     );
-  },
-
-  // ── Minutes (Admin/Lead View) ─────────────────────────────
-  getAllMinutes: async (
-    params?: TInternQueryParams,
-  ): Promise<TPaginatedData<TMinuteItem>> => {
-    const qs = buildQueryString(params);
-    return apiClient.get<TPaginatedData<TMinuteItem>>(
-      `${endpoints.manageInterns.minutes}${qs}`,
-    );
+    return res.response;
   },
 
   downloadImportTemplate: async (): Promise<Blob> => {
