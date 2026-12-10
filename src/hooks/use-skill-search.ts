@@ -1,3 +1,4 @@
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import * as React from "react";
 import { toast } from "sonner";
 import { z } from "zod";
@@ -38,6 +39,13 @@ export function deriveSkillCode(name: string): string {
 }
 
 const EMPTY_EXCLUDED: string[] = [];
+const EMPTY_SKILLS: SkillResult[] = [];
+
+export const skillKeys = {
+  all: ["skills"] as const,
+  search: (term: string, activeOnly: boolean, perPage: number) =>
+    [...skillKeys.all, "search", { term, activeOnly, perPage }] as const,
+};
 
 export interface SkillSearchOptions {
   /** Skill ids to hide from results (e.g. already selected) */
@@ -56,14 +64,10 @@ export function useSkillSearch({
   activeOnly = true,
   perPage = 15,
 }: SkillSearchOptions = {}) {
+  const queryClient = useQueryClient();
   const [query, setQuery] = React.useState("");
-  const [results, setResults] = React.useState<SkillResult[]>([]);
-  const [isLoading, setIsLoading] = React.useState(false);
-  const [isCreating, setIsCreating] = React.useState(false);
-  // True when the backend returned an exact (case-insensitive) name match,
-  // including excluded ones — used to hide the "Create" option.
-  const [hasExactMatch, setHasExactMatch] = React.useState(false);
   const debouncedQuery = useDebounce(query, 300);
+  const term = debouncedQuery.trim();
 
   const serializedExcluded = `${excludedIds.join(",")}|${excludedNames.join(",")}`;
   // biome-ignore lint/correctness/useExhaustiveDependencies: serializedExcluded is the actual value dependency for stable recreation
@@ -74,66 +78,72 @@ export function useSkillSearch({
       ids.has(s.id) || names.has(s.name.trim().toLowerCase());
   }, [serializedExcluded]);
 
-  React.useEffect(() => {
-    const term = debouncedQuery.trim();
-    if (!term) {
-      setResults((prev) => (prev.length === 0 ? prev : []));
-      setHasExactMatch(false);
-      setIsLoading(false);
-      return;
-    }
-
-    let cancelled = false;
-    setIsLoading(true);
-
-    const params = new URLSearchParams({
-      search: term,
-      perPage: String(perPage),
-      pageIndex: "1",
-      sortBy: "name",
-      isAsc: "true",
-      activeOnly: String(activeOnly),
-    });
-
-    apiClient
-      .get(`${endpoints.skills.list}?${params}`, SkillListResponseSchema)
-      .then((response) => {
-        if (cancelled) return;
-        const skills = response.response.skills ?? [];
-        const lower = term.toLowerCase();
-        setHasExactMatch(skills.some((s) => s.name.toLowerCase() === lower));
-        setResults(skills.filter((s) => !isExcluded(s)));
-      })
-      .catch((error) => {
-        if (cancelled) return;
-        toast.error(
-          getApiResponseError(error, { fallback: "Skill search failed" }),
-        );
-        setResults((prev) => (prev.length === 0 ? prev : []));
-        setHasExactMatch(false);
-      })
-      .finally(() => {
-        if (!cancelled) setIsLoading(false);
+  const search = useQuery({
+    queryKey: skillKeys.search(term, activeOnly, perPage),
+    queryFn: async () => {
+      const params = new URLSearchParams({
+        search: term,
+        perPage: String(perPage),
+        pageIndex: "1",
+        sortBy: "name",
+        isAsc: "true",
+        activeOnly: String(activeOnly),
       });
+      const res = await apiClient.get(
+        `${endpoints.skills.list}?${params}`,
+        SkillListResponseSchema,
+      );
+      return res.response.skills ?? [];
+    },
+    enabled: !!term,
+    retry: false,
+  });
 
-    return () => {
-      cancelled = true;
-    };
-  }, [debouncedQuery, isExcluded, activeOnly, perPage]);
-
-  const handleSearch = React.useCallback((val: string) => {
-    setQuery(val);
-    if (!val.trim()) {
-      setResults((prev) => (prev.length === 0 ? prev : []));
-      setHasExactMatch(false);
+  React.useEffect(() => {
+    if (search.error) {
+      toast.error(
+        getApiResponseError(search.error, { fallback: "Skill search failed" }),
+      );
     }
-  }, []);
+  }, [search.error]);
 
-  const clearResults = React.useCallback(() => {
-    setQuery("");
-    setResults((prev) => (prev.length === 0 ? prev : []));
-    setHasExactMatch(false);
-  }, []);
+  // Empty input clears instantly instead of waiting for the debounce.
+  const skills =
+    query.trim() && term ? (search.data ?? EMPTY_SKILLS) : EMPTY_SKILLS;
+  const results = React.useMemo(
+    () => skills.filter((s) => !isExcluded(s)),
+    [skills, isExcluded],
+  );
+  // Exact (case-insensitive) name match, including excluded ones — hides "Create".
+  const hasExactMatch = skills.some(
+    (s) => s.name.toLowerCase() === term.toLowerCase(),
+  );
+  const isLoading = !!term && search.isFetching;
+
+  const handleSearch = React.useCallback((val: string) => setQuery(val), []);
+  const clearResults = React.useCallback(() => setQuery(""), []);
+
+  const create = useMutation({
+    mutationFn: async (body: { name: string; code: string }) => {
+      const res = await apiClient.post(
+        endpoints.skills.create,
+        { ...body, is_active: true },
+        SkillCreateResponseSchema,
+      );
+      return res.response;
+    },
+    onSuccess: (skill) => {
+      toast.success(`Skill "${skill.name}" created`);
+      // Every mounted picker shares these keys, so all of them see the new skill.
+      void queryClient.invalidateQueries({ queryKey: skillKeys.all });
+    },
+    onError: (error) => {
+      toast.error(
+        getApiResponseError(error, { fallback: "Failed to create skill" }),
+      );
+    },
+  });
+  const { mutateAsync } = create;
 
   /** Create a skill via POST /skill/create/ (admin only). Returns null on failure. */
   const createSkill = React.useCallback(
@@ -144,26 +154,18 @@ export function useSkillSearch({
         toast.error("Skill name must contain letters or numbers");
         return null;
       }
-      setIsCreating(true);
       try {
-        const res = await apiClient.post(
-          endpoints.skills.create,
-          { name: trimmed.slice(0, 75), code: finalCode, is_active: true },
-          SkillCreateResponseSchema,
-        );
-        toast.success(`Skill "${res.response.name}" created`);
-        return res.response;
-      } catch (error) {
-        toast.error(
-          getApiResponseError(error, { fallback: "Failed to create skill" }),
-        );
-        return null;
-      } finally {
-        setIsCreating(false);
+        return await mutateAsync({
+          name: trimmed.slice(0, 75),
+          code: finalCode,
+        });
+      } catch {
+        return null; // already toasted in onError
       }
     },
-    [],
+    [mutateAsync],
   );
+  const isCreating = create.isPending;
 
   // Results correspond to the current input (debounce caught up, fetch done).
   const isSettled = query === debouncedQuery && !isLoading;

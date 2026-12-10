@@ -1,4 +1,12 @@
 import { ApiError, apiClient, endpoints } from "@/api";
+import {
+  MonthlyReviewCurrentResponseSchema,
+  MonthlyReviewListResponseSchema,
+  MonthlyReviewPrefillResponseSchema,
+  MonthlyReviewResponseSchema,
+  MyTeamMembersResponseSchema,
+  TeamRefListResponseSchema,
+} from "../schemas/api.schemas";
 import type {
   TInternActivityLog,
   TInternOverviewStatus,
@@ -177,46 +185,58 @@ export const internApi = {
     params?: TInternQueryParams,
   ): Promise<TPaginatedData<TMonthlyReview>> => {
     const qs = buildQueryString(params);
-    return apiClient.get<TPaginatedData<TMonthlyReview>>(
+    const res = await apiClient.get(
       `${endpoints.intern.monthlyReviews}${qs}`,
+      MonthlyReviewListResponseSchema,
     );
+    return res.response;
   },
 
   getMonthlyReviewDetail: async (id: string): Promise<TMonthlyReview> => {
-    return apiClient.get<TMonthlyReview>(
+    const res = await apiClient.get(
       endpoints.intern.monthlyReviewDetail(id),
+      MonthlyReviewResponseSchema,
     );
+    return res.response;
   },
 
   getMonthlyReviewPrefill: async (): Promise<TMonthlyReviewPrefill> => {
-    return apiClient.get<TMonthlyReviewPrefill>(
+    const res = await apiClient.get(
       endpoints.intern.monthlyReviewsPrefill,
+      MonthlyReviewPrefillResponseSchema,
     );
+    return res.response;
   },
 
   getMonthlyReviewCurrent: async (): Promise<TMonthlyReviewCurrent> => {
-    return apiClient.get<TMonthlyReviewCurrent>(
+    const res = await apiClient.get(
       endpoints.intern.monthlyReviewCurrent,
+      MonthlyReviewCurrentResponseSchema,
     );
+    return res.response;
   },
 
   getMonthlyReviewHistory: async (
     params?: TInternQueryParams,
   ): Promise<TPaginatedData<TMonthlyReview>> => {
     const qs = buildQueryString(params);
-    return apiClient.get<TPaginatedData<TMonthlyReview>>(
+    const res = await apiClient.get(
       `${endpoints.intern.monthlyReviewHistory}${qs}`,
+      MonthlyReviewListResponseSchema,
     );
+    return res.response;
   },
 
   /** Submits (or, after a rejection, resubmits) the open window's review. */
   submitMonthlyReview: async (
     payload: TMonthlyReviewPayload,
   ): Promise<TMonthlyReview> => {
-    return apiClient.post<TMonthlyReview>(
+    const res = await apiClient.post(
       endpoints.intern.monthlyReviews,
       payload,
+      MonthlyReviewResponseSchema,
     );
+    return res.response;
   },
 
   /** Edits a `PENDING` review while its window is open. */
@@ -224,10 +244,12 @@ export const internApi = {
     id: string,
     payload: TMonthlyReviewPayload,
   ): Promise<TMonthlyReview> => {
-    return apiClient.patch<TMonthlyReview>(
+    const res = await apiClient.patch(
       endpoints.intern.monthlyReviewDetail(id),
       payload,
+      MonthlyReviewResponseSchema,
     );
+    return res.response;
   },
 
   // ── Tasks ──────────────────────────────────────────────────
@@ -318,15 +340,21 @@ export const internApi = {
   // ── Teams ──────────────────────────────────────────────────
   /** Active teams for dropdowns (not paginated). */
   getActiveTeams: async (): Promise<TTeamRef[]> => {
-    return apiClient.get<TTeamRef[]>(endpoints.intern.teams);
+    const res = await apiClient.get(
+      endpoints.intern.teams,
+      TeamRefListResponseSchema,
+    );
+    return res.response;
   },
 
   getMyTeamMembers: async (
     params?: TInternQueryParams,
   ): Promise<TMyTeamMembers> => {
     const qs = buildQueryString(params);
-    return apiClient.get<TMyTeamMembers>(
+    const res = await apiClient.get(
       `${endpoints.intern.teamMembers}${qs}`,
+      MyTeamMembersResponseSchema,
     );
+    return res.response;
   },
 };

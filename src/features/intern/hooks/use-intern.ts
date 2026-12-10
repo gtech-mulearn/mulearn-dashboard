@@ -89,6 +89,7 @@ async function invalidateAfterTimesheetChange(
     queryClient.invalidateQueries({ queryKey: internKeys.tasks() }),
     queryClient.invalidateQueries({ queryKey: internKeys.leaderboard() }),
     queryClient.invalidateQueries({ queryKey: internKeys.topLeaderboard() }),
+    queryClient.invalidateQueries({ queryKey: internKeys.overviewStatus() }),
   ]);
 }
 

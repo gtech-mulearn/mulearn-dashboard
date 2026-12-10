@@ -25,6 +25,9 @@ export const TOUR_COOKIE_NAME = "mulearn-tour";
 /** One entry for all page tours: skipping or finishing any page tour stops them all. */
 export const PAGE_TOURS_SKIP_KEY = "page:*" as const;
 
+/** Window event, detail `{ enabled }`: sidebar replay finished (on) or skipped (off). */
+export const PAGE_TOURS_TOGGLE_EVENT = "tour:page-tours-toggle";
+
 /** Mirrors `whats-new-actions.ts`'s `COOKIE_OPTIONS` shape exactly. */
 export const TOUR_COOKIE_OPTIONS = {
   httpOnly: true,

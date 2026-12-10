@@ -104,8 +104,8 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { useAssignCampusMentor } from "@/features/campus/hooks/campus.hooks";
-import { useEventTypeScope } from "@/features/events/hooks/events.hooks";
+import { useAssignCampusMentor } from "@/features/campus";
+import { useEventTypeScope } from "@/features/events";
 import { IGIcon } from "@/features/interest-groups";
 import { chipColor } from "@/lib/chip-colors";
 import { cn } from "@/lib/utils";

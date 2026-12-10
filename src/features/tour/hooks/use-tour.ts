@@ -23,14 +23,18 @@ import {
 } from "react";
 import { useSidebar } from "@/components/ui/sidebar";
 import { useUserInfo } from "@/features/auth";
-import { useCompanyProfile } from "@/features/company-jobs/hooks";
-import { useMentorApplicationStatus } from "@/features/mentor/onboarding/hooks/use-onboarding";
+import { useCompanyProfile } from "@/features/company-jobs";
+import { useMentorApplicationStatus } from "@/features/mentor";
 import { useFilteredNav } from "@/hooks/use-filtered-nav";
 import { usePermissions } from "@/hooks/use-permissions";
 import { getRoleHomePath } from "@/lib/auth";
 import { ROLES } from "@/lib/auth/roles";
-import { recordTourOutcome } from "../actions";
-import { PAGE_TOURS_SKIP_KEY, TOUR_VERSIONS } from "../constants";
+import { recordTourOutcome, resetPageTours } from "../actions";
+import {
+  PAGE_TOURS_SKIP_KEY,
+  PAGE_TOURS_TOGGLE_EVENT,
+  TOUR_VERSIONS,
+} from "../constants";
 import { buildSteps } from "../lib/build-steps";
 import { isAnyTourActive, launchDriver } from "../lib/driver-adapter";
 import {
@@ -251,7 +255,8 @@ export function useTour({ state, setState, blocked = false }: UseTourOptions) {
  * (no shared state, no launch effect) so mounting it alongside the
  * auto-launch controller never causes a double `driver.js` init; it always
  * launches the full current-version step list, ignoring the stored cookie
- * version (§6.3), and only writes the cookie on Finish.
+ * version (§6.3). Finish writes the home key and re-enables page tours;
+ * Skip only dismisses page tours.
  */
 export function useReplayTour() {
   const { tourKey, ctx } = useTourResolution();
@@ -273,13 +278,21 @@ export function useReplayTour() {
     );
     if (resolvedSteps.length === 0) return;
 
+    // Replay end decides page tours: Finish turns them back on, Skip turns
+    // them off. The home-tour key itself is only written on Finish (§6.3).
+    const togglePageTours = (enabled: boolean) =>
+      window.dispatchEvent(
+        new CustomEvent(PAGE_TOURS_TOGGLE_EVENT, { detail: { enabled } }),
+      );
+
     launchDriver(resolvedSteps, {
-      // Manual replay must not write the cookie unless Finish is reached
-      // (§6.3) — an abandoned replay must not suppress an auto tour that
-      // hadn't fired yet.
-      onSkip: () => {},
-      onComplete: () =>
-        void commitOutcome(tourKey, TOUR_VERSIONS[tourKey], "completed"),
+      onSkip: () => togglePageTours(false),
+      onComplete: async () => {
+        // Sequential: each action rewrites the whole cookie from its last value.
+        await commitOutcome(tourKey, TOUR_VERSIONS[tourKey], "completed");
+        await resetPageTours();
+        togglePageTours(true);
+      },
       prepareStep,
     });
   }, [tourKey, ctx, visibleNavIds, commitOutcome, prepareStep]);
@@ -315,6 +328,24 @@ export function usePageTour({
     },
     [commitOutcomeBase, setState],
   );
+
+  // Sidebar replay ended (`useReplayTour`): Finish re-enables, Skip dismisses.
+  useEffect(() => {
+    const onToggle = (e: Event) => {
+      if ((e as CustomEvent<{ enabled: boolean }>).detail.enabled) {
+        launchedForPathRef.current = null;
+        setState(({ [PAGE_TOURS_SKIP_KEY]: _dismissed, ...rest }) => rest);
+      } else {
+        void commitOutcome(
+          PAGE_TOURS_SKIP_KEY,
+          latestPageTourVersion(),
+          "skipped",
+        );
+      }
+    };
+    window.addEventListener(PAGE_TOURS_TOGGLE_EVENT, onToggle);
+    return () => window.removeEventListener(PAGE_TOURS_TOGGLE_EVENT, onToggle);
+  }, [setState, commitOutcome]);
 
   useEffect(() => {
     const config = PAGE_TOUR_REGISTRY[pathname];
@@ -370,41 +401,4 @@ export function usePageTour({
     tryLaunch();
     return () => clearTimeout(timer);
   }, [pathname, user, ctx, state, blocked, commitOutcome]);
-}
-
-/**
- * Manual "Tour this page" trigger — same ignore-cookie-version, only-write-
- * on-Finish contract as `useReplayTour`, scoped to whatever page config
- * matches the current pathname.
- */
-export function useReplayPageTour() {
-  const pathname = usePathname();
-  const { user, ctx } = useTourResolution();
-  const commitOutcome = useCommitOutcome();
-
-  const config = PAGE_TOUR_REGISTRY[pathname];
-
-  const replay = useCallback(() => {
-    if (!config || !user) return;
-    const resolvedSteps = buildSteps(config.steps, ctx).filter((s) => {
-      if (s.centered) return true;
-      const selector = s.navId ?? s.elementId;
-      return (
-        !!selector && !!document.querySelector(`[data-tour-id="${selector}"]`)
-      );
-    });
-    if (resolvedSteps.length === 0) return;
-
-    launchDriver(resolvedSteps, {
-      onSkip: () => {},
-      onComplete: () =>
-        void commitOutcome(
-          PAGE_TOURS_SKIP_KEY,
-          latestPageTourVersion(),
-          "completed",
-        ),
-    });
-  }, [config, user, ctx, commitOutcome]);
-
-  return { replay, canReplay: !!config && !!user };
 }
