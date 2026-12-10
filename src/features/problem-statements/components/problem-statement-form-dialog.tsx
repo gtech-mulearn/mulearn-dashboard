@@ -89,6 +89,7 @@ type FormInput = z.input<typeof StatementFormSchema>;
 type FormOutput = z.output<typeof StatementFormSchema>;
 
 const MAX_SKILLS = 15;
+const MAX_SKILL_LENGTH = 50; // backend ProblemStatementWriteSerializer.skills child max_length
 const CATEGORY_LIST_ID = "problem-statement-categories";
 
 interface ProblemStatementFormDialogProps {
@@ -492,6 +493,7 @@ export function ProblemStatementFormDialog({
                         placeholder={"Search a skill…"}
                         disabled={isPending}
                         maxSelected={MAX_SKILLS}
+                        maxNameLength={MAX_SKILL_LENGTH}
                         creatable={isAdmin}
                       />
                     </FormControl>

@@ -195,7 +195,7 @@ export function MonthlyReviewForm({ onSuccess }: MonthlyReviewFormProps) {
   const { data: current } = useMonthlyReviewCurrent();
 
   const submitMutation = useSubmitMonthlyReview();
-  const editMutation = useEditMonthlyReview();
+  const editMutation = useEditMonthlyReview({ showsFieldErrors: true });
   const isSaving = submitMutation.isPending || editMutation.isPending;
 
   const form = useForm<MonthlyReviewFormValues>({

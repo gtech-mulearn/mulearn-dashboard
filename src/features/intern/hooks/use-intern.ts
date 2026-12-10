@@ -236,7 +236,12 @@ export function useSubmitMonthlyReview() {
   });
 }
 
-export function useEditMonthlyReview() {
+/** Pass `showsFieldErrors` only when the caller maps field errors onto a form. */
+export function useEditMonthlyReview({
+  showsFieldErrors = false,
+}: {
+  showsFieldErrors?: boolean;
+} = {}) {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: ({
@@ -251,7 +256,7 @@ export function useEditMonthlyReview() {
       await syncMonthlyReview(queryClient, review);
     },
     onError: async (error) => {
-      if (error instanceof ApiError && getFieldErrors(error)) return;
+      if (showsFieldErrors && getFieldErrors(error)) return;
       toast.error(
         getApiResponseError(error, {
           fallback: "Failed to update monthly review",

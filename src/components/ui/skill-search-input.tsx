@@ -50,6 +50,8 @@ interface SkillSearchInputProps {
   onCreated?: (skill: SkillResult) => void;
   /** Multi-select cap — trigger disables once reached (tags stay removable) */
   maxSelected?: number;
+  /** Hide results and the create option whose name exceeds this length */
+  maxNameLength?: number;
 }
 
 // Stable reference — avoids re-running the search effect on every render.
@@ -68,6 +70,7 @@ export function SkillSearchInput({
   onCreated,
   searchOptions,
   maxSelected,
+  maxNameLength = 75, // backend Skill.name max_length
 }: SkillSearchInputProps) {
   const [open, setOpen] = React.useState(false);
   const atMax = maxSelected !== undefined && value.length >= maxSelected;
@@ -83,7 +86,7 @@ export function SkillSearchInput({
 
   const {
     query,
-    results,
+    results: rawResults,
     isLoading,
     isSettled,
     isCreating,
@@ -93,9 +96,15 @@ export function SkillSearchInput({
     createSkill,
   } = useSkillSearch(mergedOptions);
 
+  const results = rawResults.filter((s) => s.name.length <= maxNameLength);
   const trimmedQuery = query.trim();
   const showCreate =
-    creatable && !disabled && !!trimmedQuery && isSettled && !hasExactMatch;
+    creatable &&
+    !disabled &&
+    !!trimmedQuery &&
+    trimmedQuery.length <= maxNameLength &&
+    isSettled &&
+    !hasExactMatch;
 
   const selectSkill = (skill: SkillResult) => {
     if (onSelectSkill) {
