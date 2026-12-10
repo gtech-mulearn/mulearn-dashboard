@@ -1,5 +1,4 @@
 export { clearTourCookie, getTourState, recordTourOutcome } from "./actions";
-export { ReplayPageTourButton } from "./components/replay-page-tour-button";
 export { ReplayTourButton } from "./components/replay-tour-button";
 export { TourController } from "./components/tour-controller";
 export {
@@ -9,7 +8,6 @@ export {
 } from "./constants";
 export {
   usePageTour,
-  useReplayPageTour,
   useReplayTour,
   useTour,
 } from "./hooks/use-tour";

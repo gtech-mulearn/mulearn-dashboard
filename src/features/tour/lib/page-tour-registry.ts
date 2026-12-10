@@ -6,7 +6,7 @@
  * One entry per route that has an in-page tour, keyed by exact pathname.
  * Each entry's `steps` come from `src/features/tour/steps/pages/*` — new
  * page tours are added by importing their config here, not by editing
- * consumers of this registry (`usePageTour`, `useReplayPageTour`).
+ * consumers of this registry (`usePageTour`).
  *
  * `/dashboard` is intentionally never a key here — that route is owned by
  * the sidebar-shell home tour (`TOUR_STEP_REGISTRY`/`useTour`).

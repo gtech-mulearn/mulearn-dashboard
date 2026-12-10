@@ -1,4 +1,12 @@
 import { apiClient, endpoints } from "@/api";
+import {
+  AdminMonthlyReviewListResponseSchema,
+  AdminMonthlyReviewResponseSchema,
+  MissingMonthlyReviewsResponseSchema,
+  TeamDeactivateResponseSchema,
+  TeamListResponseSchema,
+  TeamResponseSchema,
+} from "../schemas/api.schemas";
 import type {
   TAdminMonthlyReview,
   TBulkImportResponse,
@@ -79,32 +87,49 @@ export const manageInternsApi = {
     params?: TInternQueryParams,
   ): Promise<TPaginatedData<TTeam>> => {
     const qs = buildQueryString(params);
-    return apiClient.get<TPaginatedData<TTeam>>(
+    const res = await apiClient.get(
       `${endpoints.manageInterns.teams}${qs}`,
+      TeamListResponseSchema,
     );
+    return res.response;
   },
 
   createTeam: async (payload: TTeamPayload): Promise<TTeam> => {
-    return apiClient.post<TTeam>(endpoints.manageInterns.teams, payload);
+    const res = await apiClient.post(
+      endpoints.manageInterns.teams,
+      payload,
+      TeamResponseSchema,
+    );
+    return res.response;
   },
 
   updateTeam: async (id: string, payload: TTeamPayload): Promise<TTeam> => {
-    return apiClient.patch<TTeam>(
+    const res = await apiClient.patch(
       endpoints.manageInterns.teamDetail(id),
       payload,
+      TeamResponseSchema,
     );
+    return res.response;
   },
 
   deactivateTeam: async (
     id: string,
   ): Promise<{ ended_memberships: number }> => {
-    return apiClient.delete<{ ended_memberships: number }>(
+    const res = await apiClient.delete(
       endpoints.manageInterns.teamDetail(id),
+      undefined,
+      TeamDeactivateResponseSchema,
     );
+    return res.response;
   },
 
   activateTeam: async (id: string): Promise<TTeam> => {
-    return apiClient.post<TTeam>(endpoints.manageInterns.teamActivate(id), {});
+    const res = await apiClient.post(
+      endpoints.manageInterns.teamActivate(id),
+      {},
+      TeamResponseSchema,
+    );
+    return res.response;
   },
 
   getInternsStatus: async (): Promise<Record<string, number>> => {
@@ -232,9 +257,11 @@ export const manageInternsApi = {
   getMissingMonthlyReviews: async (
     params?: TInternQueryParams,
   ): Promise<TMissingMonthlyReviews> => {
-    return apiClient.get<TMissingMonthlyReviews>(
+    const res = await apiClient.get(
       `${endpoints.manageInterns.missingMonthlyReviews}${buildQueryString(params)}`,
+      MissingMonthlyReviewsResponseSchema,
     );
+    return res.response;
   },
 
   exportMissingMonthlyReviews: async (
@@ -252,9 +279,11 @@ export const manageInternsApi = {
     params?: TInternQueryParams,
   ): Promise<TPaginatedData<TAdminMonthlyReview>> => {
     const qs = buildQueryString(params);
-    return apiClient.get<TPaginatedData<TAdminMonthlyReview>>(
+    const res = await apiClient.get(
       `${endpoints.manageInterns.monthlyReviews}${qs}`,
+      AdminMonthlyReviewListResponseSchema,
     );
+    return res.response;
   },
 
   /** Approve or reject a `PENDING` monthly review. */
@@ -262,10 +291,12 @@ export const manageInternsApi = {
     id: string,
     payload: TMonthlyReviewReviewPayload,
   ): Promise<TAdminMonthlyReview> => {
-    return apiClient.patch<TAdminMonthlyReview>(
+    const res = await apiClient.patch(
       endpoints.manageInterns.monthlyReviewDetail(id),
       payload,
+      AdminMonthlyReviewResponseSchema,
     );
+    return res.response;
   },
 
   downloadImportTemplate: async (): Promise<Blob> => {

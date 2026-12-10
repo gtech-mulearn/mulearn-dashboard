@@ -4,27 +4,30 @@ import { useState } from "react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useSidebar } from "@/components/ui/sidebar";
 import { useUserInfo } from "@/features/auth";
-import { useCompanyProfile } from "@/features/company-jobs/hooks";
-import { useMentorApplicationStatus } from "@/features/mentor/onboarding/hooks/use-onboarding";
+import { useCompanyProfile } from "@/features/company-jobs";
+import { useMentorApplicationStatus } from "@/features/mentor";
 import { useFilteredNav } from "@/hooks/use-filtered-nav";
 import { usePermissions } from "@/hooks/use-permissions";
-import { recordTourOutcome } from "../actions";
+import { recordTourOutcome, resetPageTours } from "../actions";
 import { launchDriver } from "../lib/driver-adapter";
 import type { TourCookiePayload } from "../types";
-import { usePageTour, useTour } from "./use-tour";
+import { usePageTour, useReplayTour, useTour } from "./use-tour";
 
 vi.mock("next/navigation", () => ({ usePathname: vi.fn() }));
 vi.mock("@/features/auth", () => ({ useUserInfo: vi.fn() }));
-vi.mock("@/features/company-jobs/hooks", () => ({
+vi.mock("@/features/company-jobs", () => ({
   useCompanyProfile: vi.fn(),
 }));
-vi.mock("@/features/mentor/onboarding/hooks/use-onboarding", () => ({
+vi.mock("@/features/mentor", () => ({
   useMentorApplicationStatus: vi.fn(),
 }));
 vi.mock("@/hooks/use-permissions", () => ({ usePermissions: vi.fn() }));
 vi.mock("@/hooks/use-filtered-nav", () => ({ useFilteredNav: vi.fn() }));
 vi.mock("@/components/ui/sidebar", () => ({ useSidebar: vi.fn() }));
-vi.mock("../actions", () => ({ recordTourOutcome: vi.fn() }));
+vi.mock("../actions", () => ({
+  recordTourOutcome: vi.fn(),
+  resetPageTours: vi.fn(),
+}));
 vi.mock("../lib/driver-adapter", () => ({
   launchDriver: vi.fn(),
   isAnyTourActive: () => false,
@@ -217,5 +220,45 @@ describe("usePageTour skip opt-out", () => {
     setup({ pathname: "/dashboard/page-b" });
     renderPage({ "page:*": { version: 1, outcome: "completed" } });
     expect(launchDriver).toHaveBeenCalledTimes(1);
+  });
+
+  function renderReplay(initial: TourCookiePayload) {
+    setup({ pathname: "/dashboard/page-b" });
+    return renderHook(() => {
+      const [state, setState] = useState(initial);
+      usePageTour({ state, setState });
+      return useReplayTour();
+    });
+  }
+
+  it("finishing the sidebar replay re-enables dismissed page tours", async () => {
+    const { result } = renderReplay({
+      "page:*": { version: 2, outcome: "skipped" },
+    });
+    expect(launchDriver).not.toHaveBeenCalled();
+
+    act(() => result.current.replay());
+    expect(resetPageTours).not.toHaveBeenCalled();
+    await act(() => vi.mocked(launchDriver).mock.calls[0][1].onComplete());
+
+    expect(recordTourOutcome).toHaveBeenCalledWith("dashboard", 1, "completed");
+    expect(resetPageTours).toHaveBeenCalledTimes(1);
+    // 2nd launch: the page tour, now un-dismissed.
+    expect(launchDriver).toHaveBeenCalledTimes(2);
+  });
+
+  it("skipping the sidebar replay dismisses page tours", () => {
+    const { result } = renderReplay({});
+    // Page tour auto-launched (nothing dismissed yet); then the replay.
+    act(() => result.current.replay());
+    act(() => vi.mocked(launchDriver).mock.calls[1][1].onSkip());
+
+    expect(resetPageTours).not.toHaveBeenCalled();
+    expect(recordTourOutcome).toHaveBeenCalledWith("page:*", 2, "skipped");
+    expect(recordTourOutcome).not.toHaveBeenCalledWith(
+      "dashboard",
+      expect.anything(),
+      expect.anything(),
+    );
   });
 });
