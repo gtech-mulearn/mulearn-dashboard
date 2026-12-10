@@ -2,6 +2,7 @@ import { ArrowRight } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { CAPABILITIES } from "@/lib/auth/capabilities";
 import { hasAnyRole } from "@/lib/auth/permissions";
 import { hasCapability, requireAuth } from "@/lib/auth/server";
 import {
