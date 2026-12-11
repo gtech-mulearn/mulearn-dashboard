@@ -40,6 +40,7 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Textarea } from "@/components/ui/textarea";
 import {
+  InternPageHeader,
   useCancelLeave,
   useLeaveBalance,
   useLeaveRequests,
@@ -71,7 +72,7 @@ export function LeaveManagementPageClient() {
     cancelLeaveMutation.mutate(id);
   };
 
-  const handleSubmitLeave = (e: React.FormEvent) => {
+  const handleSubmitLeave = (e: React.SyntheticEvent) => {
     e.preventDefault();
     if (!leaveType || !startDate || !endDate || !reason.trim()) {
       toast.error("Please fill in all required fields.");
@@ -143,43 +144,34 @@ export function LeaveManagementPageClient() {
   ];
 
   return (
-    <div className="space-y-8 max-w-7xl mx-auto w-full">
-      {/* Header section */}
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
-        <div>
-          <div className="flex items-center gap-2 mb-2">
-            <Badge
-              variant="default"
-              className="px-3 py-1 rounded-full font-black text-[10px] uppercase tracking-widest"
-            >
-              Leave Desk
-            </Badge>
-          </div>
-          <h2 className="text-4xl font-black tracking-tighter text-foreground uppercase">
-            Leave Management
-          </h2>
-          <p className="text-muted-foreground mt-1 font-medium italic">
-            Track your leave balances, history of requests, and submit new
-            leaves.
-          </p>
-        </div>
-      </div>
+    <div className="space-y-4 mx-auto w-full">
+      <InternPageHeader
+        data-tour-id="page:intern-leave:header"
+        icon={PlaneTakeoff}
+        iconTone="bg-warning/10 text-warning"
+        eyebrow="Leave Desk"
+        title="Leave Management"
+        description="Track your leave balances, history of requests, and submit new leaves."
+      />
 
       <Tabs
         value={activeTab}
         onValueChange={setActiveTab}
         className="w-full space-y-6"
       >
-        <TabsList className="bg-muted/30 border border-border/40 p-1 rounded-xl">
+        <TabsList
+          className="bg-muted/30 border border-border/40 p-1 rounded-xl"
+          data-tour-id="page:intern-leave:tabs"
+        >
           <TabsTrigger
             value="balance"
-            className="font-black uppercase text-xs tracking-wider px-6 py-2 rounded-lg data-[state=active]:bg-background data-[state=active]:shadow-sm"
+            className="font-semibold text-sm px-6 py-2 rounded-lg data-[state=active]:bg-background data-[state=active]:shadow-sm"
           >
             Leave Balance
           </TabsTrigger>
           <TabsTrigger
             value="history"
-            className="font-black uppercase text-xs tracking-wider px-6 py-2 rounded-lg data-[state=active]:bg-background data-[state=active]:shadow-sm"
+            className="font-semibold text-sm px-6 py-2 rounded-lg data-[state=active]:bg-background data-[state=active]:shadow-sm"
           >
             Request History
           </TabsTrigger>
@@ -187,7 +179,10 @@ export function LeaveManagementPageClient() {
 
         <TabsContent value="balance" className="space-y-6 outline-none">
           {/* Leave balance cards grid */}
-          <div className="grid gap-6 sm:grid-cols-3">
+          <div
+            className="grid gap-6 sm:grid-cols-3"
+            data-tour-id="page:intern-leave:balance"
+          >
             {balanceCategories.map((cat) => {
               const Icon = cat.icon;
               const used = cat.balance?.used ?? 0;
@@ -203,13 +198,13 @@ export function LeaveManagementPageClient() {
                   <CardHeader className="pb-2">
                     <div className="flex items-center justify-between">
                       <span
-                        className={`text-[10px] font-black uppercase tracking-widest ${cat.textColor}`}
+                        className={`text-xs font-semibold ${cat.textColor}`}
                       >
                         {cat.title}
                       </span>
                       <Icon className={`w-4 h-4 ${cat.textColor}`} />
                     </div>
-                    <CardDescription className="text-[10px] font-semibold text-muted-foreground mt-0.5">
+                    <CardDescription className="text-xs font-medium text-muted-foreground mt-0.5">
                       {cat.desc}
                     </CardDescription>
                   </CardHeader>
@@ -226,13 +221,16 @@ export function LeaveManagementPageClient() {
 
         <TabsContent value="history" className="outline-none">
           {/* Leave request history table */}
-          <Card className="border-border/40 bg-card/40 backdrop-blur-md overflow-hidden shadow-xl">
+          <Card
+            className="border-border/40 bg-card/40 backdrop-blur-md overflow-hidden shadow-xl"
+            data-tour-id="page:intern-leave:history"
+          >
             <CardHeader className="pb-4 border-b border-border/20">
-              <CardTitle className="text-lg font-black uppercase tracking-widest flex items-center gap-2">
+              <CardTitle className="text-lg font-semibold flex items-center gap-2">
                 <FileText className="w-5 h-5 text-muted-foreground" />
                 Request History
               </CardTitle>
-              <CardDescription className="text-xs font-bold uppercase text-muted-foreground/60">
+              <CardDescription className="text-xs text-muted-foreground">
                 View history of requested leaves and track approval status
               </CardDescription>
             </CardHeader>
@@ -240,7 +238,7 @@ export function LeaveManagementPageClient() {
               <div className="overflow-x-auto">
                 <Table>
                   <TableHeader>
-                    <TableRow className="border-b border-border/20 bg-muted/10 text-[10px] font-black uppercase text-muted-foreground tracking-widest hover:bg-muted/10">
+                    <TableRow className="border-b border-border/20 bg-muted/10 text-xs font-semibold text-muted-foreground hover:bg-muted/10">
                       <TableHead className="p-4 pl-6">Leave Type</TableHead>
                       <TableHead className="p-4">Start Date</TableHead>
                       <TableHead className="p-4">End Date</TableHead>
@@ -276,7 +274,7 @@ export function LeaveManagementPageClient() {
                           <TableCell className="p-4 pl-6">
                             <Badge
                               variant="outline"
-                              className="font-bold px-2 py-0.5 text-xs uppercase"
+                              className="font-semibold px-2 py-0.5 text-xs"
                             >
                               {req.leave_type}
                             </Badge>
@@ -312,7 +310,7 @@ export function LeaveManagementPageClient() {
                           >
                             {req.reason}
                             {req.review_note && (
-                              <div className="text-[10px] text-destructive/80 mt-1 font-bold">
+                              <div className="text-xs text-destructive/80 mt-1 font-medium">
                                 Reviewer: {req.review_note}
                               </div>
                             )}
@@ -320,7 +318,7 @@ export function LeaveManagementPageClient() {
                           <TableCell className="p-4">
                             <Badge
                               variant="outline"
-                              className={`font-black tracking-widest text-[9px] px-2 py-0.5 rounded-full ${
+                              className={`font-semibold text-xs px-2 py-0.5 rounded-full ${
                                 statusColors[req.status] ||
                                 "bg-muted text-muted-foreground"
                               }`}
@@ -335,7 +333,7 @@ export function LeaveManagementPageClient() {
                                 variant="destructive"
                                 onClick={() => handleCancelLeave(req.id)}
                                 disabled={cancelLeaveMutation.isPending}
-                                className="text-xs font-bold uppercase tracking-widest"
+                                className="text-xs font-semibold"
                               >
                                 {isCancelling ? (
                                   <Spinner className="w-3.5 h-3.5" />
@@ -352,7 +350,7 @@ export function LeaveManagementPageClient() {
                       <TableRow>
                         <TableCell
                           colSpan={7}
-                          className="p-12 text-center text-xs text-muted-foreground italic uppercase tracking-wider"
+                          className="p-12 text-center text-sm text-muted-foreground italic"
                         >
                           No leave history found
                         </TableCell>
@@ -365,7 +363,7 @@ export function LeaveManagementPageClient() {
               {/* Pagination */}
               {history?.pagination && history.pagination.totalPages > 1 && (
                 <div className="p-4 border-t border-border/20 flex items-center justify-between">
-                  <span className="text-xs font-bold text-muted-foreground uppercase">
+                  <span className="text-xs font-medium text-muted-foreground">
                     Showing {history.data.length} of {history.pagination.count}{" "}
                     Requests
                   </span>
@@ -375,7 +373,7 @@ export function LeaveManagementPageClient() {
                       variant="outline"
                       disabled={!history.pagination.isPrev}
                       onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
-                      className="text-xs font-black uppercase tracking-widest"
+                      className="text-xs font-semibold"
                     >
                       Prev
                     </Button>
@@ -384,7 +382,7 @@ export function LeaveManagementPageClient() {
                       variant="outline"
                       disabled={!history.pagination.isNext}
                       onClick={() => setCurrentPage((p) => p + 1)}
-                      className="text-xs font-black uppercase tracking-widest"
+                      className="text-xs font-semibold"
                     >
                       Next
                     </Button>
@@ -398,13 +396,16 @@ export function LeaveManagementPageClient() {
 
       {/* ── Inline Leave Application Form ───────────────────────────── */}
       {activeTab === "balance" && (
-        <div className="pt-4 border-t border-border/30">
+        <div
+          className="pt-4 border-t border-border/30"
+          data-tour-id="page:intern-leave:apply-form"
+        >
           <div className="flex items-center gap-3 mb-6">
             <div className="p-2 bg-brand-purple/10 rounded-xl">
               <CalendarDays className="w-5 h-5 text-brand-purple" />
             </div>
             <div>
-              <h3 className="text-lg font-black uppercase tracking-widest text-foreground">
+              <h3 className="text-lg font-semibold text-foreground">
                 Apply for Leave
               </h3>
               <p className="text-xs text-muted-foreground font-medium">
@@ -419,7 +420,7 @@ export function LeaveManagementPageClient() {
                 <div className="grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
                   {/* Leave Type */}
                   <div className="space-y-2">
-                    <Label className="text-[10px] font-black uppercase tracking-[0.2em] text-muted-foreground">
+                    <Label className="text-xs font-medium text-muted-foreground">
                       Leave Type <span className="text-destructive">*</span>
                     </Label>
                     <Select
@@ -454,7 +455,7 @@ export function LeaveManagementPageClient() {
 
                   {/* Start Date */}
                   <div className="space-y-2">
-                    <Label className="text-[10px] font-black uppercase tracking-[0.2em] text-muted-foreground">
+                    <Label className="text-xs font-medium text-muted-foreground">
                       Start Date <span className="text-destructive">*</span>
                     </Label>
                     <Input
@@ -468,7 +469,7 @@ export function LeaveManagementPageClient() {
 
                   {/* End Date */}
                   <div className="space-y-2">
-                    <Label className="text-[10px] font-black uppercase tracking-[0.2em] text-muted-foreground">
+                    <Label className="text-xs font-medium text-muted-foreground">
                       End Date <span className="text-destructive">*</span>
                     </Label>
                     <Input
@@ -484,7 +485,7 @@ export function LeaveManagementPageClient() {
 
                 {/* Reason */}
                 <div className="space-y-2">
-                  <Label className="text-[10px] font-black uppercase tracking-[0.2em] text-muted-foreground">
+                  <Label className="text-xs font-medium text-muted-foreground">
                     Reason <span className="text-destructive">*</span>
                   </Label>
                   <Textarea

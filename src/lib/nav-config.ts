@@ -68,6 +68,24 @@ import {
 
 export type NavSection = "main" | "management" | "bottom";
 
+/** Workspace a management item belongs to (sidebar dropdowns, in this order). */
+export type NavGroupId = "platform" | "regions" | "mentoring" | "company";
+
+export const NAV_GROUPS: readonly { id: NavGroupId; label: string }[] = [
+  { id: "platform", label: "Management" },
+  { id: "regions", label: "Campus & Regions" },
+  { id: "mentoring", label: "Mentoring" },
+  { id: "company", label: "Company" },
+];
+
+/** Sub-label inside the company workspace. */
+export type NavSubgroupId = "operations" | "insights";
+
+export const NAV_SUBGROUP_LABELS: Record<NavSubgroupId, string> = {
+  operations: "Operations",
+  insights: "Insights & partners",
+};
+
 export interface DynamicNavContext {
   isMentorVerified?: boolean;
   /** Owner, co-admin or company mentor of a company (release 1.91). */
@@ -87,6 +105,10 @@ export interface NavItem {
   icon: LucideIcon;
   /** Section this item belongs to */
   section: NavSection;
+  /** Workspace dropdown (management section only) */
+  group?: NavGroupId;
+  /** Sub-label inside the workspace (company items only) */
+  subgroup?: NavSubgroupId;
   /**
    * Permission key from PERMISSIONS map.
    * If set, item is only visible to users who satisfy this permission.
@@ -125,6 +147,7 @@ function companyPage(
   return {
     ...item,
     section: "management",
+    group: "company",
     dynamicCheck: (_, context) =>
       canOpenCompanyPage(item.href, context.companyAccess ?? null),
   };
@@ -141,6 +164,7 @@ function capabilityPage(
   return {
     ...item,
     section: "management",
+    group: "platform",
     dynamicCheck: (roles, context) =>
       ADMIN_ROLES.some((r) => roles.includes(r)) ||
       (context.dynamicTypes?.includes(capability) ?? false),
@@ -150,6 +174,73 @@ function capabilityPage(
 /** Company entries the sidebar locks until an owner's company is verified. */
 export function isCompanyFeatureItem(item: NavItem): boolean {
   return item.id === "talent-pool" || item.id.startsWith("company-");
+}
+
+export interface NavGroup {
+  id: NavGroupId;
+  label: string;
+  items: NavItem[];
+}
+
+/** Row order inside a workspace; ids not listed keep their NAV_ITEMS order, last. */
+const GROUP_ROW_ORDER: Partial<Record<NavGroupId, readonly string[]>> = {
+  platform: [
+    "management",
+    "admin-problem-statements",
+    "notifications-manage",
+    "url-shortener",
+    "weekly-twitches-manage",
+    "manage-events",
+    "collaboration-invites",
+    "interest-groups-manage",
+  ],
+};
+
+/** Management items bucketed into workspaces, in order; empty ones dropped. */
+export function groupManagementItems(items: readonly NavItem[]): NavGroup[] {
+  return NAV_GROUPS.map(({ id, label }) => {
+    const order = GROUP_ROW_ORDER[id] ?? [];
+    const rank = (item: NavItem) => {
+      const index = order.indexOf(item.id);
+      return index === -1 ? order.length : index;
+    };
+    return {
+      id,
+      label,
+      // Array.sort is stable, so unlisted rows keep their original order.
+      items: items
+        .filter((item) => item.group === id)
+        .sort((a, b) => rank(a) - rank(b)),
+    };
+  }).filter((group) => group.items.length > 0);
+}
+
+/**
+ * Which workspace starts open when there are several. Staff (anyone who sees
+ * the Management hub row) start in Management; everyone else starts in their
+ * own role workspace, with the shared Management tools one click away.
+ */
+export function defaultOpenGroup(
+  groups: readonly NavGroup[],
+): NavGroupId | undefined {
+  const hasHub = groups.some((group) =>
+    group.items.some((item) => item.id === "management"),
+  );
+  if (hasHub) return "platform";
+  return (groups.find((group) => group.id !== "platform") ?? groups[0])?.id;
+}
+
+/**
+ * A lone workspace renders expanded with no chevron; with two or more, each
+ * workspace is a dropdown (all start open).
+ */
+export function shouldExpandAll(groups: readonly NavGroup[]): boolean {
+  return groups.length <= 1;
+}
+
+/** Mentor entries the sidebar locks until the mentor application is approved. */
+export function isMentorFeatureItem(item: NavItem): boolean {
+  return item.id === "mentor-sessions" || item.id === "mentor-task-requests";
 }
 
 // ─── Navigation Items ───────────────────────────────────────
@@ -293,8 +384,9 @@ export const NAV_ITEMS: readonly NavItem[] = [
     href: "/dashboard/mentor/sessions",
     icon: CalendarDays,
     section: "management",
+    group: "mentoring",
+    // Shown to every mentor; the sidebar renders it locked until approval.
     roles: [ROLES.MENTOR],
-    dynamicCheck: (_, context) => !!context.isMentorVerified,
   },
 
   {
@@ -303,8 +395,8 @@ export const NAV_ITEMS: readonly NavItem[] = [
     href: "/dashboard/mentor/task-requests",
     icon: FileText,
     section: "management",
+    group: "mentoring",
     roles: [ROLES.MENTOR],
-    dynamicCheck: (_, context) => !!context.isMentorVerified,
   },
   {
     id: "mentor-mentees",
@@ -312,6 +404,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
     href: "/dashboard/mentor/mentees",
     icon: Users,
     section: "management",
+    group: "mentoring",
     roles: [ROLES.MENTOR],
   },
   companyPage({
@@ -319,20 +412,26 @@ export const NAV_ITEMS: readonly NavItem[] = [
     title: "Job Management",
     href: "/dashboard/company/jobs",
     icon: Briefcase,
+    subgroup: "operations",
   }),
   companyPage({
     id: "company-tasks",
     title: "Task Management",
     href: "/dashboard/company/tasks",
     icon: ClipboardCheck,
+    subgroup: "operations",
   }),
   {
+    // Company's own statements. Admin has a separate row in Platform
+    // (admin-problem-statements) pointing at the same page.
     id: "company-problem-statements",
     title: "Problem Statements",
     href: "/dashboard/manage-problem-statements",
     icon: BookOpen,
     section: "management",
-    roles: [ROLES.COMPANY, ROLES.ADMIN],
+    group: "company",
+    subgroup: "operations",
+    roles: [ROLES.COMPANY],
   },
 
   companyPage({
@@ -340,6 +439,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
     title: "Mentor Management",
     href: "/dashboard/company/mentors",
     icon: Users,
+    subgroup: "operations",
   }),
   {
     id: "company-ig-requests",
@@ -347,6 +447,8 @@ export const NAV_ITEMS: readonly NavItem[] = [
     href: "/dashboard/company/ig-requests",
     icon: FileText,
     section: "management",
+    group: "company",
+    subgroup: "operations",
     roles: [ROLES.COMPANY],
   },
   companyPage({
@@ -354,36 +456,42 @@ export const NAV_ITEMS: readonly NavItem[] = [
     title: "Analytics & Insights",
     href: "/dashboard/company/analytics",
     icon: LineChart,
+    subgroup: "insights",
   }),
   companyPage({
     id: "company-admins",
     title: "Co-Administrators",
     href: "/dashboard/company/admin",
     icon: ShieldCheck,
+    subgroup: "insights",
   }),
   companyPage({
     id: "company-feedback",
     title: "Impact & Feedback",
     href: "/dashboard/company/feedback",
     icon: HeartHandshake,
+    subgroup: "insights",
   }),
   companyPage({
     id: "company-collaborations",
     title: "Collaborations",
     href: "/dashboard/company/collaborations",
     icon: Handshake,
+    subgroup: "insights",
   }),
   companyPage({
     id: "company-ig-sponsorship",
     title: "IG Sponsorships",
     href: "/dashboard/company/ig-sponsorship",
     icon: Zap,
+    subgroup: "insights",
   }),
   companyPage({
     id: "company-templates",
     title: "Event Templates",
     href: "/dashboard/company/event-templates",
     icon: Layers,
+    subgroup: "insights",
   }),
   {
     id: "collaboration-invites",
@@ -391,6 +499,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
     href: "/dashboard/collaborations/incoming",
     icon: Handshake,
     section: "management",
+    group: "platform",
     // Campus Lead (static role) or any "{code} IGLead" — same rule as the route.
     roles: [ROLES.CAMPUS_LEAD],
     dynamicCheck: (roles) =>
@@ -402,6 +511,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
     href: "/dashboard/campus/manage",
     icon: LayoutDashboard,
     section: "management",
+    group: "regions",
     roles: CAMPUS_MANAGEMENT_ROLES,
   },
   {
@@ -410,6 +520,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
     href: "/dashboard/zonal",
     icon: Globe,
     section: "management",
+    group: "regions",
     roles: ZONAL_ROLES,
   },
   {
@@ -418,14 +529,18 @@ export const NAV_ITEMS: readonly NavItem[] = [
     href: "/dashboard/district",
     icon: MapPin,
     section: "management",
+    group: "regions",
     roles: DISTRICT_ROLES,
   },
   {
-    id: "interest-groups",
+    // Distinct from the learner "interest-groups" row in the main list, so the
+    // tour's IG-lead step points at this one.
+    id: "interest-groups-manage",
     title: "Interest Groups",
     href: "/dashboard/edit-ig",
     icon: Users,
     section: "management",
+    group: "platform",
     roles: IG_ROLES,
     // The whole rule lives here on purpose. use-filtered-nav returns
     // `dynamicCheck` whenever it is present — even when `roles` already
@@ -442,7 +557,18 @@ export const NAV_ITEMS: readonly NavItem[] = [
     href: "/dashboard/management",
     icon: Shield,
     section: "management",
+    group: "platform",
     roles: MANAGEMENT_HUB_ROLES,
+  },
+  {
+    // Admin's row for the same page Company reaches via company-problem-statements.
+    id: "admin-problem-statements",
+    title: "Problem Statements",
+    href: "/dashboard/manage-problem-statements",
+    icon: BookOpen,
+    section: "management",
+    group: "platform",
+    roles: [ROLES.ADMIN],
   },
   capabilityPage(
     {
@@ -459,22 +585,16 @@ export const NAV_ITEMS: readonly NavItem[] = [
     href: "/dashboard/url-shortener",
     icon: Link,
     section: "management",
+    group: "platform",
     roles: MANAGEMENT_ROLES,
   },
-  // {
-  //   id: "event-report",
-  //   title: "Event Report",
-  //   href: "/dashboard/reports",
-  //   icon: LineChart,
-  //   section: "management",
-  //   roles: ASSOCIATE_MANAGEMENT_ROLES,
-  // },
   {
     id: "manage-events",
     title: "Manage Events",
     href: "/dashboard/manage-events",
     icon: LayoutDashboard,
     section: "management",
+    group: "platform",
     permission: "events:manage",
   },
   {
@@ -483,6 +603,7 @@ export const NAV_ITEMS: readonly NavItem[] = [
     href: "/dashboard/management/weekly-twitches",
     icon: Radio,
     section: "management",
+    group: "platform",
     roles: ASSOCIATE_MANAGEMENT_ROLES,
     dynamicCheck: (roles) =>
       roles.includes(ROLES.ADMIN) ||

@@ -12,6 +12,7 @@ import { Button } from "@/components/ui/button";
 import { Spinner } from "@/components/ui/spinner";
 import { useUserInfo, useUserProfile } from "@/features/auth";
 import {
+  InternPageHeader,
   isCurrentLeaderboardUser,
   useLeaderboard,
   useLeaderboardMe,
@@ -172,7 +173,7 @@ export function LeaderboardPageClient() {
       id: item.user_id || "",
       rank: item.rank || index + 1,
       name: isCurrentUser ? "You" : item.full_name || "N/A",
-      points: item.score || 0,
+      points: item.karma || 0,
       avatar: item.full_name
         ? item.full_name
             .split(" ")
@@ -208,9 +209,7 @@ export function LeaderboardPageClient() {
         rank: item.rank,
         name: item.full_name,
         actualName: item.full_name,
-        points: item.score,
-        streak:
-          item.daily_streak !== undefined ? String(item.daily_streak) : "-",
+        points: item.karma,
         isCurrentUser,
         avatar: item.full_name
           ? item.full_name
@@ -224,10 +223,8 @@ export function LeaderboardPageClient() {
       };
     });
 
-  const _userDisplayName =
-    profile?.full_name || userInfo?.full_name || "Alex Doe";
   const userRank = meRank?.rank ?? "-";
-  const userScore = meRank?.score ?? 0;
+  const userKarma = meRank?.karma ?? 0;
 
   const tableColumns = [
     {
@@ -259,7 +256,7 @@ export function LeaderboardPageClient() {
           </Avatar>
           <span className="font-medium">{data}</span>
           {row.isCurrentUser && (
-            <Badge variant="outline" className="text-[10px] h-4">
+            <Badge variant="outline" className="text-xs h-5">
               YOU
             </Badge>
           )}
@@ -268,21 +265,10 @@ export function LeaderboardPageClient() {
     },
     {
       column: "points",
-      Label: "Score",
+      Label: "Karma",
       isSortable: true,
       wrap: (data: string | import("react").ReactElement) => (
         <div className="flex items-center gap-1.5">{data}</div>
-      ),
-    },
-    {
-      column: "streak",
-      Label: "Streak",
-      isSortable: true,
-      wrap: (data: string | import("react").ReactElement) => (
-        <div className="flex items-center gap-1.5 text-warning">
-          <span>🔥</span>
-          {data}
-        </div>
       ),
     },
   ];
@@ -356,10 +342,10 @@ export function LeaderboardPageClient() {
             className={`${
               isCenter
                 ? "text-xs md:text-sm font-bold text-warning"
-                : "text-[10px] md:text-xs text-muted-foreground font-semibold"
+                : "text-xs text-muted-foreground font-medium"
             } mt-1`}
           >
-            {user.points.toLocaleString()} Points
+            {user.points.toLocaleString()} Karma
           </p>
         </div>
       </div>
@@ -376,21 +362,20 @@ export function LeaderboardPageClient() {
   };
 
   return (
-    <div className="space-y-8 max-w-7xl mx-auto w-full">
-      <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-        <div>
-          <h2 className="text-3xl font-bold tracking-tight text-foreground flex items-center gap-2">
-            <Trophy className="w-8 h-8 text-warning" />
-            Reward Leaderboard
-          </h2>
-          <p className="text-muted-foreground mt-1">
-            Compete with others and earn rewards.
-          </p>
-        </div>
-      </div>
+    <div className="space-y-4 mx-auto w-full">
+      <InternPageHeader
+        data-tour-id="page:intern-leaderboard:header"
+        icon={Trophy}
+        iconTone="bg-warning/10 text-warning"
+        title="Reward Leaderboard"
+        description="Compete with others and earn rewards."
+      />
 
       {/* Podium Section */}
-      <div className="relative overflow-hidden rounded-3xl border border-border bg-gradient-to-br from-muted/30 via-card to-background p-6 md:p-10 shadow-sm flex flex-col items-center">
+      <div
+        className="relative overflow-hidden rounded-3xl border border-border bg-gradient-to-br from-muted/30 via-card to-background p-6 md:p-10 shadow-sm flex flex-col items-center"
+        data-tour-id="page:intern-leaderboard:podium"
+      >
         {/* Background Topo Lines */}
         <div className="absolute inset-0 pointer-events-none overflow-hidden rounded-3xl opacity-10 dark:opacity-20">
           <svg
@@ -432,7 +417,7 @@ export function LeaderboardPageClient() {
         </div>
 
         {/* Top 3 Badge */}
-        <div className="relative z-10 flex items-center gap-1.5 px-4 py-1.5 bg-success/15 dark:bg-success/25 border border-success/30 text-success rounded-full text-xs font-black tracking-wider uppercase mb-8 md:mb-12 shadow-xs">
+        <div className="relative z-10 flex items-center gap-1.5 px-4 py-1.5 bg-success/15 dark:bg-success/25 border border-success/30 text-success rounded-full text-xs font-semibold mb-8 md:mb-12 shadow-xs">
           <Trophy className="w-3.5 h-3.5" />
           <span>Top 3 Interns</span>
         </div>
@@ -451,13 +436,20 @@ export function LeaderboardPageClient() {
       </div>
 
       {/* User Status Banner */}
-      <div className="bg-brand-blue/10 border border-brand-blue/20 rounded-full py-3 px-8 text-center text-sm font-medium text-brand-blue max-w-2xl mx-auto flex items-center justify-center gap-2 mb-12 animate-pulse">
-        You are ranked <span className="font-black">#{userRank}</span> with{" "}
-        <span className="font-black">{userScore.toLocaleString()}</span> points
+      <div
+        className="bg-brand-blue/10 border border-brand-blue/20 rounded-full py-3 px-8 text-center text-sm font-medium text-brand-blue max-w-2xl mx-auto flex items-center justify-center gap-2 mb-12 animate-pulse"
+        data-tour-id="page:intern-leaderboard:your-rank"
+      >
+        You are ranked <span className="font-semibold">#{userRank}</span> with{" "}
+        <span className="font-semibold">{userKarma.toLocaleString()}</span>{" "}
+        karma
       </div>
 
       {/* Rankings Table */}
-      <div className="space-y-4 leaderboard-table">
+      <div
+        className="space-y-4 leaderboard-table"
+        data-tour-id="page:intern-leaderboard:rankings"
+      >
         <style>{`
           .leaderboard-table [class*="md:hidden"] div.mb-3 > div > p:first-child {
             display: none;
@@ -465,23 +457,25 @@ export function LeaderboardPageClient() {
         `}</style>
         <h3 className="text-xl font-bold">Rankings</h3>
 
-        <TableTop
-          onSearchText={(val) => {
-            setSearchText(val);
-            setPage(1);
-          }}
-          onPerPageNumber={(val) => {
-            setPerPage(val);
-            setPage(1);
-          }}
-          CSV=""
-          perPage={perPage}
-          perPageOptions={[10, 20, 50]}
-          searchPlaceholder="Search users..."
-          searchSize="md"
-          searchPosition="left"
-          searchWrapperClassName="bg-card/40 border-border/40"
-        />
+        <div data-tour-id="page:intern-leaderboard:search">
+          <TableTop
+            onSearchText={(val) => {
+              setSearchText(val);
+              setPage(1);
+            }}
+            onPerPageNumber={(val) => {
+              setPerPage(val);
+              setPage(1);
+            }}
+            CSV=""
+            perPage={perPage}
+            perPageOptions={[10, 20, 50]}
+            searchPlaceholder="Search users..."
+            searchSize="md"
+            searchPosition="left"
+            searchWrapperClassName="bg-card/40 border-border/40"
+          />
+        </div>
 
         <Table
           rows={others}
@@ -494,7 +488,7 @@ export function LeaderboardPageClient() {
             <tr>
               {tableColumns.map((column) => (
                 <th
-                  className={`border-b border-border px-3.5 py-3 text-left text-sm font-bold tracking-wider ${(column as { width?: string }).width || ""} bg-muted/20 border-b border-border/20 h-12 font-black uppercase text-[9px] tracking-[0.3em]`}
+                  className={`border-b border-border px-3.5 py-3 text-left text-xs font-semibold ${(column as { width?: string }).width || ""} bg-muted/20 border-b border-border/20 h-12`}
                   key={column.column}
                 >
                   <div className="flex items-center gap-2">
