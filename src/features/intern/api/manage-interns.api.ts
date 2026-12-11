@@ -3,9 +3,12 @@ import {
   AdminMonthlyReviewListResponseSchema,
   AdminMonthlyReviewResponseSchema,
   MissingMonthlyReviewsResponseSchema,
+  MissingTimesheetsResponseSchema,
+  ReassignInternsResponseSchema,
   TeamDeactivateResponseSchema,
   TeamListResponseSchema,
   TeamResponseSchema,
+  TimesheetResponseSchema,
 } from "../schemas/api.schemas";
 import type {
   TAdminMonthlyReview,
@@ -76,10 +79,12 @@ export const manageInternsApi = {
   reassignInterns: async (
     payload: TReassignInternsPayload,
   ): Promise<TReassignInternsResponse> => {
-    return apiClient.post<TReassignInternsResponse>(
+    const res = await apiClient.post(
       endpoints.manageInterns.reassign,
       payload,
+      ReassignInternsResponseSchema,
     );
+    return res.response;
   },
 
   // ── Teams ──────────────────────────────────────────────────
@@ -229,19 +234,23 @@ export const manageInternsApi = {
     id: string,
     review_note: string,
   ): Promise<TTimesheet> => {
-    return apiClient.patch<TTimesheet>(
+    const res = await apiClient.patch(
       endpoints.manageInterns.timesheetReview(id),
       { review_note },
+      TimesheetResponseSchema,
     );
+    return res.response;
   },
 
   // ── Missing reports ────────────────────────────────────────
   getMissingTimesheets: async (
     params?: TInternQueryParams,
   ): Promise<TMissingTimesheets> => {
-    return apiClient.get<TMissingTimesheets>(
+    const res = await apiClient.get(
       `${endpoints.manageInterns.missingTimesheets}${buildQueryString(params)}`,
+      MissingTimesheetsResponseSchema,
     );
+    return res.response;
   },
 
   exportMissingTimesheets: async (

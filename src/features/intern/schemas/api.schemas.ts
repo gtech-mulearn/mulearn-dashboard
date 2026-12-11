@@ -12,15 +12,18 @@ import { ApiResponseSchema } from "@/lib/schemas/api-response";
 import type {
   TAdminMonthlyReview,
   TMissingMonthlyReviews,
+  TMissingTimesheets,
   TMonthlyReview,
   TMonthlyReviewCurrent,
   TMonthlyReviewPrefill,
   TMonthlyReviewWindow,
   TMyTeamMembers,
   TPagination,
+  TReassignInternsResponse,
   TReviewer,
   TTeam,
   TTeamRef,
+  TTimesheet,
 } from "../types";
 
 const PaginationSchema: z.ZodType<TPagination> = z.object({
@@ -189,6 +192,70 @@ const MissingMonthlyReviewsSchema: z.ZodType<TMissingMonthlyReviews> =
     window_open: z.boolean(),
   });
 
+const TimesheetSchema: z.ZodType<TTimesheet> = z.object({
+  id: z.string(),
+  entry_date: z.string(),
+  task: z
+    .array(
+      z.object({
+        task_id: z.string(),
+        title: z.string(),
+        status: z.enum([
+          "NOT_STARTED",
+          "IN_PROGRESS",
+          "COMPLETED",
+          "WAITING_FOR_REVIEW",
+          "ON_HOLD",
+          "OVERDUE",
+        ]),
+        remark: z.string().nullable(),
+      }),
+    )
+    .nullable(),
+  description: z.string(),
+  hours: z.string(),
+  blockers: z.string().nullable(),
+  end_of_day_note: z.string().nullable(),
+  edit_reason: z.string().nullable(),
+  review_note: z.string().nullable(),
+  reviewed_by: ReviewerSchema.nullable(),
+  reviewed_at: z.string().nullable(),
+  team: TeamRefSchema.nullable(),
+  is_current_team: z.boolean().optional(),
+  created_at: z.string(),
+  user_id: z.string().optional(),
+  user_name: z.string().optional(),
+  muid: z.string().optional(),
+});
+
+const MissingTimesheetsSchema: z.ZodType<TMissingTimesheets> = paginated(
+  z.object({
+    user: z.string(),
+    full_name: z.string(),
+    muid: z.string(),
+    team: TeamRefSchema.nullable(),
+    status: InternStatusSchema,
+    on_leave: z.boolean(),
+    leave_type: z.string().nullable(),
+  }),
+).extend({
+  date: z.string(),
+  is_weekend: z.boolean(),
+  can_still_submit: z.boolean(),
+});
+
+const ReassignInternsSchema: z.ZodType<TReassignInternsResponse> = z.object({
+  moved_count: z.number(),
+  already_in_team: z.array(z.string()),
+  leads_moved: z.array(
+    z.object({
+      full_name: z.string(),
+      muid: z.string(),
+      from_team: z.string(),
+    }),
+  ),
+});
+
 // ── Envelopes ────────────────────────────────────────────────
 
 export const TeamResponseSchema = ApiResponseSchema(TeamSchema);
@@ -221,4 +288,11 @@ export const AdminMonthlyReviewListResponseSchema = ApiResponseSchema(
 );
 export const MissingMonthlyReviewsResponseSchema = ApiResponseSchema(
   MissingMonthlyReviewsSchema,
+);
+export const TimesheetResponseSchema = ApiResponseSchema(TimesheetSchema);
+export const MissingTimesheetsResponseSchema = ApiResponseSchema(
+  MissingTimesheetsSchema,
+);
+export const ReassignInternsResponseSchema = ApiResponseSchema(
+  ReassignInternsSchema,
 );
