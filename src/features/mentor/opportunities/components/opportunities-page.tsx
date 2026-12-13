@@ -3,20 +3,15 @@
 import { Pencil, Plus, Search, Send, Trash2, XCircle } from "lucide-react";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
+import Pagination from "@/components/dashboard/table/pagination";
+import Table from "@/components/dashboard/table/Table";
+import THead from "@/components/dashboard/table/Thead";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
 import { StateDisplay } from "@/components/ui/state-display";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   Tooltip,
@@ -43,47 +38,22 @@ const STATUS_BADGE: Record<
   ARCHIVED: "outline",
 };
 
-function TablePagination({
-  currentPage,
-  totalPages,
-  onPageChange,
-}: {
-  currentPage: number;
-  totalPages: number;
-  onPageChange: (page: number) => void;
-}) {
-  if (totalPages <= 1) return null;
+// Server default page size (opportunities.api.ts / schemas per_page).
+const PER_PAGE = 10;
 
-  return (
-    <div className="flex items-center justify-between px-2 py-4">
-      <p className="text-sm text-muted-foreground">
-        Page {currentPage} of {totalPages}
-      </p>
-      <div className="flex items-center space-x-2">
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={() => onPageChange(currentPage - 1)}
-          disabled={currentPage <= 1}
-        >
-          Previous
-        </Button>
-        <Button
-          variant="outline"
-          size="sm"
-          onClick={() => onPageChange(currentPage + 1)}
-          disabled={currentPage >= totalPages}
-        >
-          Next
-        </Button>
-      </div>
-    </div>
-  );
-}
+const COLUMNS = [
+  { column: "title", Label: "Title", isSortable: false },
+  { column: "type", Label: "Type", isSortable: false },
+  { column: "status", Label: "Status", isSortable: false },
+  { column: "ends_at", Label: "Ends At", isSortable: false },
+];
 
 function OpportunityTable({
   items,
   isLoading,
+  page,
+  totalPages,
+  onPageChange,
   onEdit,
   onDelete,
   onPublish,
@@ -93,6 +63,9 @@ function OpportunityTable({
 }: {
   items: Opportunity[] | undefined;
   isLoading: boolean;
+  page: number;
+  totalPages: number;
+  onPageChange: (page: number) => void;
   onEdit: (o: Opportunity) => void;
   onDelete: (o: Opportunity) => void;
   onPublish: (o: Opportunity) => void;
@@ -100,6 +73,14 @@ function OpportunityTable({
   isPublishing: boolean;
   isClosing: boolean;
 }) {
+  // List shrank under the current page (e.g. last row on the last page was
+  // closed): step back to a valid page instead of stranding the user.
+  useEffect(() => {
+    if (!isLoading && items && page > totalPages) {
+      onPageChange(Math.max(1, totalPages));
+    }
+  }, [isLoading, items, page, totalPages, onPageChange]);
+
   if (isLoading) {
     return (
       <div className="space-y-2">
@@ -115,107 +96,128 @@ function OpportunityTable({
   }
 
   return (
-    <Table>
-      <TableHeader>
-        <TableRow>
-          <TableHead>Title</TableHead>
-          <TableHead>Type</TableHead>
-          <TableHead>Status</TableHead>
-          <TableHead>Ends At</TableHead>
-          <TableHead className="text-right">Actions</TableHead>
-        </TableRow>
-      </TableHeader>
-      <TableBody>
-        {items.map((o) => (
-          <TableRow key={o.id}>
-            <TableCell className="font-medium">
+    <Table
+      rows={items.map((o) => ({ id: o.id }))}
+      page={page}
+      perPage={PER_PAGE}
+      columnOrder={COLUMNS}
+      id={["id"]}
+      customCellRender={(column, row) => {
+        const o = items.find((i) => i.id === row.id);
+        if (!o) return null;
+        if (column === "title") {
+          return (
+            <div className="font-medium">
               {o.title}
               {o.ig_name && (
-                <p className="text-xs text-muted-foreground">{o.ig_name}</p>
+                <p className="text-xs font-normal text-muted-foreground">
+                  {o.ig_name}
+                </p>
               )}
-            </TableCell>
-            <TableCell>
-              <Badge variant="outline">{o.type}</Badge>
-            </TableCell>
-            <TableCell>
-              <Badge variant={STATUS_BADGE[o.status] ?? "secondary"}>
-                {o.status}
-              </Badge>
-            </TableCell>
-            <TableCell className="text-sm text-muted-foreground">
+            </div>
+          );
+        }
+        if (column === "type") return <Badge variant="outline">{o.type}</Badge>;
+        if (column === "status") {
+          return (
+            <Badge variant={STATUS_BADGE[o.status] ?? "secondary"}>
+              {o.status}
+            </Badge>
+          );
+        }
+        if (column === "ends_at") {
+          return (
+            <span className="text-sm text-muted-foreground">
               {o.ends_at ? new Date(o.ends_at).toLocaleDateString() : "—"}
-            </TableCell>
-            <TableCell className="text-right">
-              <div className="flex items-center justify-end gap-1">
-                {o.status === "DRAFT" ? (
-                  <Tooltip>
-                    <TooltipTrigger asChild>
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        className="h-8 w-8 text-success hover:bg-success/10 hover:text-success dark:hover:bg-success/20"
-                        onClick={() => onPublish(o)}
-                        disabled={isPublishing}
-                        aria-label="Publish"
-                      >
-                        <Send className="h-4 w-4" />
-                      </Button>
-                    </TooltipTrigger>
-                    <TooltipContent>Publish Opportunity</TooltipContent>
-                  </Tooltip>
-                ) : o.status === "PUBLISHED" ? (
-                  <Tooltip>
-                    <TooltipTrigger asChild>
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        className="h-8 w-8 text-warning hover:bg-warning/10 hover:text-warning dark:hover:bg-warning/20"
-                        onClick={() => onClose(o)}
-                        disabled={isClosing}
-                        aria-label="Close"
-                      >
-                        <XCircle className="h-4 w-4" />
-                      </Button>
-                    </TooltipTrigger>
-                    <TooltipContent>Close Opportunity</TooltipContent>
-                  </Tooltip>
-                ) : (
-                  <div className="h-8 w-8 shrink-0" />
-                )}
+            </span>
+          );
+        }
+        return null;
+      }}
+      customActionRender={(row) => {
+        const o = items.find((i) => i.id === row.id);
+        if (!o) return null;
+        return (
+          <div className="flex items-center justify-end gap-1">
+            {o.status === "DRAFT" ? (
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="h-8 w-8 text-success hover:bg-success/10 hover:text-success dark:hover:bg-success/20"
+                    onClick={() => onPublish(o)}
+                    disabled={isPublishing}
+                    aria-label="Publish"
+                  >
+                    <Send className="h-4 w-4" />
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent>Publish Opportunity</TooltipContent>
+              </Tooltip>
+            ) : o.status === "PUBLISHED" ? (
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    className="h-8 w-8 text-warning hover:bg-warning/10 hover:text-warning dark:hover:bg-warning/20"
+                    onClick={() => onClose(o)}
+                    disabled={isClosing}
+                    aria-label="Close"
+                  >
+                    <XCircle className="h-4 w-4" />
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent>Close Opportunity</TooltipContent>
+              </Tooltip>
+            ) : (
+              <div className="h-8 w-8 shrink-0" />
+            )}
 
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      className="h-8 w-8 text-brand-blue hover:bg-brand-blue/10 hover:text-brand-blue dark:hover:bg-brand-blue/20"
-                      onClick={() => onEdit(o)}
-                      aria-label="Edit Opportunity"
-                    >
-                      <Pencil className="h-4 w-4" />
-                    </Button>
-                  </TooltipTrigger>
-                  <TooltipContent>Edit Opportunity</TooltipContent>
-                </Tooltip>
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      className="h-8 w-8 text-destructive hover:bg-destructive/10"
-                      onClick={() => onDelete(o)}
-                      aria-label="Archive"
-                    >
-                      <Trash2 className="h-4 w-4" />
-                    </Button>
-                  </TooltipTrigger>
-                  <TooltipContent>Archive Opportunity</TooltipContent>
-                </Tooltip>
-              </div>
-            </TableCell>
-          </TableRow>
-        ))}
-      </TableBody>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="h-8 w-8 text-brand-blue hover:bg-brand-blue/10 hover:text-brand-blue dark:hover:bg-brand-blue/20"
+                  onClick={() => onEdit(o)}
+                  aria-label="Edit Opportunity"
+                >
+                  <Pencil className="h-4 w-4" />
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>Edit Opportunity</TooltipContent>
+            </Tooltip>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  variant="ghost"
+                  size="icon"
+                  className="h-8 w-8 text-destructive hover:bg-destructive/10"
+                  onClick={() => onDelete(o)}
+                  aria-label="Archive"
+                >
+                  <Trash2 className="h-4 w-4" />
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>Archive Opportunity</TooltipContent>
+            </Tooltip>
+          </div>
+        );
+      }}
+    >
+      <THead columnOrder={COLUMNS} onIconClick={() => {}} action />
+      {totalPages > 1 && (
+        <Pagination
+          currentPage={page}
+          totalPages={totalPages}
+          perPage={PER_PAGE}
+          currentPageCount={items.length}
+          handlePreviousClick={() => onPageChange(Math.max(1, page - 1))}
+          handleNextClick={() => onPageChange(page + 1)}
+        />
+      )}
     </Table>
   );
 }
@@ -304,7 +306,10 @@ export function OpportunitiesPage() {
   return (
     <TooltipProvider delayDuration={200}>
       <div className="space-y-6">
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <div
+          className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between"
+          data-tour-id="page:mentor-opportunities:header"
+        >
           <h1 className="text-2xl font-bold">Opportunities</h1>
           <div className="flex items-center gap-3">
             <div className="relative flex-1 sm:w-64">
@@ -331,7 +336,7 @@ export function OpportunitiesPage() {
         </div>
 
         <Tabs defaultValue="all">
-          <TabsList>
+          <TabsList data-tour-id="page:mentor-opportunities:tabs">
             <TabsTrigger value="published">
               Published
               {published?.data && published.data.length > 0 && (
@@ -349,17 +354,15 @@ export function OpportunitiesPage() {
             <OpportunityTable
               items={published?.data}
               isLoading={publishedLoading}
+              page={publishedPage}
+              totalPages={published?.totalPages ?? 1}
+              onPageChange={setPublishedPage}
               onEdit={setEditOpportunity}
               onDelete={setDeleteTarget}
               onPublish={(o) => publishOpp(o.id)}
               onClose={(o) => closeOpp(o.id)}
               isPublishing={isPublishing}
               isClosing={isClosing}
-            />
-            <TablePagination
-              currentPage={publishedPage}
-              totalPages={published?.totalPages ?? 1}
-              onPageChange={setPublishedPage}
             />
           </TabsContent>
 
@@ -367,17 +370,15 @@ export function OpportunitiesPage() {
             <OpportunityTable
               items={closed?.data}
               isLoading={closedLoading}
+              page={closedPage}
+              totalPages={closed?.totalPages ?? 1}
+              onPageChange={setClosedPage}
               onEdit={setEditOpportunity}
               onDelete={setDeleteTarget}
               onPublish={(o) => publishOpp(o.id)}
               onClose={(o) => closeOpp(o.id)}
               isPublishing={isPublishing}
               isClosing={isClosing}
-            />
-            <TablePagination
-              currentPage={closedPage}
-              totalPages={closed?.totalPages ?? 1}
-              onPageChange={setClosedPage}
             />
           </TabsContent>
 
@@ -385,35 +386,35 @@ export function OpportunitiesPage() {
             <OpportunityTable
               items={archived?.data}
               isLoading={archivedLoading}
+              page={archivedPage}
+              totalPages={archived?.totalPages ?? 1}
+              onPageChange={setArchivedPage}
               onEdit={setEditOpportunity}
               onDelete={setDeleteTarget}
               onPublish={(o) => publishOpp(o.id)}
               onClose={(o) => closeOpp(o.id)}
               isPublishing={isPublishing}
               isClosing={isClosing}
-            />
-            <TablePagination
-              currentPage={archivedPage}
-              totalPages={archived?.totalPages ?? 1}
-              onPageChange={setArchivedPage}
             />
           </TabsContent>
 
-          <TabsContent value="all" className="mt-4">
+          <TabsContent
+            value="all"
+            className="mt-4"
+            data-tour-id="page:mentor-opportunities:list"
+          >
             <OpportunityTable
               items={all?.data}
               isLoading={allLoading}
+              page={allPage}
+              totalPages={all?.totalPages ?? 1}
+              onPageChange={setAllPage}
               onEdit={setEditOpportunity}
               onDelete={setDeleteTarget}
               onPublish={(o) => publishOpp(o.id)}
               onClose={(o) => closeOpp(o.id)}
               isPublishing={isPublishing}
               isClosing={isClosing}
-            />
-            <TablePagination
-              currentPage={allPage}
-              totalPages={all?.totalPages ?? 1}
-              onPageChange={setAllPage}
             />
           </TabsContent>
         </Tabs>

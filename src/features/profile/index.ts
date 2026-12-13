@@ -60,3 +60,5 @@ export {
   type UserProfile,
   UserProfileSchema,
 } from "./schemas";
+// Utils
+export { parseLevelNumber } from "./utils/level.utils";

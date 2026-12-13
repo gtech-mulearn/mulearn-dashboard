@@ -132,7 +132,9 @@ export const OnboardingFormSchema = z.object({
   hours: MentorHoursSchema.optional(),
   preferred_ig_ids: z
     .array(z.string())
-    .min(1, "Select at least one Interest Group"),
+    .min(1, "Select at least one Interest Group")
+    // Backend cap (dash_mentor_helper.MAX_PREFERRED_IGS).
+    .max(5, "You can select at most 5 Interest Groups"),
 });
 export type OnboardingFormValues = z.infer<typeof OnboardingFormSchema>;
 

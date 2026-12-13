@@ -1,7 +1,7 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { Button } from "@/components/ui/button";
 import {
@@ -35,7 +35,6 @@ import { Textarea } from "@/components/ui/textarea";
 import { useInterestGroupsList } from "@/features/home/hooks";
 import { useCollegeSearch, useCompanies } from "@/features/onboarding";
 import { MENTOR_HOURS_OPTIONS, toMentorHours } from "../../lib/hours";
-import { useOnboardingDraftStore } from "../hooks/use-draft-store";
 import {
   useSubmitMentorApplication,
   useUpdateMentorApplication,
@@ -90,32 +89,14 @@ export function MentorOnboardingForm({
   const savedOnboardingCompany = prefillData?.company ?? null;
   const savedOnboardingOrgId = prefillData?.org ?? null;
 
-  // Draft must be declared BEFORE defaultValues so it's in scope when used below.
-  const {
-    draft,
-    setDraft,
-    clearDraft,
-    lastSubmitted,
-    saveSnapshot,
-    clearSnapshot,
-  } = useOnboardingDraftStore();
-
-  const rawDraftTier = draft?.mentor_tier || savedOnboardingTier;
   const normalizedTier =
-    rawDraftTier === "IG Mentor"
+    savedOnboardingTier === "IG Mentor"
       ? "IG_MENTOR"
-      : rawDraftTier === "Company Mentor"
+      : savedOnboardingTier === "Company Mentor"
         ? "COMPANY_MENTOR"
-        : rawDraftTier === "Campus Mentor"
+        : savedOnboardingTier === "Campus Mentor"
           ? "CAMPUS_MENTOR"
-          : rawDraftTier;
-
-  // When reapplying or editing pending, the backend profile endpoint (/mentor/profile/) returns
-  // 403 for rejected/pending users, so `existing` will be undefined. We fall back to
-  // `lastSubmitted` — a persisted snapshot saved every time the user submits
-  // the application — so every field is reliably prefilled.
-  const fallbackSource =
-    isReapply || isPendingEdit ? (lastSubmitted ?? undefined) : undefined;
+          : savedOnboardingTier;
 
   const existingExpertise =
     typeof existing?.expertise === "string"
@@ -128,64 +109,30 @@ export function MentorOnboardingForm({
         : null;
 
   const defaultValues: OnboardingFormValues = {
-    mentor_tier:
-      existing?.mentor_tier ??
-      fallbackSource?.mentor_tier ??
-      normalizedTier ??
-      "",
+    mentor_tier: existing?.mentor_tier ?? normalizedTier ?? "",
     // `company` is display-only (human-readable name shown in the form).
-    company:
-      existing?.company ??
-      fallbackSource?.company ??
-      (draft?.company || savedOnboardingCompany) ??
-      "",
+    company: existing?.company ?? savedOnboardingCompany ?? "",
     // `org` is the UUID that actually gets sent to the API.
-    org:
-      existing?.org ??
-      fallbackSource?.org ??
-      (draft?.org || savedOnboardingOrgId) ??
-      "",
-    about: existing?.about ?? fallbackSource?.about ?? "",
-    expertise: existingExpertise ?? fallbackSource?.expertise ?? [],
-    linkedin_url:
-      existing?.linkedin ??
-      existing?.linkedin_url ??
-      fallbackSource?.linkedin_url ??
-      "",
-    reason: existing?.reason ?? fallbackSource?.reason ?? "",
-    hours:
-      toMentorHours(existing?.hours) ?? toMentorHours(fallbackSource?.hours),
-    preferred_ig_ids:
-      existing?.preferred_ig_ids ?? fallbackSource?.preferred_ig_ids ?? [],
+    org: existing?.org ?? savedOnboardingOrgId ?? "",
+    about: existing?.about ?? "",
+    expertise: existingExpertise ?? [],
+    linkedin_url: existing?.linkedin ?? existing?.linkedin_url ?? "",
+    reason: existing?.reason ?? "",
+    hours: toMentorHours(existing?.hours),
+    // Mentor picks IGs afresh on a new/reapply form.
+    preferred_ig_ids: existing?.preferred_ig_ids ?? [],
   };
 
   const form = useForm<OnboardingFormValues>({
     resolver: zodResolver(OnboardingFormSchema),
-    defaultValues: draft ? { ...defaultValues, ...draft } : defaultValues,
+    defaultValues,
   });
-
-  useEffect(() => {
-    const subscription = form.watch((value) => {
-      setDraft(value as Partial<OnboardingFormValues>);
-    });
-    return () => subscription.unsubscribe();
-  }, [form, setDraft]);
 
   const igOptions = igList.map((ig) => ({ value: ig.id, label: ig.name }));
   const companyOptions = companies.map((c) => ({
     id: c.id,
     title: c.title,
   }));
-
-  const handleSuccess = (submittedValues: OnboardingFormValues) => {
-    // Save the submitted values as a persistent snapshot so the Reapply
-    // form can prefill every field if this application gets rejected.
-    saveSnapshot(submittedValues);
-    clearDraft();
-    // On a successful reapply the old snapshot is no longer needed.
-    if (isReapply) clearSnapshot();
-    // No localStorage cleanup needed — prefill data now travels via URL params.
-  };
 
   function onSubmit(values: OnboardingFormValues) {
     const payload = buildMentorApplicationPayload(values, {
@@ -200,9 +147,9 @@ export function MentorOnboardingForm({
     // If it's purely an edit of an existing profile, use PATCH (update).
     // If it's a new application OR a reapplication, use POST (submit) as requested.
     if (isEdit && !isReapply) {
-      update(payload, { onSuccess: () => handleSuccess(values) });
+      update(payload);
     } else {
-      submit(payload, { onSuccess: () => handleSuccess(values) });
+      submit(payload);
     }
   }
 

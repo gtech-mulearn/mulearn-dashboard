@@ -4,4 +4,5 @@ export { MentorVerificationPanel } from "./admin/components/mentor-verification-
 export * from "./api";
 export * from "./components";
 export * from "./hooks";
+export { useMentorApplicationStatus } from "./onboarding/hooks/use-onboarding";
 export * from "./types";

@@ -60,14 +60,14 @@ export function InternsStats() {
       <StatCard
         title="Total Interns"
         value={totalInterns}
-        description="Registered Cohorts"
+        description="Registered Interns"
         accent="chart-1"
         icon={<Users className="size-5" />}
       />
       <StatCard
         title="Active"
         value={activeCount}
-        description="Actively submitting"
+        description="Actively contributing"
         accent="chart-2"
         icon={<CheckCircle2 className="size-5" />}
       />

@@ -14,8 +14,11 @@ import { apiClient } from "@/api/client";
 import { endpoints } from "@/api/endpoints";
 import {
   type CollegeLeaderboardEntry,
+  CollegeLeaderboardPageResponseSchema,
   CollegeLeaderboardResponseSchema,
+  type LeaderboardPage,
   type StudentLeaderboardEntry,
+  StudentLeaderboardPageResponseSchema,
   StudentLeaderboardResponseSchema,
 } from "@/features/leaderboard";
 
@@ -32,6 +35,56 @@ export async function fetchStudentLeaderboard(
   const response = await apiClient.get(
     endpoint,
     StudentLeaderboardResponseSchema,
+  );
+  return response.response;
+}
+
+export interface LeaderboardPageParams {
+  search: string;
+  pageIndex: number;
+  perPage: number;
+}
+
+function pagedUrl(endpoint: string, params: LeaderboardPageParams) {
+  const qs = new URLSearchParams({
+    pageIndex: String(params.pageIndex),
+    perPage: String(params.perPage),
+  });
+  if (params.search) qs.set("search", params.search);
+  return `${endpoint}?${qs}`;
+}
+
+/**
+ * Paged + searchable student leaderboard. Rows carry their true board `rank`.
+ * Always send pageIndex (even page 1) so pages never mix with the cached top-20.
+ */
+export async function fetchStudentLeaderboardPage(
+  monthly: boolean,
+  params: LeaderboardPageParams,
+): Promise<LeaderboardPage<StudentLeaderboardEntry>> {
+  const endpoint = monthly
+    ? endpoints.leaderboard.studentsMonthly
+    : endpoints.leaderboard.students;
+  const response = await apiClient.get(
+    pagedUrl(endpoint, params),
+    StudentLeaderboardPageResponseSchema,
+  );
+  return response.response;
+}
+
+/**
+ * Paged + searchable college leaderboard.
+ */
+export async function fetchCampusLeaderboardPage(
+  monthly: boolean,
+  params: LeaderboardPageParams,
+): Promise<LeaderboardPage<CollegeLeaderboardEntry>> {
+  const endpoint = monthly
+    ? endpoints.leaderboard.collegeMonthly
+    : endpoints.leaderboard.college;
+  const response = await apiClient.get(
+    pagedUrl(endpoint, params),
+    CollegeLeaderboardPageResponseSchema,
   );
   return response.response;
 }

@@ -11,6 +11,8 @@ import {
 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { type FormEvent, useState } from "react";
+import Table from "@/components/dashboard/table/Table";
+import THead from "@/components/dashboard/table/Thead";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Badge, type BadgeProps } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -36,14 +38,6 @@ import { PageHeader } from "@/components/ui/page-header";
 import { Skeleton } from "@/components/ui/skeleton";
 import { StatCard } from "@/components/ui/stat-card";
 import { StateDisplay } from "@/components/ui/state-display";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
 import { useUserInfo } from "@/features/auth";
 import { formatShortDate } from "@/lib/datetime";
 import { useCompanyAccess } from "../../hooks/use-company-access";
@@ -57,6 +51,13 @@ import {
 } from "../../hooks/use-company-admin-links";
 import { adminLinkActions, coAdminSeats } from "../../lib/admin-link-actions";
 import type { CompanyAdminLink, CompanyAdminLinkStatus } from "../../types";
+
+const ADMIN_COLUMNS = [
+  { column: "member", Label: "Member", isSortable: false },
+  { column: "status", Label: "Status", isSortable: false },
+  { column: "invited_by", Label: "Invited by", isSortable: false },
+  { column: "invited_at", Label: "Invited", isSortable: false },
+];
 
 const STATUS_BADGE: Record<
   CompanyAdminLinkStatus,
@@ -162,34 +163,39 @@ export function CompanyAdminsPageClient() {
 
   return (
     <div className="space-y-8">
-      <PageHeader
-        title="Co-Administrators"
-        description={
-          can.manageAdmins
-            ? `Invite up to ${seats.max} colleagues to help run your company on muLearn. Co-admins can do everything except edit the company profile, manage admins or deactivate the company.`
-            : "You're a co-admin of this company. You can leave at any time from your row below."
-        }
-        action={
-          can.manageAdmins && (
-            <div className="flex shrink-0 flex-col items-start gap-1 sm:items-end">
-              <Button onClick={openInvite} disabled={seatsFull}>
-                <UserPlus aria-hidden="true" />
-                Invite co-admin
-              </Button>
-              {seatsFull && (
-                <p className="max-w-xs text-xs text-muted-foreground sm:text-right">
-                  All {seats.max} seats are taken by co-admins or pending
-                  invites. A seat frees up when you remove a co-admin, cancel an
-                  invite, or an invite is declined.
-                </p>
-              )}
-            </div>
-          )
-        }
-      />
+      <div data-tour-id="page:company-admins:header">
+        <PageHeader
+          title="Co-Administrators"
+          description={
+            can.manageAdmins
+              ? `Invite up to ${seats.max} colleagues to help run your company on muLearn. Co-admins can do everything except edit the company profile, manage admins or deactivate the company.`
+              : "You're a co-admin of this company. You can leave at any time from your row below."
+          }
+          action={
+            can.manageAdmins && (
+              <div className="flex shrink-0 flex-col items-start gap-1 sm:items-end">
+                <Button onClick={openInvite} disabled={seatsFull}>
+                  <UserPlus aria-hidden="true" />
+                  Invite co-admin
+                </Button>
+                {seatsFull && (
+                  <p className="max-w-xs text-xs text-muted-foreground sm:text-right">
+                    All {seats.max} seats are taken by co-admins or pending
+                    invites. A seat frees up when you remove a co-admin, cancel
+                    an invite, or an invite is declined.
+                  </p>
+                )}
+              </div>
+            )
+          }
+        />
+      </div>
 
       {/* Summary */}
-      <div className="grid gap-4 sm:grid-cols-3">
+      <div
+        className="grid gap-4 sm:grid-cols-3"
+        data-tour-id="page:company-admins:stats"
+      >
         <StatCard
           title="Co-admins"
           value={acceptedCount}
@@ -214,7 +220,7 @@ export function CompanyAdminsPageClient() {
       </div>
 
       {/* Team */}
-      <Card>
+      <Card data-tour-id="page:company-admins:team">
         <CardHeader>
           <CardTitle>Team and invitations</CardTitle>
           <CardDescription>
@@ -256,101 +262,101 @@ export function CompanyAdminsPageClient() {
               }
             />
           ) : (
-            <div className="overflow-x-auto rounded-md border">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Member</TableHead>
-                    <TableHead>Status</TableHead>
-                    <TableHead>Invited by</TableHead>
-                    <TableHead>Invited</TableHead>
-                    <TableHead className="text-right">
-                      <span className="sr-only">Actions</span>
-                    </TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {adminLinks.map((link) => {
-                    const name = link.user_name || link.user_muid;
-                    const badge = STATUS_BADGE[link.status];
-                    const detail = statusDetail(link);
-                    const actions = adminLinkActions(link, viewer);
-                    return (
-                      <TableRow key={link.id}>
-                        <TableCell>
-                          <div className="flex items-center gap-3">
-                            <Avatar className="h-9 w-9">
-                              <AvatarFallback className="bg-primary/10 font-semibold text-primary">
-                                {name.charAt(0).toUpperCase()}
-                              </AvatarFallback>
-                            </Avatar>
-                            <div className="min-w-0">
-                              <div className="truncate font-medium text-foreground">
-                                {name}
-                              </div>
-                              <div className="truncate text-xs text-muted-foreground">
-                                {link.user_muid}
-                              </div>
-                            </div>
-                          </div>
-                        </TableCell>
-                        <TableCell>
-                          <Badge variant={badge.variant}>{badge.label}</Badge>
-                          {detail && (
-                            <div className="mt-1 text-xs text-muted-foreground">
-                              {detail}
-                            </div>
-                          )}
-                        </TableCell>
-                        <TableCell className="text-sm text-muted-foreground">
-                          {link.invited_by_name || "—"}
-                        </TableCell>
-                        <TableCell className="text-sm text-muted-foreground">
-                          {formatShortDate(link.invited_at)}
-                        </TableCell>
-                        <TableCell className="text-right">
-                          {actions.canRemove && (
-                            <Button
-                              variant="destructive"
-                              size="sm"
-                              onClick={() =>
-                                setConfirm({ kind: "remove", link })
-                              }
-                            >
-                              <Trash2 aria-hidden="true" />
-                              Remove
-                            </Button>
-                          )}
-                          {actions.canCancel && (
-                            <Button
-                              variant="destructive"
-                              size="sm"
-                              onClick={() =>
-                                setConfirm({ kind: "cancel", link })
-                              }
-                            >
-                              Cancel invite
-                            </Button>
-                          )}
-                          {actions.canLeave && (
-                            <Button
-                              variant="outline"
-                              size="sm"
-                              onClick={() =>
-                                setConfirm({ kind: "leave", link })
-                              }
-                            >
-                              <LogOut aria-hidden="true" />
-                              Leave
-                            </Button>
-                          )}
-                        </TableCell>
-                      </TableRow>
-                    );
-                  })}
-                </TableBody>
-              </Table>
-            </div>
+            <Table
+              rows={adminLinks.map((l) => ({
+                id: l.id,
+                invited_by: l.invited_by_name || "—",
+                invited_at: formatShortDate(l.invited_at),
+              }))}
+              page={1}
+              perPage={adminLinks.length}
+              columnOrder={ADMIN_COLUMNS}
+              id={["id"]}
+              customCellRender={(column, row) => {
+                const link = adminLinks.find((l) => l.id === row.id);
+                if (!link) return null;
+                if (column === "member") {
+                  const name = link.user_name || link.user_muid;
+                  return (
+                    <div className="flex items-center gap-3">
+                      <Avatar className="h-9 w-9">
+                        <AvatarFallback className="bg-primary/10 font-semibold text-primary">
+                          {name.charAt(0).toUpperCase()}
+                        </AvatarFallback>
+                      </Avatar>
+                      <div className="min-w-0">
+                        <div className="truncate font-medium text-foreground">
+                          {name}
+                        </div>
+                        <div className="truncate text-xs text-muted-foreground">
+                          {link.user_muid}
+                        </div>
+                      </div>
+                    </div>
+                  );
+                }
+                if (column === "status") {
+                  const badge = STATUS_BADGE[link.status];
+                  const detail = statusDetail(link);
+                  return (
+                    <div>
+                      <Badge variant={badge.variant}>{badge.label}</Badge>
+                      {detail && (
+                        <div className="mt-1 text-xs text-muted-foreground">
+                          {detail}
+                        </div>
+                      )}
+                    </div>
+                  );
+                }
+                return null;
+              }}
+              customActionRender={(row) => {
+                const link = adminLinks.find((l) => l.id === row.id);
+                if (!link) return null;
+                const actions = adminLinkActions(link, viewer);
+                return (
+                  <>
+                    {actions.canRemove && (
+                      <Button
+                        variant="destructive"
+                        size="sm"
+                        onClick={() => setConfirm({ kind: "remove", link })}
+                      >
+                        <Trash2 aria-hidden="true" />
+                        Remove
+                      </Button>
+                    )}
+                    {actions.canCancel && (
+                      <Button
+                        variant="destructive"
+                        size="sm"
+                        onClick={() => setConfirm({ kind: "cancel", link })}
+                      >
+                        Cancel invite
+                      </Button>
+                    )}
+                    {actions.canLeave && (
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => setConfirm({ kind: "leave", link })}
+                      >
+                        <LogOut aria-hidden="true" />
+                        Leave
+                      </Button>
+                    )}
+                  </>
+                );
+              }}
+            >
+              <THead
+                columnOrder={ADMIN_COLUMNS}
+                onIconClick={() => {}}
+                action
+              />
+              {null}
+            </Table>
           )}
         </CardContent>
       </Card>

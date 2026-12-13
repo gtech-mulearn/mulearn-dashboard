@@ -1,20 +1,14 @@
 "use client";
 
-import { MessageSquarePlus, Search } from "lucide-react";
+import { MessageSquarePlus } from "lucide-react";
 import { useState } from "react";
+import Pagination from "@/components/dashboard/table/pagination";
+import Table, { type Data } from "@/components/dashboard/table/Table";
+import TableTop from "@/components/dashboard/table/TableTop";
+import THead from "@/components/dashboard/table/Thead";
 import { Avatar, AvatarFallback } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Skeleton } from "@/components/ui/skeleton";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
 import { useMentees } from "../hooks/use-mentees";
 
 import { ParticipantHistorySheet } from "./participant-history-sheet";
@@ -41,8 +35,17 @@ const STATUS_VARIANTS: Record<
   INVITED: { label: "Invited", variant: "secondary" },
 };
 
+const COLUMNS = [
+  { column: "user_full_name", Label: "Mentee", isSortable: false },
+  { column: "last_attendance_status", Label: "Last Status", isSortable: false },
+  { column: "session_count", Label: "Sessions", isSortable: false },
+  { column: "feedback", Label: "Feedback", isSortable: false },
+];
+
 export function MenteesPage({ title = "Mentees" }: { title?: string } = {}) {
   const [search, setSearch] = useState("");
+  const [page, setPage] = useState(1);
+  const [perPage, setPerPage] = useState(10);
 
   // Participant-sheet state: tracks which session's participants to show
   const [participantSheet, setParticipantSheet] = useState<{
@@ -68,6 +71,18 @@ export function MenteesPage({ title = "Mentees" }: { title?: string } = {}) {
     );
   });
 
+  const totalPages = Math.max(1, Math.ceil(mentees.length / perPage));
+  const pageItems = mentees.slice((page - 1) * perPage, page * perPage);
+  const rowKey = (m: (typeof mentees)[number]) =>
+    m.id || `${m.user_id}-${m.last_session_id}`;
+  const rows: Data[] = pageItems.map((m) => ({
+    id: rowKey(m),
+    user_full_name: m.user_full_name,
+    last_attendance_status: m.last_attendance_status ?? "",
+    session_count: m.session_count,
+    feedback: "",
+  }));
+
   function _openParticipants(sessionId: string) {
     setParticipantSheet({ open: true, sessionId });
   }
@@ -90,103 +105,104 @@ export function MenteesPage({ title = "Mentees" }: { title?: string } = {}) {
             )}
           </div>
         </div>
-
-        <div className="flex items-center gap-2">
-          <div className="relative w-full md:w-56">
-            <Search className="absolute left-2.5 top-2.5 h-4 w-4 text-muted-foreground" />
-            <Input
-              placeholder="Search mentees..."
-              className="w-full pl-8"
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-            />
-          </div>
-        </div>
       </div>
 
-      {/* Table */}
-      {isLoading ? (
-        <div className="space-y-2">
-          {[1, 2, 3, 4].map((i) => (
-            <Skeleton key={i} className="h-16 w-full" />
-          ))}
-        </div>
-      ) : mentees.length === 0 ? (
-        <div className="flex min-h-[300px] flex-col items-center justify-center gap-2 text-muted-foreground">
-          <p className="text-sm">
-            {search ? "No mentees match your search." : "No mentees yet."}
-          </p>
-        </div>
-      ) : (
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>Mentee</TableHead>
-              <TableHead>Last Status</TableHead>
-              <TableHead className="text-right">Sessions</TableHead>
-              <TableHead className="text-right">Feedback</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {mentees.map((mentee) => {
+      <div data-tour-id="page:mentor-mentees:search">
+        <TableTop
+          onSearchText={(text) => {
+            setSearch(text);
+            setPage(1);
+          }}
+          onPerPageNumber={(n) => {
+            setPerPage(n);
+            setPage(1);
+          }}
+          CSV=""
+          perPage={perPage}
+          perPageOptions={[10, 25, 50, 100]}
+          searchPlaceholder="Search mentees..."
+          searchSize="sm"
+          searchPosition="left"
+        />
+      </div>
+
+      <div data-tour-id="page:mentor-mentees:table">
+        <Table
+          rows={rows}
+          isLoading={isLoading}
+          page={page}
+          perPage={perPage}
+          columnOrder={COLUMNS}
+          customCellRender={(column, row) => {
+            const mentee = pageItems.find((m) => rowKey(m) === row.id);
+            if (!mentee) return null;
+            if (column === "user_full_name") {
+              return (
+                <div className="flex items-center gap-2">
+                  <Avatar className="h-8 w-8">
+                    <AvatarFallback className="text-xs">
+                      {getInitials(mentee.user_full_name)}
+                    </AvatarFallback>
+                  </Avatar>
+                  <div>
+                    <p className="font-medium">{mentee.user_full_name}</p>
+                    {mentee.mu_id && (
+                      <p className="text-xs text-muted-foreground">
+                        {mentee.mu_id}
+                      </p>
+                    )}
+                  </div>
+                </div>
+              );
+            }
+            if (column === "last_attendance_status") {
               const status = mentee.last_attendance_status
                 ? STATUS_VARIANTS[mentee.last_attendance_status]
                 : null;
+              return status ? (
+                <Badge variant={status.variant}>{status.label}</Badge>
+              ) : (
+                <span className="text-sm text-muted-foreground">—</span>
+              );
+            }
+            if (column === "feedback") {
               return (
-                <TableRow
-                  key={
-                    mentee.id || `${mentee.user_id}-${mentee.last_session_id}`
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="gap-1.5"
+                  onClick={() =>
+                    openFeedback(
+                      mentee.last_session_id,
+                      `Session with ${mentee.user_full_name}`,
+                    )
                   }
                 >
-                  <TableCell>
-                    <div className="flex items-center gap-2">
-                      <Avatar className="h-8 w-8">
-                        <AvatarFallback className="text-xs">
-                          {getInitials(mentee.user_full_name)}
-                        </AvatarFallback>
-                      </Avatar>
-                      <div>
-                        <p className="font-medium">{mentee.user_full_name}</p>
-                        {mentee.mu_id && (
-                          <p className="text-xs text-muted-foreground">
-                            {mentee.mu_id}
-                          </p>
-                        )}
-                      </div>
-                    </div>
-                  </TableCell>
-                  <TableCell>
-                    {status ? (
-                      <Badge variant={status.variant}>{status.label}</Badge>
-                    ) : (
-                      <span className="text-sm text-muted-foreground">—</span>
-                    )}
-                  </TableCell>
-                  <TableCell className="text-right font-medium">
-                    {mentee.session_count}
-                  </TableCell>
-                  <TableCell className="text-right">
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      className="gap-1.5"
-                      onClick={() =>
-                        openFeedback(
-                          mentee.last_session_id,
-                          `Session with ${mentee.user_full_name}`,
-                        )
-                      }
-                    >
-                      <MessageSquarePlus className="size-3.5" />
-                      Feedback
-                    </Button>
-                  </TableCell>
-                </TableRow>
+                  <MessageSquarePlus className="size-3.5" />
+                  Feedback
+                </Button>
               );
-            })}
-          </TableBody>
+            }
+            return null;
+          }}
+        >
+          <THead columnOrder={COLUMNS} onIconClick={() => {}} action={false} />
+          <Pagination
+            currentPage={page}
+            totalPages={totalPages}
+            perPage={perPage}
+            totalCount={mentees.length}
+            currentPageCount={pageItems.length}
+            handlePreviousClick={() => setPage((p) => Math.max(1, p - 1))}
+            handleNextClick={() => setPage((p) => p + 1)}
+          />
         </Table>
-      )}
+        {!isLoading && mentees.length === 0 && (
+          <p className="mt-2 text-center text-sm text-muted-foreground">
+            {search ? "No mentees match your search." : "No mentees yet."}
+          </p>
+        )}
+      </div>
 
       {/* Participant sheet — scoped to mentee's last session */}
       <ParticipantHistorySheet

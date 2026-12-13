@@ -1,16 +1,9 @@
 "use client";
 
-import { Clock, Search } from "lucide-react";
+import { CheckCircle2, Clock, Search } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
-import { Badge } from "@/components/ui/badge";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import {
   Select,
@@ -22,9 +15,7 @@ import {
 import { Spinner } from "@/components/ui/spinner";
 import { StateDisplay } from "@/components/ui/state-display";
 import {
-  getComplexityColor,
-  getTaskBaseKarma,
-  getTaskKarma,
+  InternPageHeader,
   type TInternTask,
   useInternTasks,
   useUpdateTaskStatus,
@@ -106,19 +97,19 @@ export function InternTasksPageClient() {
   };
 
   return (
-    <div className="w-full space-y-8">
-      <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
-        <div>
-          <h2 className="text-4xl font-black tracking-tighter text-foreground uppercase">
-            Task Tracker
-          </h2>
-          <p className="text-muted-foreground mt-1 font-medium italic">
-            View your assigned guild duties and update your progress.
-          </p>
-        </div>
-      </div>
+    <div className="w-full space-y-6">
+      <InternPageHeader
+        data-tour-id="page:intern-tasks:header"
+        icon={CheckCircle2}
+        iconTone="bg-success/10 text-success"
+        title="Task Tracker"
+        description="View your assigned guild duties and update your progress."
+      />
 
-      <div className="flex flex-col sm:flex-row items-center gap-4 bg-card/40 backdrop-blur-md border border-border/40 p-4 rounded-2xl shadow-md">
+      <div
+        className="flex flex-col sm:flex-row items-center gap-4 bg-card/40 backdrop-blur-md border border-border/40 p-4 rounded-2xl shadow-md"
+        data-tour-id="page:intern-tasks:filters"
+      >
         <div className="relative flex-1 w-full">
           <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-4 h-4 text-muted-foreground/50" />
           <Input
@@ -133,29 +124,26 @@ export function InternTasksPageClient() {
         </div>
         <div className="w-full sm:w-48">
           <Select value={statusFilter} onValueChange={setStatusFilter}>
-            <SelectTrigger className="w-full h-10 font-bold uppercase text-[10px] tracking-widest border-border/50 bg-background/50">
+            <SelectTrigger className="w-full h-10 font-medium text-xs border-border/50 bg-background/50">
               <SelectValue placeholder="Filter by Status" />
             </SelectTrigger>
             <SelectContent
               position="popper"
-              className="bg-card font-bold border-border/60"
+              className="bg-card font-medium border-border/60"
             >
-              <SelectItem value="ALL" className="uppercase text-[10px]">
+              <SelectItem value="ALL" className="text-xs">
                 All Statuses
               </SelectItem>
-              <SelectItem
-                value="WAITING_FOR_REVIEW"
-                className="uppercase text-[10px]"
-              >
-                Waiting for Review
+              <SelectItem value="WAITING_FOR_REVIEW" className="text-xs">
+                In Review
               </SelectItem>
-              <SelectItem value="IN_PROGRESS" className="uppercase text-[10px]">
+              <SelectItem value="IN_PROGRESS" className="text-xs">
                 In Progress
               </SelectItem>
-              <SelectItem value="COMPLETED" className="uppercase text-[10px]">
+              <SelectItem value="COMPLETED" className="text-xs">
                 Completed
               </SelectItem>
-              <SelectItem value="ON_HOLD" className="uppercase text-[10px]">
+              <SelectItem value="ON_HOLD" className="text-xs">
                 On Hold
               </SelectItem>
             </SelectContent>
@@ -168,7 +156,10 @@ export function InternTasksPageClient() {
           <Spinner className="w-8 h-8 text-primary" />
         </div>
       ) : (
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        <div
+          className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3"
+          data-tour-id="page:intern-tasks:board"
+        >
           {filteredTasks.map((task) => (
             <Card
               key={task.id}
@@ -178,28 +169,8 @@ export function InternTasksPageClient() {
             >
               <CardHeader className="pb-3">
                 <div className="flex items-center justify-between gap-2 mb-2">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <Badge
-                      variant="outline"
-                      className={`text-[9px] uppercase font-black tracking-widest ${getComplexityColor(task.complexity)}`}
-                    >
-                      {task.complexity}
-                    </Badge>
-                    <Badge
-                      variant="outline"
-                      className="text-[9px] uppercase font-black tracking-widest bg-success/10 text-success border-success/20"
-                    >
-                      {getTaskBaseKarma(task)} Karma
-                    </Badge>
-                    <Badge
-                      variant="outline"
-                      className="text-[9px] uppercase font-black tracking-widest bg-brand-purple/10 text-brand-purple border-brand-purple/20"
-                    >
-                      {getTaskKarma(task)} Pts
-                    </Badge>
-                  </div>
                   {task.deadline && (
-                    <div className="flex items-center gap-1 text-[10px] text-muted-foreground font-mono font-bold">
+                    <div className="flex items-center gap-1 text-xs text-muted-foreground font-mono font-medium">
                       <Clock className="w-3 h-3" />
                       {new Date(task.deadline).toLocaleDateString(undefined, {
                         month: "short",
@@ -208,12 +179,14 @@ export function InternTasksPageClient() {
                     </div>
                   )}
                 </div>
-                <CardTitle className="text-base font-black uppercase tracking-tight text-foreground line-clamp-1">
+                <CardTitle className="text-base font-semibold text-foreground line-clamp-1">
                   {task.title}
                 </CardTitle>
-                <CardDescription className="text-xs font-semibold text-muted-foreground/80 line-clamp-3 min-h-[48px] mt-1.5 leading-relaxed">
-                  {task.description || "No description provided."}
-                </CardDescription>
+                {task.hashtag && (
+                  <p className="text-xs font-mono text-brand-blue truncate">
+                    {task.hashtag}
+                  </p>
+                )}
               </CardHeader>
               <CardContent className="pt-2 border-t border-border/10 mt-auto">
                 {/* biome-ignore lint/a11y/useKeyWithClickEvents: stopPropagation container */}
@@ -242,35 +215,26 @@ export function InternTasksPageClient() {
                       }
                       disabled={updateStatusMutation.isPending}
                     >
-                      <SelectTrigger className="h-8 font-black uppercase text-[9px] tracking-widest w-fit min-w-[110px] px-3 border-border/50 bg-background/50 rounded-lg">
+                      <SelectTrigger className="h-8 font-medium text-xs w-fit min-w-[110px] px-3 border-border/50 bg-background/50 rounded-lg">
                         <SelectValue placeholder="TODO" />
                       </SelectTrigger>
                       <SelectContent
                         position="popper"
-                        className="bg-card font-bold border-border/60"
+                        className="bg-card font-medium border-border/60"
                       >
                         <SelectItem
                           value="WAITING_FOR_REVIEW"
-                          className="uppercase text-[9px]"
+                          className="text-xs"
                         >
-                          Waiting for Review
+                          In Review
                         </SelectItem>
-                        <SelectItem
-                          value="IN_PROGRESS"
-                          className="uppercase text-[9px]"
-                        >
+                        <SelectItem value="IN_PROGRESS" className="text-xs">
                           In Progress
                         </SelectItem>
-                        <SelectItem
-                          value="COMPLETED"
-                          className="uppercase text-[9px]"
-                        >
+                        <SelectItem value="COMPLETED" className="text-xs">
                           Completed
                         </SelectItem>
-                        <SelectItem
-                          value="ON_HOLD"
-                          className="uppercase text-[9px]"
-                        >
+                        <SelectItem value="ON_HOLD" className="text-xs">
                           On Hold
                         </SelectItem>
                       </SelectContent>

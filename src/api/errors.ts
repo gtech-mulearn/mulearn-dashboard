@@ -86,9 +86,18 @@ export function extractDjangoMessage(data: unknown): string | null {
     if (parts.length > 0) return parts.join(" | ");
   }
 
-  if (typeof msg === "string") return msg;
+  if (typeof msg === "string" && msg.trim()) return msg;
 
-  if (typeof d.detail === "string") return d.detail;
+  if (typeof d.detail === "string" && d.detail.trim()) return d.detail;
+
+  // Field errors with an empty `message`: `{ response: { field: ["..."] } }`
+  if (d.hasError === true && d.response && typeof d.response === "object") {
+    for (const [field, errors] of Object.entries(d.response)) {
+      if (Array.isArray(errors) && typeof errors[0] === "string") {
+        return `${field}: ${errors[0]}`;
+      }
+    }
+  }
 
   return null;
 }
