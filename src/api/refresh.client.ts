@@ -3,9 +3,11 @@ import { authStore, postAuthMessage } from "../lib/auth";
 
 // One token refresh at a time, inside a tab and across tabs (ADR-010, issue 0023).
 // - Inside a tab, concurrent callers share one promise (inFlight).
+// - A refresh starts from the access token the failed request was sent with. If the stored one
+//   differs, another request or tab has already replaced it, and that one is used without a call.
 // - Across tabs, a Web Locks lock lets one tab refresh. A tab that waited for the lock checks
-//   again: if another tab signed out, it stops; if another tab replaced the access token this tab
-//   started with, it uses that one.
+//   again: if another tab signed out, it stops; if another tab replaced the access token the
+//   failed request was sent with, it uses that one.
 // - After a refresh, the tab posts "refreshed" on the auth channel; after a refused one,
 //   "signed-out", and the other tabs go to sign-in (src/lib/auth/auth-channel.ts).
 // - Where navigator.locks doesn't exist, the refresh runs as it did before: no lock, no message.
@@ -21,14 +23,22 @@ export const LOCK_HOLD_LIMIT_MS = 15_000;
 let inFlight: Promise<string | null> | null = null;
 let inFlightForToken: string | null = null;
 
-export function refreshAccessToken(): Promise<string | null> {
+/**
+ * A new access token after a request sent with `failedWith` was refused as expired. Pass the token
+ * the request was sent with, not the one stored now: another tab may have replaced it while the
+ * request was out, and then that one is used instead of a second refresh.
+ */
+export function refreshAccessToken(
+  failedWith: string | undefined,
+): Promise<string | null> {
   const refreshToken = authStore.getRefreshToken();
   if (!refreshToken) return Promise.resolve(null);
+  const current = authStore.getAccessToken();
+  if (current && current !== failedWith) return Promise.resolve(current);
   if (inFlight && inFlightForToken === refreshToken) return inFlight;
 
-  const accessTokenBefore = authStore.getAccessToken();
   inFlightForToken = refreshToken;
-  inFlight = refreshOnce(refreshToken, accessTokenBefore).finally(() => {
+  inFlight = refreshOnce(refreshToken, failedWith).finally(() => {
     inFlight = null;
     inFlightForToken = null;
   });
@@ -37,7 +47,7 @@ export function refreshAccessToken(): Promise<string | null> {
 
 async function refreshOnce(
   refreshToken: string,
-  accessTokenBefore: string | undefined,
+  failedWith: string | undefined,
 ): Promise<string | null> {
   const locks = typeof navigator !== "undefined" ? navigator.locks : undefined;
   if (!locks) return doRefresh(refreshToken);
@@ -48,7 +58,7 @@ async function refreshOnce(
       return { token: Promise.resolve<string | null>(null) };
     }
     const current = authStore.getAccessToken();
-    if (current && current !== accessTokenBefore) {
+    if (current && current !== failedWith) {
       return { token: Promise.resolve<string | null>(current) };
     }
     const token = doRefresh(refreshToken).then((newToken) => {

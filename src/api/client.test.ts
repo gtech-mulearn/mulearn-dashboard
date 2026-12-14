@@ -3,7 +3,8 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const refreshAccessToken = vi.fn();
 vi.mock("./refresh.client", () => ({
-  refreshAccessToken: () => refreshAccessToken(),
+  refreshAccessToken: (failedWith: string | undefined) =>
+    refreshAccessToken(failedWith),
 }));
 
 const { apiClient, ApiError, authedFetch, toApiError } = await import(
@@ -64,6 +65,8 @@ describe("apiClient token expiry", () => {
 
     expect(data).toEqual({ name: "Asha" });
     expect(refreshAccessToken).toHaveBeenCalledTimes(1);
+    // The token the request was sent with, so the refresh can tell whether it was replaced since.
+    expect(refreshAccessToken).toHaveBeenCalledWith("stale-token");
     expect(fetchMock).toHaveBeenCalledTimes(2);
     const retry = fetchMock.mock.calls[1][1] as RequestInit;
     expect((retry.headers as Record<string, string>).Authorization).toBe(

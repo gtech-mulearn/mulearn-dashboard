@@ -86,8 +86,8 @@ describe("refreshAccessToken across tabs", () => {
     const second = await openTab();
 
     const tokens = await Promise.all([
-      first.refresh.refreshAccessToken(),
-      second.refresh.refreshAccessToken(),
+      first.refresh.refreshAccessToken("expired-token"),
+      second.refresh.refreshAccessToken("expired-token"),
     ]);
 
     expect(tokens).toEqual(["fresh-token", "fresh-token"]);
@@ -95,12 +95,34 @@ describe("refreshAccessToken across tabs", () => {
     expect(Cookies.get("accessToken")).toBe("fresh-token");
   });
 
+  it("uses a token another tab stored after the request was sent, without calling", async () => {
+    const tab = await openTab();
+    // The request went out with the expired token; another tab refreshed before its 401 came back.
+    Cookies.set("accessToken", "fresh-token");
+
+    const token = await tab.refresh.refreshAccessToken("expired-token");
+
+    expect(token).toBe("fresh-token");
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("uses a token another tab stored after the request was sent, without Web Locks too", async () => {
+    Reflect.deleteProperty(navigator, "locks");
+    const tab = await openTab();
+    Cookies.set("accessToken", "fresh-token");
+
+    const token = await tab.refresh.refreshAccessToken("expired-token");
+
+    expect(token).toBe("fresh-token");
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
   it("still shares one call between concurrent refreshes in one tab", async () => {
     const tab = await openTab();
 
     await Promise.all([
-      tab.refresh.refreshAccessToken(),
-      tab.refresh.refreshAccessToken(),
+      tab.refresh.refreshAccessToken("expired-token"),
+      tab.refresh.refreshAccessToken("expired-token"),
     ]);
 
     expect(fetchMock).toHaveBeenCalledTimes(1);
@@ -113,7 +135,7 @@ describe("refreshAccessToken across tabs", () => {
     const channel = new BroadcastChannel(second.channel.AUTH_CHANNEL);
     channel.onmessage = (event) => heard(event.data.type);
 
-    await first.refresh.refreshAccessToken();
+    await first.refresh.refreshAccessToken("expired-token");
     await settle();
 
     expect(heard).toHaveBeenCalledWith("refreshed");
@@ -128,7 +150,7 @@ describe("refreshAccessToken across tabs", () => {
     first.channel.listenForSignOut(firstSignedOut);
     second.channel.listenForSignOut(secondSignedOut);
 
-    const token = await first.refresh.refreshAccessToken();
+    const token = await first.refresh.refreshAccessToken("expired-token");
     await settle();
 
     expect(token).toBeNull();
@@ -143,8 +165,8 @@ describe("refreshAccessToken across tabs", () => {
     const second = await openTab();
 
     const tokens = await Promise.all([
-      first.refresh.refreshAccessToken(),
-      second.refresh.refreshAccessToken(),
+      first.refresh.refreshAccessToken("expired-token"),
+      second.refresh.refreshAccessToken("expired-token"),
     ]);
 
     expect(tokens).toEqual([null, null]);
@@ -161,8 +183,8 @@ describe("refreshAccessToken across tabs", () => {
     const second = await openTab();
 
     const tokens = await Promise.all([
-      first.refresh.refreshAccessToken(),
-      second.refresh.refreshAccessToken(),
+      first.refresh.refreshAccessToken("expired-token"),
+      second.refresh.refreshAccessToken("expired-token"),
     ]);
 
     expect(tokens).toEqual([null, null]);
@@ -175,8 +197,8 @@ describe("refreshAccessToken across tabs", () => {
     const first = await openTab();
     const second = await openTab();
 
-    void first.refresh.refreshAccessToken();
-    const secondToken = second.refresh.refreshAccessToken();
+    void first.refresh.refreshAccessToken("expired-token");
+    const secondToken = second.refresh.refreshAccessToken("expired-token");
     await vi.advanceTimersByTimeAsync(first.refresh.LOCK_HOLD_LIMIT_MS);
 
     await expect(secondToken).resolves.toBe("fresh-token");
@@ -197,9 +219,9 @@ describe("refreshAccessToken without Web Locks", () => {
     channel.onmessage = heard;
 
     const tokens = await Promise.all([
-      first.refresh.refreshAccessToken(),
-      first.refresh.refreshAccessToken(),
-      second.refresh.refreshAccessToken(),
+      first.refresh.refreshAccessToken("expired-token"),
+      first.refresh.refreshAccessToken("expired-token"),
+      second.refresh.refreshAccessToken("expired-token"),
     ]);
     await settle();
 

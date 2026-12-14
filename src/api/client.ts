@@ -124,7 +124,8 @@ export async function authedFetch(
     cache: "no-store",
   });
 
-  let res = await fetch(url, withAuth(authStore.getAccessToken()));
+  const sentToken = authStore.getAccessToken();
+  let res = await fetch(url, withAuth(sentToken));
   if (!res.ok) {
     // Peek the body via clone() so the caller can still read the original.
     const peeked = await res
@@ -132,7 +133,7 @@ export async function authedFetch(
       .json()
       .catch(() => null);
     if (isTokenExpired(res.status, peeked)) {
-      const newToken = await refreshAccessToken();
+      const newToken = await refreshAccessToken(sentToken);
       if (newToken) {
         res = await fetch(url, withAuth(newToken));
       } else {
@@ -173,9 +174,11 @@ async function request<T>(
       cache: "no-store",
     });
 
-  let res = await send(
-    options.authenticated ? authStore.getAccessToken() : undefined,
-  );
+  // Kept for the refresh: it checks whether this token was replaced while the request was out.
+  const sentToken = options.authenticated
+    ? authStore.getAccessToken()
+    : undefined;
+  let res = await send(sentToken);
 
   // ── Blob branch ───────────────────────────────────────────
   if (options.responseType === "blob") {
@@ -183,7 +186,7 @@ async function request<T>(
     let errData = await res.json().catch(() => null);
 
     if (options.authenticated && isTokenExpired(res.status, errData)) {
-      const newToken = await refreshAccessToken();
+      const newToken = await refreshAccessToken(sentToken);
       if (newToken) {
         res = await send(newToken);
         if (res.ok) return (await res.blob()) as T;
@@ -203,7 +206,7 @@ async function request<T>(
 
   // Token-expiry → refresh + retry once
   if (options.authenticated && isTokenExpired(res.status, rawData)) {
-    const newToken = await refreshAccessToken();
+    const newToken = await refreshAccessToken(sentToken);
     if (newToken) {
       res = await send(newToken);
       rawData = await res.json().catch(() => null);
