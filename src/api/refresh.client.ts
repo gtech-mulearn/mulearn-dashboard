@@ -1,5 +1,10 @@
 import { env } from "../../config/env";
 import { authStore, postAuthMessage } from "../lib/auth";
+import {
+  getTokenCookie,
+  REFRESH_FAILURE_COOKIE,
+  setTokenCookie,
+} from "../lib/auth/token-cookies";
 import { endpoints } from "./endpoints";
 import type { ApiError } from "./errors";
 import {
@@ -24,7 +29,7 @@ import {
 // - A tab that has to wait for the lock is waiting behind another tab's refresh with the same
 //   refresh token, and never sends that token itself: it uses the token the other tab stored, stops
 //   if that tab signed out, and otherwise reports what that tab's refresh ended with. The tab
-//   holding the lock leaves a refresh that couldn't be done in localStorage (REFRESH_FAILURE_KEY)
+//   holding the lock leaves a refresh that couldn't be done in a cookie (REFRESH_FAILURE_COOKIE)
 //   before it releases the lock, so a 429 reaches the waiting tabs with the wait it asked for.
 // - A refresh acts only on the session it started with. If the refresh token changed while its
 //   request was out (another tab signed out or in), the answer is dropped: it neither replaces nor
@@ -39,9 +44,6 @@ import {
 // - Where navigator.locks doesn't exist, the refresh runs without a lock and posts no messages.
 
 export const REFRESH_LOCK = "mulearn-token-refresh";
-
-/** Where the tab holding the lock leaves a refresh that couldn't be done, for the tabs behind it. */
-export const REFRESH_FAILURE_KEY = "mulearn-token-refresh-failure";
 
 /** How long to wait before the one retry of a refresh that couldn't be done (issue 0042). */
 export const REFRESH_RETRY_DELAY_MS = 2_000;
@@ -140,18 +142,15 @@ function writeFailure(error: ApiError): void {
     retryAfter: error.retryAfter,
     requestId: error.requestId,
   };
-  try {
-    localStorage.setItem(REFRESH_FAILURE_KEY, JSON.stringify(left));
-  } catch {
-    // Storage is off or full: the waiting tabs report a plain "couldn't be done".
-  }
+  // If cookies are off, the waiting tabs report a plain "couldn't be done".
+  setTokenCookie(REFRESH_FAILURE_COOKIE, JSON.stringify(left));
 }
 
 /** The failure a tab left while this one waited, with what is left of its wait; else undefined. */
 function failureLeftSince(waitingSince: number): RefreshOutcome | undefined {
   let left: Partial<LeftFailure> | null;
   try {
-    left = JSON.parse(localStorage.getItem(REFRESH_FAILURE_KEY) ?? "null");
+    left = JSON.parse(getTokenCookie(REFRESH_FAILURE_COOKIE) ?? "null");
   } catch {
     return undefined;
   }

@@ -69,6 +69,17 @@ export const SESSION_FLAG_COOKIE: TokenCookie = {
   ...shared,
 };
 
+/**
+ * Not a token: a client refresh that couldn't be done, left by the tab that held the refresh lock
+ * for the tabs waiting behind it (src/api/refresh.client.ts). They read it as soon as the lock
+ * passes to them, so two minutes is ample.
+ */
+export const REFRESH_FAILURE_COOKIE: TokenCookie = {
+  name: "refreshFailure",
+  maxAgeSeconds: 2 * MINUTE,
+  ...shared,
+};
+
 /** Short-lived token carrying a Google sign-up into registration. */
 export const TEMP_TOKEN_COOKIE: TokenCookie = {
   name: "tempToken",
