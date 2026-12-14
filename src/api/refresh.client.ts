@@ -1,11 +1,13 @@
 import { env } from "../../config/env";
 import { authStore, postAuthMessage } from "../lib/auth";
 import { endpoints } from "./endpoints";
+import type { ApiError } from "./errors";
 import {
   isWorthRetrying,
   REFRESH_TIMEOUT_MS,
   type RefreshOutcome,
   refreshOutcomeOf,
+  refreshRateLimited,
   refreshUnavailable,
 } from "./refresh-outcome";
 
@@ -21,7 +23,9 @@ import {
 //   tokens rotate with reuse detection (key separation, phase 2), that overlap has to be handled.
 // - A tab that has to wait for the lock is waiting behind another tab's refresh with the same
 //   refresh token, and never sends that token itself: it uses the token the other tab stored, stops
-//   if that tab signed out, and otherwise reports that the refresh couldn't be done.
+//   if that tab signed out, and otherwise reports what that tab's refresh ended with. The tab
+//   holding the lock leaves a refresh that couldn't be done in localStorage (REFRESH_FAILURE_KEY)
+//   before it releases the lock, so a 429 reaches the waiting tabs with the wait it asked for.
 // - A refresh acts only on the session it started with. If the refresh token changed while its
 //   request was out (another tab signed out or in), the answer is dropped: it neither replaces nor
 //   ends the session now in the cookies.
@@ -35,6 +39,9 @@ import {
 // - Where navigator.locks doesn't exist, the refresh runs without a lock and posts no messages.
 
 export const REFRESH_LOCK = "mulearn-token-refresh";
+
+/** Where the tab holding the lock leaves a refresh that couldn't be done, for the tabs behind it. */
+export const REFRESH_FAILURE_KEY = "mulearn-token-refresh-failure";
 
 /** How long to wait before the one retry of a refresh that couldn't be done (issue 0042). */
 export const REFRESH_RETRY_DELAY_MS = 2_000;
@@ -89,17 +96,79 @@ async function refreshWithLock(
   const granted = await locks.request(
     REFRESH_LOCK,
     { ifAvailable: true },
-    (lock) => (lock ? refreshSession(failedWith, true) : null),
+    async (lock) =>
+      lock ? leaveForWaitingTabs(await refreshSession(failedWith, true)) : null,
   );
   if (granted) return granted;
   // Another tab holds the lock: it is refreshing with the same refresh token. Wait for it, then act
-  // on what it left in the cookies, without sending the token again.
-  return locks.request(REFRESH_LOCK, () => afterOtherTab(failedWith));
+  // on what it left, without sending the token again.
+  const waitingSince = Date.now();
+  return locks.request(REFRESH_LOCK, () =>
+    afterOtherTab(failedWith, waitingSince),
+  );
 }
 
-function afterOtherTab(failedWith: string | undefined): RefreshOutcome {
+function afterOtherTab(
+  failedWith: string | undefined,
+  waitingSince: number,
+): RefreshOutcome {
   // Neither a new token nor a sign-out: the other tab's refresh couldn't be done either.
-  return settledElsewhere(failedWith) ?? refreshUnavailable();
+  return (
+    settledElsewhere(failedWith) ??
+    failureLeftSince(waitingSince) ??
+    refreshUnavailable()
+  );
+}
+
+type LeftFailure = {
+  settledAt: number;
+  rateLimited: boolean;
+  retryAfter?: number;
+  requestId?: string;
+};
+
+/** Runs before the lock is released: a refresh that couldn't be done is left for the waiting tabs. */
+function leaveForWaitingTabs(outcome: RefreshOutcome): RefreshOutcome {
+  if (outcome.status === "unavailable") writeFailure(outcome.error);
+  return outcome;
+}
+
+function writeFailure(error: ApiError): void {
+  const left: LeftFailure = {
+    settledAt: Date.now(),
+    rateLimited: error.kind === "rate_limited",
+    retryAfter: error.retryAfter,
+    requestId: error.requestId,
+  };
+  try {
+    localStorage.setItem(REFRESH_FAILURE_KEY, JSON.stringify(left));
+  } catch {
+    // Storage is off or full: the waiting tabs report a plain "couldn't be done".
+  }
+}
+
+/** The failure a tab left while this one waited, with what is left of its wait; else undefined. */
+function failureLeftSince(waitingSince: number): RefreshOutcome | undefined {
+  let left: Partial<LeftFailure> | null;
+  try {
+    left = JSON.parse(localStorage.getItem(REFRESH_FAILURE_KEY) ?? "null");
+  } catch {
+    return undefined;
+  }
+  if (typeof left?.settledAt !== "number" || left.settledAt < waitingSince) {
+    return undefined;
+  }
+  const requestId =
+    typeof left.requestId === "string" ? left.requestId : undefined;
+  if (!left.rateLimited || typeof left.retryAfter !== "number") {
+    return refreshUnavailable(requestId);
+  }
+  // What is left of the wait, at least a second, as parseRetryAfter gives it.
+  const waited = (Date.now() - left.settledAt) / 1000;
+  return refreshRateLimited(
+    Math.max(1, Math.ceil(left.retryAfter - waited)),
+    requestId,
+  );
 }
 
 /**

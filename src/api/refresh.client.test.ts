@@ -4,7 +4,8 @@ import { REFRESH_TIMEOUT_MS } from "./refresh-outcome";
 
 // jsdom has neither Web Locks nor BroadcastChannel, so these small fakes stand in for them.
 // Each "tab" is a fresh copy of the modules (vi.resetModules), sharing the cookies, the lock
-// manager and the channels, as real tabs of one site do.
+// manager, the channels and localStorage, as real tabs of one site do. localStorage is a fake
+// too: Node 25+ has a global localStorage of its own, which hides jsdom's.
 
 type LockCallback<T> = (lock: { name: string } | null) => T;
 
@@ -36,6 +37,19 @@ class FakeLocks {
       run.catch(() => undefined),
     );
     return run;
+  }
+}
+
+class FakeStorage {
+  private items = new Map<string, string>();
+  getItem(key: string) {
+    return this.items.get(key) ?? null;
+  }
+  setItem(key: string, value: string) {
+    this.items.set(key, String(value));
+  }
+  removeItem(key: string) {
+    this.items.delete(key);
   }
 }
 
@@ -122,8 +136,11 @@ function signedOutListeners(...tabs: Tab[]) {
 }
 
 let fetchMock: ReturnType<typeof vi.fn>;
+let storage: FakeStorage;
 
 beforeEach(() => {
+  storage = new FakeStorage();
+  vi.stubGlobal("localStorage", storage);
   Cookies.set("accessToken", "expired-token");
   Cookies.set("refreshToken", "refresh-token");
   fetchMock = vi.fn(async () => tokenResponse("fresh-token"));
@@ -141,6 +158,7 @@ afterEach(() => {
   for (const channel of [...openChannels]) channel.close();
   vi.unstubAllGlobals();
   vi.useRealTimers();
+  vi.restoreAllMocks();
   Reflect.deleteProperty(navigator, "locks");
 });
 
@@ -525,6 +543,62 @@ describe("refreshAccessToken across tabs, when a refresh is slow or overtaken", 
     ]);
     expect(Cookies.get("refreshToken")).toBe("refresh-token");
     expect(secondSignedOut).not.toHaveBeenCalled();
+  });
+
+  it("passes a 429 on to a tab waiting behind it, with the wait it asked for", async () => {
+    fetchMock.mockImplementation(
+      async () =>
+        new Response(JSON.stringify({ detail: "Throttled" }), {
+          status: 429,
+          headers: { "Retry-After": "7" },
+        }),
+    );
+    const first = await openTab();
+    const second = await openTab();
+
+    const both = await Promise.allSettled([
+      first.refresh.refreshAccessToken("expired-token"),
+      second.refresh.refreshAccessToken("expired-token"),
+    ]);
+
+    const rateLimited = { status: 429, kind: "rate_limited", retryAfter: 7 };
+    expect(both).toMatchObject([
+      { status: "rejected", reason: rateLimited },
+      { status: "rejected", reason: rateLimited },
+    ]);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("doesn't take a failure left before it started waiting for the other tab's", async () => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    const first = await openTab();
+    const second = await openTab();
+    // An old 429, and a tab that can't leave its own failure (storage full).
+    storage.setItem(
+      first.refresh.REFRESH_FAILURE_KEY,
+      JSON.stringify({
+        settledAt: Date.now() - 60_000,
+        rateLimited: true,
+        retryAfter: 120,
+      }),
+    );
+    vi.spyOn(storage, "setItem").mockImplementation(() => {
+      throw new DOMException("Quota exceeded", "QuotaExceededError");
+    });
+    fetchMock.mockImplementation(
+      async () => new Response(null, { status: 503 }),
+    );
+
+    const both = Promise.allSettled([
+      first.refresh.refreshAccessToken("expired-token"),
+      second.refresh.refreshAccessToken("expired-token"),
+    ]);
+    await vi.advanceTimersByTimeAsync(first.refresh.REFRESH_RETRY_DELAY_MS);
+
+    expect(await both).toMatchObject([
+      { status: "rejected", reason: { status: 503, kind: "unavailable" } },
+      { status: "rejected", reason: { status: 503, kind: "unavailable" } },
+    ]);
   });
 
   it("ignores a refusal that arrives after the time limit, once another tab has refreshed", async () => {

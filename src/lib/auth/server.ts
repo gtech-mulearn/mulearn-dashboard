@@ -12,6 +12,7 @@
 
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
+import { endpoints } from "../../api/endpoints";
 import { ApiError } from "../../api/errors";
 import { serverApiClient } from "../../api/server";
 import type { Permission } from "./permissions";
@@ -76,7 +77,7 @@ export async function getServerUser(): Promise<ServerUser | null> {
 
   try {
     return await serverApiClient.get<ServerUser>(
-      "/api/v1/dashboard/user/info/",
+      endpoints.user.info,
       undefined,
       { next: { revalidate: 60, tags: ["user-info"] } },
     );
@@ -96,7 +97,7 @@ export async function getServerUser(): Promise<ServerUser | null> {
     if (error instanceof TypeError) {
       throw new ApiError(503, USER_INFO_UNAVAILABLE_MESSAGE, undefined, {
         kind: "unavailable",
-        endpoint: "/api/v1/dashboard/user/info/",
+        endpoint: endpoints.user.info,
       });
     }
     throw error;

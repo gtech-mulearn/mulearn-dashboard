@@ -54,18 +54,28 @@ export function refreshOutcomeOf(
   }
   const requestId = nonEmptyString(envelope?.requestId);
   if (status === 429) {
-    const retryAfter = parseRetryAfter(headers?.get("Retry-After"));
-    return {
-      status: "unavailable",
-      error: new ApiError(429, rateLimitedMessage(retryAfter), undefined, {
-        kind: "rate_limited",
-        retryAfter,
-        endpoint: endpoints.auth.refreshToken,
-        requestId,
-      }),
-    };
+    return refreshRateLimited(
+      parseRetryAfter(headers?.get("Retry-After")),
+      requestId,
+    );
   }
   return refreshUnavailable(requestId);
+}
+
+/** The backend answered 429: wait `retryAfter` seconds before trying again. */
+export function refreshRateLimited(
+  retryAfter: number,
+  requestId?: string,
+): RefreshOutcome {
+  return {
+    status: "unavailable",
+    error: new ApiError(429, rateLimitedMessage(retryAfter), undefined, {
+      kind: "rate_limited",
+      retryAfter,
+      endpoint: endpoints.auth.refreshToken,
+      requestId,
+    }),
+  };
 }
 
 /** The refresh couldn't be done: a network error, a timeout or an answer that decides nothing. */
