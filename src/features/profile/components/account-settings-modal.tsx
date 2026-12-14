@@ -36,26 +36,26 @@ export function AccountSettingsModal({
   const queryClient = useQueryClient();
 
   const handleLogout = async () => {
-    // Sign out on the server first: the route sends the refresh token to the
-    // backend's logout and clears the HttpOnly what's-new and tour cookies,
-    // which the page can't. The token cookies are readable
-    // (lib/auth/token-cookies.ts) and clearTokens() removes them: a refresh
-    // token left behind would let the proxy refresh and bounce /login back to
-    // /dashboard.
-    await fetch("/api/auth/logout", { method: "POST" });
-    await authStore.clearTokens();
-    announceSignedOut();
-
-    // Reset UI state
-    useUIStore.getState().resetUI();
-
-    // Clear all cached query data
-    queryClient.clear();
-
-    toast.success("Logged out successfully");
-    onOpenChange(false);
-    // Hard redirect so the proxy re-evaluates with the cookies actually gone.
-    window.location.href = "/login";
+    try {
+      // Sign out on the server first: the route sends the refresh token to the
+      // backend's logout and clears the HttpOnly what's-new and tour cookies,
+      // which the page can't. The token cookies are readable
+      // (lib/auth/token-cookies.ts), so clearTokens() below removes them even
+      // when the server can't be reached: a refresh token left behind would let
+      // the proxy refresh and bounce /login back to /dashboard.
+      await fetch("/api/auth/logout", { method: "POST" });
+    } catch {
+      toast.error("Couldn't reach the server, logging out locally");
+    } finally {
+      await authStore.clearTokens();
+      announceSignedOut();
+      useUIStore.getState().resetUI();
+      queryClient.clear();
+      toast.success("Logged out successfully");
+      onOpenChange(false);
+      // Hard redirect so the proxy re-evaluates with the cookies actually gone.
+      window.location.href = "/login";
+    }
   };
 
   const handleChangePassword = () => {
