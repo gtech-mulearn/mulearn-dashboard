@@ -1,15 +1,24 @@
 import { env } from "../../config/env";
 import { authStore, postAuthMessage } from "../lib/auth";
 import { endpoints } from "./endpoints";
-import { ApiError } from "./errors";
+import {
+  isWorthRetrying,
+  REFRESH_TIMEOUT_MS,
+  type RefreshOutcome,
+  refreshOutcomeOf,
+  refreshUnavailable,
+} from "./refresh-outcome";
 
 // One token refresh at a time, inside a tab and across tabs (ADR-010, issue 0023).
 // - A refresh starts from the access token the failed request was sent with. If the stored one
 //   differs, another request or tab has already replaced it, and that one is used without a call.
 // - Inside a tab, concurrent callers share one promise (inFlight).
 // - Across tabs, a Web Locks lock lets one tab refresh at a time. The lock is held until the
-//   refresh request has settled, and the request is cut off after REFRESH_TIMEOUT_MS. So two tabs
-//   never send the same refresh token at once, and a stuck request holds the others up only that long.
+//   refresh has settled, and each request is cut off after REFRESH_TIMEOUT_MS, so a stuck request
+//   holds the others up only that long. Cutting a request off doesn't stop it on the server, so
+//   after the cutoff another request with the same refresh token may overlap one still running
+//   there. Harmless while get-access-token returns the refresh token it was sent; once refresh
+//   tokens rotate with reuse detection (key separation, phase 2), that overlap has to be handled.
 // - A tab that has to wait for the lock is waiting behind another tab's refresh with the same
 //   refresh token, and never sends that token itself: it uses the token the other tab stored, stops
 //   if that tab signed out, and otherwise reports that the refresh couldn't be done.
@@ -18,30 +27,17 @@ import { ApiError } from "./errors";
 //   ends the session now in the cookies.
 // - Only the backend refusing the refresh token ends the session: this tab gets null and signs out
 //   through the API client, and the other tabs get "signed-out" (src/lib/auth/auth-channel.ts).
-//   A network error, a timeout, a 5xx or anything else keeps the session, and the refresh rejects
-//   with an ApiError of kind "unavailable". After a refresh, the tab posts "refreshed".
+//   A network error, a timeout, a 5xx or anything else keeps the session: the refresh is tried once
+//   more after REFRESH_RETRY_DELAY_MS, still holding the lock, and then rejects with an ApiError of
+//   kind "unavailable". A 429 isn't tried again: it rejects at once with kind "rate_limited" and
+//   the wait it asked for. What counts as refused is in refresh-outcome.ts. After a refresh, the
+//   tab posts "refreshed".
 // - Where navigator.locks doesn't exist, the refresh runs without a lock and posts no messages.
 
 export const REFRESH_LOCK = "mulearn-token-refresh";
 
-/** The longest a refresh request may take. Then it is cut off, the session kept and the lock released. */
-export const REFRESH_TIMEOUT_MS = 15_000;
-
-export const REFRESH_UNAVAILABLE_MESSAGE =
-  "Couldn't renew your session right now. Please try again.";
-
-/**
- * The statuses the backend refuses a refresh token with, together with its failure envelope
- * (`hasError: true`). The authserver's get-access-token answers 400 for an invalid, expired,
- * revoked or wrong-type token and for an unknown user; 401 and 403 are its token errors elsewhere.
- * The same status without the envelope comes from something in between, not from the backend.
- */
-const REFUSED_STATUSES = new Set([400, 401, 403]);
-
-type Outcome =
-  | { status: "ok"; accessToken: string; refreshToken?: string }
-  | { status: "refused" }
-  | { status: "unavailable"; error: ApiError };
+/** How long to wait before the one retry of a refresh that couldn't be done (issue 0042). */
+export const REFRESH_RETRY_DELAY_MS = 2_000;
 
 let inFlight: Promise<string | null> | null = null;
 let inFlightForToken: string | null = null;
@@ -54,9 +50,9 @@ let inFlightForToken: string | null = null;
  * Resolves to the token to retry with, or to null when the session is over: the backend refused the
  * refresh token, or another tab signed out. The caller then signs this tab out.
  *
- * Rejects with an ApiError of kind "unavailable" when the refresh couldn't be done: a network
- * error, a timeout, a 5xx. The session is kept; the caller shows the error, and the next expired
- * request refreshes again.
+ * Rejects with an ApiError of kind "unavailable" when the refresh couldn't be done twice in a row
+ * (a network error, a timeout, a 5xx), or of kind "rate_limited" after a 429. The session is kept;
+ * the caller shows the error, and the next expired request refreshes again.
  */
 export function refreshAccessToken(
   failedWith: string | undefined,
@@ -89,7 +85,7 @@ async function refreshOnce(
 async function refreshWithLock(
   locks: LockManager,
   failedWith: string | undefined,
-): Promise<Outcome> {
+): Promise<RefreshOutcome> {
   const granted = await locks.request(
     REFRESH_LOCK,
     { ifAvailable: true },
@@ -101,16 +97,18 @@ async function refreshWithLock(
   return locks.request(REFRESH_LOCK, () => afterOtherTab(failedWith));
 }
 
-function afterOtherTab(failedWith: string | undefined): Outcome {
+function afterOtherTab(failedWith: string | undefined): RefreshOutcome {
   // Neither a new token nor a sign-out: the other tab's refresh couldn't be done either.
-  return settledElsewhere(failedWith) ?? unavailable();
+  return settledElsewhere(failedWith) ?? refreshUnavailable();
 }
 
 /**
  * What the cookies already decide, without a call: another tab signed out (no refresh token), or
  * the access token `failedWith` was refused for has been replaced.
  */
-function settledElsewhere(failedWith: string | undefined): Outcome | undefined {
+function settledElsewhere(
+  failedWith: string | undefined,
+): RefreshOutcome | undefined {
   if (!authStore.getRefreshToken()) return { status: "refused" };
   const current = authStore.getAccessToken();
   if (current && current !== failedWith) {
@@ -123,18 +121,26 @@ function settledElsewhere(failedWith: string | undefined): Outcome | undefined {
 async function refreshSession(
   failedWith: string | undefined,
   announce: boolean,
-): Promise<Outcome> {
+): Promise<RefreshOutcome> {
   const settled = settledElsewhere(failedWith);
   if (settled) return settled;
   const refreshToken = authStore.getRefreshToken();
   if (!refreshToken) return { status: "refused" };
 
-  const answer = await requestAccessToken(refreshToken);
+  let answer = await requestAccessToken(refreshToken);
+  if (isWorthRetrying(answer) && authStore.getRefreshToken() === refreshToken) {
+    await wait(REFRESH_RETRY_DELAY_MS);
+    const meanwhile = settledElsewhere(failedWith);
+    if (meanwhile) return meanwhile;
+    if (authStore.getRefreshToken() === refreshToken) {
+      answer = await requestAccessToken(refreshToken);
+    }
+  }
 
   if (authStore.getRefreshToken() !== refreshToken) {
     // The session changed while the request was out: another tab signed out, or signed in again.
     // The answer belongs to the old session, so it neither replaces nor ends the one there now.
-    return settledElsewhere(failedWith) ?? unavailable();
+    return settledElsewhere(failedWith) ?? refreshUnavailable();
   }
   if (answer.status === "ok") {
     authStore.setTokens(
@@ -154,14 +160,20 @@ async function refreshSession(
   return settledElsewhere(failedWith) ?? answer;
 }
 
+function wait(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
 /** Ask the backend for a new access token, cut off after REFRESH_TIMEOUT_MS. Never rejects. */
-async function requestAccessToken(refreshToken: string): Promise<Outcome> {
+async function requestAccessToken(
+  refreshToken: string,
+): Promise<RefreshOutcome> {
   const controller = new AbortController();
   let timer: ReturnType<typeof setTimeout> | undefined;
-  const timedOut = new Promise<Outcome>((resolve) => {
+  const timedOut = new Promise<RefreshOutcome>((resolve) => {
     timer = setTimeout(() => {
       controller.abort();
-      resolve(unavailable());
+      resolve(refreshUnavailable());
     }, REFRESH_TIMEOUT_MS);
   });
   try {
@@ -178,7 +190,7 @@ async function requestAccessToken(refreshToken: string): Promise<Outcome> {
 async function send(
   refreshToken: string,
   signal: AbortSignal,
-): Promise<Outcome> {
+): Promise<RefreshOutcome> {
   try {
     const res = await fetch(
       `${env.NEXT_PUBLIC_DJANGO_API_URL}${endpoints.auth.refreshToken}`,
@@ -191,46 +203,9 @@ async function send(
       },
     );
     const body: unknown = await res.json().catch(() => null);
-    return outcomeOf(res.status, body);
+    return refreshOutcomeOf(res.status, body, res.headers);
   } catch {
     // A network error, or the request was cut off.
-    return unavailable();
+    return refreshUnavailable();
   }
-}
-
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
-function nonEmptyString(value: unknown): string | undefined {
-  return typeof value === "string" && value ? value : undefined;
-}
-
-function outcomeOf(status: number, body: unknown): Outcome {
-  const envelope = isRecord(body) ? body : null;
-  const response =
-    envelope && isRecord(envelope.response) ? envelope.response : null;
-  const accessToken = nonEmptyString(response?.accessToken);
-  if (status >= 200 && status < 300 && accessToken) {
-    return {
-      status: "ok",
-      accessToken,
-      refreshToken: nonEmptyString(response?.refreshToken),
-    };
-  }
-  if (REFUSED_STATUSES.has(status) && envelope?.hasError === true) {
-    return { status: "refused" };
-  }
-  return unavailable(nonEmptyString(envelope?.requestId));
-}
-
-function unavailable(requestId?: string): Outcome {
-  return {
-    status: "unavailable",
-    error: new ApiError(503, REFRESH_UNAVAILABLE_MESSAGE, undefined, {
-      kind: "unavailable",
-      endpoint: endpoints.auth.refreshToken,
-      requestId,
-    }),
-  };
 }

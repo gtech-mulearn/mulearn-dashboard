@@ -1,5 +1,6 @@
 import Cookies from "js-cookie";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { REFRESH_TIMEOUT_MS } from "./refresh-outcome";
 
 // jsdom has neither Web Locks nor BroadcastChannel, so these small fakes stand in for them.
 // Each "tab" is a fresh copy of the modules (vi.resetModules), sharing the cookies, the lock
@@ -270,6 +271,19 @@ describe("refreshAccessToken when the backend refuses the refresh token", () => 
 });
 
 describe("refreshAccessToken when the backend can't be reached", () => {
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+  });
+
+  /** Starts a refresh and runs it through its one delayed retry. */
+  async function throughRetry(tab: Tab, failedWith = "expired-token") {
+    const refresh = tab.refresh.refreshAccessToken(failedWith);
+    const settled = Promise.allSettled([refresh]);
+    await vi.advanceTimersByTimeAsync(tab.refresh.REFRESH_RETRY_DELAY_MS);
+    await settled;
+    return refresh;
+  }
+
   it.each([
     ["a network error", () => Promise.reject(new TypeError("Failed to fetch"))],
     [
@@ -287,26 +301,26 @@ describe("refreshAccessToken when the backend can't be reached", () => {
     ],
     ["a 504 from the gateway", async () => new Response(null, { status: 504 })],
     ["a 500", async () => json(500, { detail: "Server error" })],
-    ["a 429", async () => json(429, { detail: "Throttled" })],
     [
       "a 401 that isn't the backend's",
       async () => new Response(null, { status: 401 }),
     ],
     ["a success without a token", async () => json(200, { response: {} })],
-  ])("keeps the session after %s and rejects with kind unavailable", async (_case, response) => {
+  ])("keeps the session after %s twice and rejects with kind unavailable", async (_case, response) => {
     fetchMock.mockImplementation(response);
     const first = await openTab();
     const second = await openTab();
     const [, secondSignedOut] = signedOutListeners(first, second);
 
-    const refresh = first.refresh.refreshAccessToken("expired-token");
+    const refresh = throughRetry(first);
 
     await expect(refresh).rejects.toMatchObject({
       status: 503,
       kind: "unavailable",
       endpoint: "/api/v1/auth/get-access-token/",
     });
-    await settle();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
     expect(Cookies.get("refreshToken")).toBe("refresh-token");
     expect(Cookies.get("accessToken")).toBe("expired-token");
     expect(secondSignedOut).not.toHaveBeenCalled();
@@ -317,36 +331,101 @@ describe("refreshAccessToken when the backend can't be reached", () => {
     fetchMock.mockResolvedValue(new Response(null, { status: 503 }));
     const tab = await openTab();
 
-    await expect(
-      tab.refresh.refreshAccessToken("expired-token"),
-    ).rejects.toMatchObject({ kind: "unavailable" });
+    await expect(throughRetry(tab)).rejects.toMatchObject({
+      kind: "unavailable",
+    });
     expect(Cookies.get("refreshToken")).toBe("refresh-token");
   });
 
   it("keeps the request id of a failed refresh", async () => {
-    fetchMock.mockResolvedValue(
+    // A new response per call: a body can be read only once.
+    fetchMock.mockImplementation(async () =>
       json(503, { hasError: true, statusCode: 503, requestId: "req_0193ab" }),
     );
     const tab = await openTab();
 
-    await expect(
-      tab.refresh.refreshAccessToken("expired-token"),
-    ).rejects.toMatchObject({ requestId: "req_0193ab" });
+    await expect(throughRetry(tab)).rejects.toMatchObject({
+      requestId: "req_0193ab",
+    });
   });
 
-  it("refreshes again on the next expired request", async () => {
+  it("tries once more after a short wait, and uses the token that brings", async () => {
     fetchMock
       .mockResolvedValueOnce(new Response(null, { status: 503 }))
       .mockResolvedValueOnce(tokenResponse("fresh-token"));
     const tab = await openTab();
 
+    const refresh = tab.refresh.refreshAccessToken("expired-token");
+    await vi.advanceTimersByTimeAsync(tab.refresh.REFRESH_RETRY_DELAY_MS - 1);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(1);
+
+    await expect(refresh).resolves.toBe("fresh-token");
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(Cookies.get("accessToken")).toBe("fresh-token");
+  });
+
+  it("tries only once more, not in a loop", async () => {
+    fetchMock.mockResolvedValue(new Response(null, { status: 503 }));
+    const tab = await openTab();
+
+    const refresh = tab.refresh.refreshAccessToken("expired-token");
+    const settled = Promise.allSettled([refresh]);
+    await vi.advanceTimersByTimeAsync(60_000);
+
+    expect(await settled).toMatchObject([
+      { status: "rejected", reason: { kind: "unavailable" } },
+    ]);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it("doesn't try again after a 429, and keeps the wait it asked for", async () => {
+    fetchMock.mockResolvedValue(
+      new Response(JSON.stringify({ detail: "Throttled" }), {
+        status: 429,
+        headers: { "Retry-After": "7" },
+      }),
+    );
+    const tab = await openTab();
+
     await expect(
       tab.refresh.refreshAccessToken("expired-token"),
-    ).rejects.toMatchObject({ kind: "unavailable" });
+    ).rejects.toMatchObject({
+      status: 429,
+      kind: "rate_limited",
+      retryAfter: 7,
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(Cookies.get("refreshToken")).toBe("refresh-token");
+  });
+
+  it("uses a token another tab stored during the wait, without trying again", async () => {
+    fetchMock.mockResolvedValueOnce(new Response(null, { status: 503 }));
+    const tab = await openTab();
+
+    const refresh = tab.refresh.refreshAccessToken("expired-token");
+    await vi.advanceTimersByTimeAsync(0);
+    Cookies.set("accessToken", "other-tab-token");
+    await vi.advanceTimersByTimeAsync(tab.refresh.REFRESH_RETRY_DELAY_MS);
+
+    await expect(refresh).resolves.toBe("other-tab-token");
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("refreshes again on the next expired request", async () => {
+    fetchMock
+      .mockResolvedValueOnce(new Response(null, { status: 503 }))
+      .mockResolvedValueOnce(new Response(null, { status: 503 }))
+      .mockResolvedValueOnce(tokenResponse("fresh-token"));
+    const tab = await openTab();
+
+    await expect(throughRetry(tab)).rejects.toMatchObject({
+      kind: "unavailable",
+    });
     await expect(tab.refresh.refreshAccessToken("expired-token")).resolves.toBe(
       "fresh-token",
     );
-    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(fetchMock).toHaveBeenCalledTimes(3);
   });
 
   it("goes through the API client without signing the tab out", async () => {
@@ -358,13 +437,19 @@ describe("refreshAccessToken when the backend can't be reached", () => {
           message: { general: ["Token Expired or Invalid"] },
         }),
       )
-      .mockResolvedValueOnce(new Response(null, { status: 503 }));
+      .mockResolvedValue(new Response(null, { status: 503 }));
     vi.resetModules();
     const { apiClient } = await import("./client");
 
-    await expect(
-      apiClient.get("/api/v1/dashboard/user/info/"),
-    ).rejects.toMatchObject({ status: 503, kind: "unavailable" });
+    const request = apiClient.get("/api/v1/dashboard/user/info/");
+    const settled = Promise.allSettled([request]);
+    await vi.advanceTimersByTimeAsync(2_000);
+    await settled;
+
+    await expect(request).rejects.toMatchObject({
+      status: 503,
+      kind: "unavailable",
+    });
     expect(Cookies.get("refreshToken")).toBe("refresh-token");
     expect(Cookies.get("accessToken")).toBe("expired-token");
   });
@@ -373,20 +458,26 @@ describe("refreshAccessToken when the backend can't be reached", () => {
 describe("refreshAccessToken across tabs, when a refresh is slow or overtaken", () => {
   it("cuts off a refresh that hangs, keeps the session and releases the lock", async () => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
-    fetchMock.mockImplementationOnce(hangingUntilAborted);
+    fetchMock.mockImplementation(hangingUntilAborted);
     const tab = await openTab();
 
     const refresh = tab.refresh.refreshAccessToken("expired-token");
     const settled = Promise.allSettled([refresh]);
-    await vi.advanceTimersByTimeAsync(tab.refresh.REFRESH_TIMEOUT_MS);
+    // Both attempts hang until they are cut off.
+    await vi.advanceTimersByTimeAsync(
+      2 * REFRESH_TIMEOUT_MS + tab.refresh.REFRESH_RETRY_DELAY_MS,
+    );
 
-    const init = fetchMock.mock.calls[0][1] as RequestInit;
-    expect(init.signal?.aborted).toBe(true);
+    for (const [, init] of fetchMock.mock.calls as [string, RequestInit][]) {
+      expect(init.signal?.aborted).toBe(true);
+    }
+    expect(fetchMock).toHaveBeenCalledTimes(2);
     expect(await settled).toMatchObject([
       { status: "rejected", reason: { kind: "unavailable" } },
     ]);
     expect(Cookies.get("refreshToken")).toBe("refresh-token");
     // The lock is free: the next refresh goes ahead.
+    fetchMock.mockImplementation(async () => tokenResponse("fresh-token"));
     await expect(tab.refresh.refreshAccessToken("expired-token")).resolves.toBe(
       "fresh-token",
     );
@@ -412,7 +503,7 @@ describe("refreshAccessToken across tabs, when a refresh is slow or overtaken", 
 
   it("never sends a refresh token again that a tab it waited for couldn't refresh", async () => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
-    fetchMock.mockImplementationOnce(hangingUntilAborted);
+    fetchMock.mockImplementation(hangingUntilAborted);
     const first = await openTab();
     const second = await openTab();
     const [, secondSignedOut] = signedOutListeners(first, second);
@@ -421,10 +512,13 @@ describe("refreshAccessToken across tabs, when a refresh is slow or overtaken", 
       first.refresh.refreshAccessToken("expired-token"),
       second.refresh.refreshAccessToken("expired-token"),
     ]);
-    await vi.advanceTimersByTimeAsync(first.refresh.REFRESH_TIMEOUT_MS);
+    await vi.advanceTimersByTimeAsync(
+      2 * REFRESH_TIMEOUT_MS + first.refresh.REFRESH_RETRY_DELAY_MS,
+    );
 
-    // The second tab waited behind the first one's request, so it doesn't send the token again.
-    expect(fetchMock).toHaveBeenCalledTimes(1);
+    // Both calls are the first tab's, its attempt and its one retry. The second tab waited behind
+    // them, so it doesn't send the token again.
+    expect(fetchMock).toHaveBeenCalledTimes(2);
     expect(await both).toMatchObject([
       { status: "rejected", reason: { kind: "unavailable" } },
       { status: "rejected", reason: { kind: "unavailable" } },
@@ -435,10 +529,10 @@ describe("refreshAccessToken across tabs, when a refresh is slow or overtaken", 
 
   it("ignores a refusal that arrives after the time limit, once another tab has refreshed", async () => {
     vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
-    // The first tab's request is answered only after the limit, with a refusal.
-    fetchMock.mockImplementationOnce(() =>
-      answeredAfter(20_000, () => refusal()),
-    );
+    // The first tab's request is answered only long after the limit, with a refusal; its retry hangs.
+    fetchMock
+      .mockImplementationOnce(() => answeredAfter(40_000, () => refusal()))
+      .mockImplementationOnce(hangingUntilAborted);
     const first = await openTab();
     const second = await openTab();
     const [, secondSignedOut] = signedOutListeners(first, second);
@@ -446,7 +540,9 @@ describe("refreshAccessToken across tabs, when a refresh is slow or overtaken", 
     const firstToken = Promise.allSettled([
       first.refresh.refreshAccessToken("expired-token"),
     ]);
-    await vi.advanceTimersByTimeAsync(first.refresh.REFRESH_TIMEOUT_MS);
+    await vi.advanceTimersByTimeAsync(
+      2 * REFRESH_TIMEOUT_MS + first.refresh.REFRESH_RETRY_DELAY_MS,
+    );
     // Later, another expired request in the second tab refreshes successfully.
     await expect(
       second.refresh.refreshAccessToken("expired-token"),
@@ -456,7 +552,7 @@ describe("refreshAccessToken across tabs, when a refresh is slow or overtaken", 
     vi.useRealTimers();
     await settle();
 
-    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(fetchMock).toHaveBeenCalledTimes(3);
     expect(Cookies.get("accessToken")).toBe("fresh-token");
     expect(Cookies.get("refreshToken")).toBe("refresh-token");
     expect(secondSignedOut).not.toHaveBeenCalled();
