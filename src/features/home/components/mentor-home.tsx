@@ -16,6 +16,7 @@ import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { QueryErrorState } from "@/components/ui/query-error-state";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import {
@@ -60,6 +61,7 @@ export function MentorHome() {
     data: application,
     isLoading: appLoading,
     error: appError,
+    refetch: refetchStatus,
   } = useMentorApplication();
 
   // Read mentor prefill params forwarded from the registration flow via URL.
@@ -78,13 +80,30 @@ export function MentorHome() {
 
   // The application the status points at (pending one, else newest), fetched
   // from GET register/?id= — GET profile/ 403s for pending/rejected users.
-  const { data: existingApplication, isLoading: applicationLoading } =
-    useMentorApplicationById(
-      onboardingState === "rejected" ||
-        onboardingState === "pending_verification"
-        ? application?.id
-        : null,
-    );
+  const needsExistingApplication =
+    onboardingState === "rejected" ||
+    onboardingState === "pending_verification";
+  const {
+    data: existingApplication,
+    isLoading: applicationLoading,
+    isError: applicationIsError,
+    error: applicationError,
+    refetch: refetchApplication,
+  } = useMentorApplicationById(
+    needsExistingApplication ? application?.id : null,
+  );
+  // Edit/reapply forms only render from real application data: a failed load
+  // or a missing application id shows an error with Retry, never a blank form.
+  const applicationLoadError =
+    applicationIsError || !existingApplication ? (
+      <QueryErrorState
+        title="Couldn't load your application"
+        error={applicationError}
+        onRetry={() =>
+          void (application?.id ? refetchApplication() : refetchStatus())
+        }
+      />
+    ) : null;
 
   const { data: personalAnalytics } = useMentorPersonalAnalytics(
     onboardingState === "verified",
@@ -171,7 +190,13 @@ export function MentorHome() {
             </p>
           </div>
         </div>
-        <MentorOnboardingForm existing={existingApplication} isEdit isReapply />
+        {applicationLoadError ?? (
+          <MentorOnboardingForm
+            existing={existingApplication}
+            isEdit
+            isReapply
+          />
+        )}
       </div>
     );
   }
@@ -284,23 +309,24 @@ export function MentorHome() {
           </CardContent>
         </Card>
 
-        {isEditingApplication && (
-          <MentorOnboardingForm
-            existing={
-              {
-                ...(existingApplication || {}),
-                // Edit the PENDING application, never an approved one.
-                id:
-                  application?.pendingApplication?.id ??
-                  application?.id ??
-                  existingApplication?.id ??
-                  "",
-              } as MentorApplication
-            }
-            isEdit
-            isPendingEdit
-          />
-        )}
+        {isEditingApplication &&
+          (applicationLoadError ?? (
+            <MentorOnboardingForm
+              existing={
+                {
+                  ...(existingApplication || {}),
+                  // Edit the PENDING application, never an approved one.
+                  id:
+                    application?.pendingApplication?.id ??
+                    application?.id ??
+                    existingApplication?.id ??
+                    "",
+                } as MentorApplication
+              }
+              isEdit
+              isPendingEdit
+            />
+          ))}
       </div>
     );
   }

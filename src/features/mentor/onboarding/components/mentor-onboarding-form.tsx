@@ -138,6 +138,18 @@ export function MentorOnboardingForm({
   // Tier picker only when nothing above supplied one (e.g. a legacy user whose
   // stored preference is null and who arrived without the signup URL params).
   const showTierPicker = !isPendingEdit && !defaultValues.mentor_tier;
+  // A Company Mentor whose org didn't come through (e.g. a refresh dropped the
+  // signup URL params) must still be able to pick it. Uses the initial values,
+  // so picking a company doesn't hide the field again.
+  const missingCompanyOrg =
+    !isPendingEdit &&
+    defaultValues.mentor_tier === "COMPANY_MENTOR" &&
+    !defaultValues.org;
+  // Tier/org section: always on edit/reapply (as before), otherwise only when
+  // something is missing. A pending edit cannot change tier or organisation.
+  const showTierOrgSection =
+    !isPendingEdit &&
+    (isEdit || isReapply || showTierPicker || missingCompanyOrg);
 
   function onSubmit(values: OnboardingFormValues) {
     // POST register/ rejects a missing tier; a pending edit keeps the saved one.
@@ -152,6 +164,16 @@ export function MentorOnboardingForm({
       isPendingEdit,
       companies,
     });
+    // Checked on the payload: a reapply org typed as a name that matches no
+    // company resolves to nothing, and the backend needs an org id.
+    if (
+      !isPendingEdit &&
+      payload.mentor_tier === "COMPANY_MENTOR" &&
+      !payload.org
+    ) {
+      form.setError("org", { message: "Please select your company" });
+      return;
+    }
 
     // If it's purely an edit of an existing profile, use PATCH (update).
     // If it's a new application OR a reapplication, use POST (submit) as requested.
@@ -181,13 +203,7 @@ export function MentorOnboardingForm({
       <CardContent>
         <Form {...form}>
           <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
-            <div
-              className={
-                ((!isEdit && !isReapply) || isPendingEdit) && !showTierPicker
-                  ? "hidden"
-                  : "space-y-6"
-              }
-            >
+            <div className={showTierOrgSection ? "space-y-6" : "hidden"}>
               {showTierPicker && (
                 <FormField
                   control={form.control}
