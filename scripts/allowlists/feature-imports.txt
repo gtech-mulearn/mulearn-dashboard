@@ -2,23 +2,12 @@
 # A new finding fails CI, and so does a listed one that no longer exists.
 # Format: <target feature> | <importing file> | <import as written>, or <feature> | missing-index; sorted.
 # After a fix, remove its line with: bun scripts/check-feature-imports.ts --update
-campus | src/features/campus-manage/components/campus-manage-dashboard.tsx | @/features/campus/hooks/campus.hooks
 campus | src/features/home/components/enabler-home.tsx | @/features/campus/components
 campus-manage | src/features/home/components/campus/top-students-card.tsx | @/features/campus-manage/types
 campus-manage | src/features/home/components/enabler-home.tsx | @/features/campus-manage/hooks
 channels | src/app/(dashboard)/dashboard/management/channels/page.tsx | @/features/channels/components/channel-page
 company-tasks | src/app/(dashboard)/dashboard/company/tasks/page.tsx | @/features/company-tasks/components/tasks-page
 events | src/features/home/components/events-slider-card.tsx | @/features/events/hooks
-grit-meter | src/app/(dashboard)/dashboard/management/system/features/page.tsx | @/features/grit-meter/components/grit-meter-item
-intern | src/app/(dashboard)/dashboard/intern/intern-client.tsx | ../../../../features/intern/components/active-quests
-intern | src/app/(dashboard)/dashboard/intern/intern-client.tsx | ../../../../features/intern/components/activity-log
-intern | src/app/(dashboard)/dashboard/intern/intern-client.tsx | ../../../../features/intern/components/intern-header
-intern | src/app/(dashboard)/dashboard/intern/intern-client.tsx | ../../../../features/intern/components/intern-stats-cards
-intern | src/app/(dashboard)/dashboard/intern/intern-client.tsx | ../../../../features/intern/components/leaderboard
-intern | src/app/(dashboard)/dashboard/management/manage-interns/manage-interns-client.tsx | ../../../../../features/intern/components/interns-stats
-intern | src/app/(dashboard)/dashboard/management/manage-interns/manage-interns-client.tsx | ../../../../../features/intern/components/onboard-dialog
-intern | src/app/(dashboard)/dashboard/management/manage-interns/manage-interns-client.tsx | ../../../../../features/intern/components/update-dialog
-intern | src/features/manage-users/components/basic-info-section.tsx | ../../intern/hooks/use-intern
 leaderboard | src/features/home/hooks/use-home.ts | @/features/leaderboard/api/leaderboard.api
 learning-circle | src/features/home/components/learning-circles-card.tsx | @/features/learning-circle/schemas/circle.schema
 manage-locations | src/features/search/components/CampusesSearchClient.tsx | @/features/manage-locations/hooks
@@ -29,7 +18,6 @@ mujourney | src/app/(dashboard)/dashboard/mujourney/[muid]/mujourney-client.tsx 
 mujourney | src/app/(dashboard)/dashboard/mujourney/[muid]/mujourney-client.tsx | @/features/mujourney/schemas
 mujourney | src/app/(dashboard)/dashboard/profile/profile-client.tsx | @/features/mujourney/hooks/query-keys
 mujourney | src/components/dashboard/app-topbar.tsx | @/features/mujourney/components/GameProgressBar
-notification | src/app/(dashboard)/dashboard/management/notifications/page.tsx | @/features/notification/components/manage/notification-manage-card
 notification | src/components/dashboard/app-topbar.tsx | @/features/notification
 onboarding | src/features/auth/components/register-role-details.tsx | @/features/onboarding/hooks
 onboarding | src/features/auth/components/register-role-details.tsx | @/features/onboarding/schemas
@@ -38,6 +26,5 @@ organizations | src/features/search/components/CampusesSearchClient.tsx | @/feat
 search | src/features/interest-groups/components/interest-groups-grid.tsx | @/features/search/components/SearchInput
 search | src/features/manage-ig/components/ig-grid.tsx | @/features/search/components/SearchInput
 tour | src/components/dashboard/app-sidebar.tsx | @/features/tour
-tour | src/components/dashboard/app-topbar.tsx | @/features/tour/components/replay-page-tour-button
 tour | src/components/dashboard/dashboard-overlays.tsx | @/features/tour
 url-shortener | src/app/(dashboard)/dashboard/url-shortener/page.tsx | @/features/url-shortener/components/url-shortener-view

@@ -41,7 +41,6 @@ import {
   Users,
   Wrench,
 } from "lucide-react";
-import { verificationTabHref } from "@/features/role-verification";
 import {
   ADMIN_ROLES,
   DISCORD_MODERATION_ROLES,
@@ -50,6 +49,7 @@ import {
   MANAGEMENT_ROLES,
   TECH_ROLES,
 } from "@/lib/auth/roles";
+import { verificationTabHref } from "@/lib/verification-tabs";
 
 export interface ManagementSection {
   title: string;

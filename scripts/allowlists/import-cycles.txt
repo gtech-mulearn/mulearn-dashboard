@@ -6,7 +6,6 @@ features/campus/components/campus-view.tsx > features/campus/components/index.ts
 features/channels/hooks/index.ts > features/channels/hooks/use-channel-logic.ts
 features/connect/components/connect-qseverse.tsx > features/connect/index.ts > features/connect/components/index.ts
 features/interest-groups/components/index.ts > features/interest-groups/components/interest-group-detail-client.tsx > features/interest-groups/index.ts
-features/intern/components/index.ts > features/intern/components/weekly-review-form.tsx > features/intern/index.ts
 features/karma-voucher/hooks/index.ts > features/karma-voucher/hooks/use-karma-voucher-logic.ts
 features/leaderboard/api/index.ts > features/leaderboard/api/leaderboard.api.ts > features/leaderboard/index.ts
 features/leaderboard/components/category-selector.tsx > features/leaderboard/index.ts > features/leaderboard/components/index.ts

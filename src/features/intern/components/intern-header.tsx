@@ -13,9 +13,9 @@ import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useUserInfo, useUserProfile } from "@/features/auth";
-import { useInternOverview } from "@/features/intern";
 import { parseLevelNumber } from "@/features/profile";
 import { cn } from "@/lib/utils";
+import { useInternOverview } from "../hooks/use-intern";
 
 interface StatusStyle {
   label: string;

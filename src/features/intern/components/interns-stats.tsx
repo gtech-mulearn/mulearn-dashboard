@@ -10,7 +10,7 @@ import {
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { StatCard } from "@/components/ui/stat-card";
-import { useManageInternsStatus } from "@/features/intern";
+import { useManageInternsStatus } from "../hooks/use-manage-interns";
 
 export function InternsStats() {
   const { data: statusData, isLoading } = useManageManageInternsStatus();

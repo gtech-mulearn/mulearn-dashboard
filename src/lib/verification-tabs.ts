@@ -1,10 +1,14 @@
 /**
  * Tabs of the unified Role Verification page.
  *
- * 📍 src/features/role-verification/lib/tabs.ts
+ * 📍 src/lib/verification-tabs.ts
  *
  * The active tab lives only in the URL (?tab=), so hub cards and the
- * redirects from the retired pages can deep-link to a queue.
+ * redirects from the retired pages can deep-link to a queue. Shared, not in
+ * the role-verification feature, because the Management hub sections
+ * (src/lib/management-sections.ts) link to the tabs, and a shared layer may
+ * not import a feature (docs/architecture/04-module-rules.md, rule 4). The
+ * feature re-exports all of it.
  */
 
 export const VERIFICATION_TABS = [

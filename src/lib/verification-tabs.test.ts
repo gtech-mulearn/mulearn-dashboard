@@ -3,7 +3,7 @@ import {
   parseVerificationTab,
   VERIFICATION_TABS,
   verificationTabHref,
-} from "./tabs";
+} from "./verification-tabs";
 
 describe("parseVerificationTab", () => {
   it.each(VERIFICATION_TABS)("accepts %s", (tab) => {

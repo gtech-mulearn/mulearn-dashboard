@@ -10,7 +10,7 @@ import { toast } from "sonner";
 import { ApiError } from "@/api";
 import { getApiResponseError } from "@/hooks/use-get-error";
 import { ROLES } from "@/lib/auth/roles";
-import { useUserInfo } from "@/features/auth/hooks";
+import { useUserInfo } from "@/lib/auth/use-user-info";
 import { manageInternsApi, type TInternQueryParams } from "../api";
 import type {
   TCreateTaskPayload,
