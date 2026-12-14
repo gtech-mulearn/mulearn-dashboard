@@ -8,8 +8,10 @@ import { expect, type Page, type Request, test } from "@playwright/test";
 const user = process.env.SMOKE_USER;
 const password = process.env.SMOKE_PASSWORD;
 
-// Shown by the app's error boundaries and failed queries.
-const ERROR_STATE = /something went wrong|failed to load|unexpected error/i;
+// Shown by the app's error boundaries and failed queries. "(details)" is InlineErrorFallback's,
+// which says only "Error" (details) for a crashed sidebar, topbar, banner or quick-action row.
+const ERROR_STATE =
+  /something went wrong|failed to load|unexpected error|\(details\)/i;
 // The password input is named by its placeholder ("Enter your password") today: its "Password"
 // label isn't associated with it. This matches either.
 const PASSWORD = { name: /password/i } as const;
@@ -78,10 +80,12 @@ test.describe("signed in", () => {
   }
 
   /**
-   * Waits until the page's backend calls have settled, retries included, then checks no error
-   * state is on screen. Checking at once would pass before a failed query shows its error.
+   * Waits until the page's backend calls have settled, retries included, then checks the page is
+   * still the one asked for and no error state is on screen. Checking at once would pass before a
+   * failed query shows its error; not checking the address would pass a bounce to sign-in, which
+   * answers 200 with a <main> and no error.
    */
-  async function expectNoErrorState() {
+  async function expectNoErrorState(path: string) {
     await expect
       .poll(() => backend.quietFor(), {
         message: `the page's backend calls settle (none out for ${SETTLED_AFTER_MS} ms)`,
@@ -89,6 +93,7 @@ test.describe("signed in", () => {
         intervals: [250],
       })
       .toBeGreaterThanOrEqual(SETTLED_AFTER_MS);
+    expect(new URL(page.url()).pathname).toBe(path);
     await expect(page.getByText(ERROR_STATE)).toHaveCount(0);
   }
 
@@ -111,7 +116,7 @@ test.describe("signed in", () => {
     await expect(
       page.getByRole("button", { name: "Account menu" }),
     ).toBeVisible();
-    await expectNoErrorState();
+    await expectNoErrorState("/dashboard");
   });
 
   for (const [name, path] of [
@@ -125,7 +130,7 @@ test.describe("signed in", () => {
 
       expect(response?.status()).toBeLessThan(400);
       await expect(page.getByRole("main")).toBeVisible();
-      await expectNoErrorState();
+      await expectNoErrorState(path);
     });
   }
 
