@@ -12,7 +12,11 @@
  *   3. Set the new accessToken as a server-side cookie.
  *   4. Redirect the user back to the originally requested route (ruri param).
  *
- * If refresh fails, redirect to /login.
+ * If the backend refuses the refresh token, or there is none, clear the session and redirect to
+ * /login. If the backend can't be reached (a network error, a timeout, a 5xx or a 429: see
+ * api/refresh-outcome.ts), keep the cookies and answer 503 with Retry-After and a page whose link
+ * tries this route again (issue 0042). Redirecting to the return path instead would bring the
+ * expired token straight back here; redirecting to /login would end a session nothing refused.
  *
  * The `ruri` round trip preserves the original query string (see
  * lib/auth/return-path.ts). An OAuth callback like
@@ -57,6 +61,48 @@ function redirectToPath(path: string): NextResponse {
   });
 }
 
+/** How long the 503 asks the browser to wait when the backend gave no wait of its own. */
+export const UNAVAILABLE_RETRY_AFTER_SECONDS = 5;
+
+function escapeHtml(text: string): string {
+  return text
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+/**
+ * The page for a refresh that couldn't be done. Its link runs this route again for the same
+ * return path. It doesn't retry by itself: a user who waits sees the same page, not a loop.
+ */
+function unavailablePage(returnPath: string, retryAfter: number): NextResponse {
+  const retryPath = `/api/auth/refresh?${new URLSearchParams({ ruri: returnPath })}`;
+  const html = `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Can't reach sign-in</title>
+</head>
+<body style="font-family:system-ui,sans-serif;max-width:32rem;margin:15vh auto;padding:0 1.5rem;line-height:1.5">
+<h1 style="font-size:1.25rem">We can't reach sign-in right now</h1>
+<p>You're still signed in. Wait a few seconds, then try again.</p>
+<p><a href="${escapeHtml(retryPath)}">Try again</a></p>
+</body>
+</html>
+`;
+  return new NextResponse(html, {
+    status: 503,
+    headers: {
+      "Content-Type": "text/html; charset=utf-8",
+      "Cache-Control": "no-store",
+      "Retry-After": String(retryAfter),
+    },
+  });
+}
+
 /** `/login?ruri=…`, with the return path encoded as a single query value. */
 function loginPathWithReturn(returnPath: string): string {
   return `/login?${new URLSearchParams({ ruri: returnPath })}`;
@@ -80,20 +126,23 @@ export async function GET(request: NextRequest) {
     return redirectToPath(loginPathWithReturn(returnPath));
   }
 
-  try {
-    const newAccessToken = await refreshAccessTokenServer(refreshToken);
+  const outcome = await refreshAccessTokenServer(refreshToken);
 
-    if (!newAccessToken) {
-      throw new Error("No access token in refresh response");
-    }
+  if (outcome.status === "unavailable") {
+    return unavailablePage(
+      returnPath,
+      outcome.error.retryAfter ?? UNAVAILABLE_RETRY_AFTER_SECONDS,
+    );
+  }
 
-    // Same options as sign-in (lib/auth/token-cookies.ts): a readable access
-    // cookie that expires with its 15-minute JWT, plus the session flag.
-    setServerAccessToken(cookieStore, newAccessToken);
-
-    return redirectToPath(`/${returnPath}`);
-  } catch {
+  if (outcome.status === "refused") {
     clearAuthCookies();
     return redirectToPath(loginPathWithReturn(returnPath));
   }
+
+  // Same options as sign-in (lib/auth/token-cookies.ts): a readable access
+  // cookie that expires with its 15-minute JWT, plus the session flag.
+  setServerAccessToken(cookieStore, outcome.accessToken);
+
+  return redirectToPath(`/${returnPath}`);
 }

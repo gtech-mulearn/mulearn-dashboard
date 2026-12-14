@@ -42,24 +42,28 @@ async function getAuthHeaders(): Promise<Record<string, string>> {
   return headers;
 }
 
+/**
+ * A new access token after the backend refused the one in the cookies, or null when the session
+ * is over (no refresh token, or the backend refused it). Throws the ApiError of a refresh that
+ * couldn't be done (kind "unavailable" or "rate_limited"), so the caller shows a retry instead of
+ * signing the user out (issue 0042).
+ */
 async function refreshAndSetToken(): Promise<string | null> {
   const cookieStore = await cookies();
   const refreshToken = cookieStore.get(REFRESH_TOKEN_COOKIE.name)?.value;
 
   if (!refreshToken) return null;
 
+  const outcome = await refreshAccessTokenServer(refreshToken);
+  if (outcome.status === "unavailable") throw outcome.error;
+  if (outcome.status === "refused") return null;
+
   try {
-    const newAccessToken = await refreshAccessTokenServer(refreshToken);
-
-    if (newAccessToken) {
-      // Same options as sign-in (lib/auth/token-cookies.ts). Throws in a
-      // Server Component, where cookies are read-only; the catch below turns
-      // that into a failed refresh, as before.
-      setServerAccessToken(cookieStore, newAccessToken);
-      return newAccessToken;
-    }
-
-    return null;
+    // Same options as sign-in (lib/auth/token-cookies.ts). Throws in a
+    // Server Component, where cookies are read-only; that counts as a failed
+    // refresh, as before.
+    setServerAccessToken(cookieStore, outcome.accessToken);
+    return outcome.accessToken;
   } catch {
     return null;
   }

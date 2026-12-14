@@ -12,6 +12,7 @@
 
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
+import { ApiError } from "../../api/errors";
 import { serverApiClient } from "../../api/server";
 import type { Permission } from "./permissions";
 import { hasAnyRole, hasPermission } from "./permissions";
@@ -44,6 +45,9 @@ export interface ServerUser {
 
 // ─── Server Auth Functions ──────────────────────────────────
 
+const USER_INFO_UNAVAILABLE_MESSAGE =
+  "Couldn't load your account right now. Please try again.";
+
 /**
  * Get the current authenticated user from a Server Component.
  * Fetches user info from the backend using the JWT in cookies.
@@ -51,7 +55,11 @@ export interface ServerUser {
  * Results are cached for 60 seconds via Next.js `fetch` cache
  * and tagged with "user-info" for targeted revalidation.
  *
- * @returns The user object, or `null` if not authenticated.
+ * @returns The user object, or `null` if not authenticated: there is no refresh token, or the
+ *   backend says the session is invalid (a 401 or 403 that a refresh couldn't fix).
+ * @throws ApiError for anything else, such as a refresh that couldn't be done (kind
+ *   "unavailable" or "rate_limited"), a 5xx or a network error (kind "unavailable"). The route
+ *   group's error.tsx then offers a retry instead of the sign-in page (issue 0042).
  *
  * @example
  * ```tsx
@@ -79,7 +87,19 @@ export async function getServerUser(): Promise<ServerUser | null> {
         error instanceof Error ? error.message : error,
       );
     }
-    return null;
+    if (error instanceof ApiError) {
+      if (error.status === 401 || error.status === 403) return null;
+      throw error;
+    }
+    // fetch rejects with a TypeError when the backend can't be reached. Anything else, such as
+    // Next's own redirect and dynamic-rendering signals, goes on unchanged.
+    if (error instanceof TypeError) {
+      throw new ApiError(503, USER_INFO_UNAVAILABLE_MESSAGE, undefined, {
+        kind: "unavailable",
+        endpoint: "/api/v1/dashboard/user/info/",
+      });
+    }
+    throw error;
   }
 }
 
