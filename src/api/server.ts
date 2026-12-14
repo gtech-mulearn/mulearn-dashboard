@@ -122,9 +122,9 @@ async function request<T>(
           next: options.next,
         });
 
-        if (retryRes.ok) {
-          const retryData = await retryRes.json().catch(() => null);
+        const retryData = await retryRes.json().catch(() => null);
 
+        if (retryRes.ok) {
           if (options.schema) {
             const parsed = options.schema.safeParse(retryData);
             if (!parsed.success) {
@@ -150,6 +150,15 @@ async function request<T>(
 
           return data as T;
         }
+
+        // The retry is the request that failed: its status, code and request id, not the 401's.
+        throw parseApiError(
+          retryRes.status,
+          retryData,
+          endpoint,
+          undefined,
+          retryRes.headers,
+        );
       }
     }
 

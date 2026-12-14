@@ -100,4 +100,55 @@ describe("serverApiClient — refresh after a 401", () => {
     });
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
+
+  it("builds the error from the retried request when the retry fails", async () => {
+    fetchMock
+      .mockResolvedValueOnce(
+        json(401, {
+          hasError: true,
+          statusCode: 1000,
+          code: "auth.token_expired",
+          message: { general: ["Token Expired or Invalid"] },
+          requestId: "req_first",
+        }),
+      )
+      .mockResolvedValueOnce(
+        json(404, {
+          hasError: true,
+          statusCode: 404,
+          code: "events.not_found",
+          message: { general: ["Event not found"] },
+          requestId: "req_retry",
+        }),
+      );
+    refreshAccessTokenServer.mockResolvedValue("fresh-access");
+
+    await expect(
+      serverApiClient.get("/api/v1/events/42/"),
+    ).rejects.toMatchObject({
+      status: 404,
+      statusCode: 404,
+      code: "events.not_found",
+      message: "Event not found",
+      requestId: "req_retry",
+      endpoint: "/api/v1/events/42/",
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it("reads the retried response's headers, such as Retry-After on a 429", async () => {
+    fetchMock.mockResolvedValueOnce(json(401, {})).mockResolvedValueOnce(
+      new Response(JSON.stringify({ detail: "Throttled" }), {
+        status: 429,
+        headers: { "Content-Type": "application/json", "Retry-After": "7" },
+      }),
+    );
+    refreshAccessTokenServer.mockResolvedValue("fresh-access");
+
+    await expect(serverApiClient.get("/api/v1/thing/")).rejects.toMatchObject({
+      status: 429,
+      kind: "rate_limited",
+      retryAfter: 7,
+    });
+  });
 });
