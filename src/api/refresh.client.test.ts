@@ -566,6 +566,14 @@ describe("announceSignedOut", () => {
 });
 
 describe("goToSignIn", () => {
+  // The handler listenForSignOut() runs by default, as Providers mounts it. jsdom can't navigate,
+  // so the tab's location is a plain object that records where it was sent.
+  function onPage(pathname: string) {
+    const location = { pathname, href: `http://localhost:3000${pathname}` };
+    vi.stubGlobal("location", location);
+    return location;
+  }
+
   it("stays put on a signed-out page, such as sign-in or register", async () => {
     const { channel } = await openTab();
 
@@ -575,5 +583,73 @@ describe("goToSignIn", () => {
     expect(channel.isSignedOutPage("/")).toBe(true);
     expect(channel.isSignedOutPage("/dashboard")).toBe(false);
     expect(channel.isSignedOutPage("/onboarding/interests")).toBe(false);
+  });
+
+  it("clears this tab's tokens and goes to sign-in when another tab signs out", async () => {
+    const location = onPage("/dashboard/events");
+    const first = await openTab();
+    const second = await openTab();
+    second.channel.listenForSignOut();
+
+    first.channel.announceSignedOut();
+    await settle();
+
+    expect(location.href).toBe("/login");
+    expect(Cookies.get("accessToken")).toBeUndefined();
+    expect(Cookies.get("refreshToken")).toBeUndefined();
+    expect(Cookies.get("isAuthenticated")).toBeUndefined();
+  });
+
+  it("goes to sign-in when another tab's refresh is refused", async () => {
+    fetchMock.mockResolvedValue(refusal());
+    const location = onPage("/dashboard/profile");
+    const first = await openTab();
+    const second = await openTab();
+    second.channel.listenForSignOut();
+
+    await first.refresh.refreshAccessToken("expired-token");
+    await settle();
+
+    expect(location.href).toBe("/login");
+  });
+
+  it("clears the tokens but stays on a signed-out page", async () => {
+    const location = onPage("/register");
+    const first = await openTab();
+    const second = await openTab();
+    second.channel.listenForSignOut();
+
+    first.channel.announceSignedOut();
+    await settle();
+
+    expect(location.href).toBe("http://localhost:3000/register");
+    expect(Cookies.get("refreshToken")).toBeUndefined();
+  });
+
+  it("ignores another tab's refresh", async () => {
+    const location = onPage("/dashboard");
+    const first = await openTab();
+    const second = await openTab();
+    first.channel.listenForSignOut();
+
+    await second.refresh.refreshAccessToken("expired-token"); // posts "refreshed"
+    await settle();
+
+    expect(location.href).toBe("http://localhost:3000/dashboard");
+    expect(Cookies.get("accessToken")).toBe("fresh-token");
+  });
+
+  it("stops when the tab stops listening", async () => {
+    const location = onPage("/dashboard");
+    const first = await openTab();
+    const second = await openTab();
+    const stop = second.channel.listenForSignOut();
+
+    stop();
+    first.channel.announceSignedOut();
+    await settle();
+
+    expect(location.href).toBe("http://localhost:3000/dashboard");
+    expect(Cookies.get("refreshToken")).toBe("refresh-token");
   });
 });
