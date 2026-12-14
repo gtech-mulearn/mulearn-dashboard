@@ -1,5 +1,6 @@
 import { apiClient } from "@/api/client";
 import { endpoints } from "@/api/endpoints";
+import type { MentorProfilePatch } from "../../profile/lib/split-profile-edit";
 import type { MentorProfileWrite } from "../schemas";
 import {
   type MentorApplication,
@@ -14,6 +15,20 @@ export async function getMentorApplicationStatus(): Promise<MentorStatusData> {
   const res = await apiClient.get(
     endpoints.mentor.status,
     MentorStatusResponseSchema,
+    { skipAuthRedirectOn403: true },
+  );
+  return res.response;
+}
+
+// ─── GET /register/?id= ───────────────────────────────────────────────────────
+// One of the user's own applications, any status — the edit/reapply prefill
+// source (GET /profile/ only serves APPROVED mentors).
+export async function getMentorApplicationById(
+  id: string,
+): Promise<MentorApplication> {
+  const res = await apiClient.get(
+    `${endpoints.mentor.register}?id=${encodeURIComponent(id)}`,
+    MentorApplicationResponseSchema,
     { skipAuthRedirectOn403: true },
   );
   return res.response;
@@ -61,7 +76,7 @@ export async function getMentorProfile(): Promise<MentorApplication> {
 // ─── PATCH /profile/ ──────────────────────────────────────────────────────────
 // Update approved mentor profile.
 export async function updateMentorProfile(
-  data: Partial<MentorProfileWrite>,
+  data: MentorProfilePatch,
 ): Promise<MentorApplication> {
   const res = await apiClient.patch(
     endpoints.mentor.profile,

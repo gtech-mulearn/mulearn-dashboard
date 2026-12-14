@@ -2,11 +2,12 @@
   "$schema": "https://unpkg.com/@changesets/config@3.1.4/schema.json",
   "changelog": [
     "@changesets/changelog-github",
-    { "repo": "awindsr/mulearn-dashboard" }
+    { "repo": "gtech-mulearn/mulearn-dashboard" }
   ],
   "commit": false,
   "access": "restricted",
   "baseBranch": "master",
   "updateInternalDependencies": "patch",
-  "ignore": []
+  "ignore": [],
+  "privatePackages": { "version": true, "tag": true }
 }

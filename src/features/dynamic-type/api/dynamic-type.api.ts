@@ -125,6 +125,7 @@ export async function updateDynamicRole(
 export async function deleteDynamicRole(id: string): Promise<void> {
   await apiClient.delete(
     endpoints.admin.dynamicType.deleteDynamicRole(id),
+    undefined,
     EmptyResponseSchema,
   );
 }
@@ -133,9 +134,14 @@ export async function deleteDynamicRole(id: string): Promise<void> {
 // Dynamic User-Type CRUD
 // ============================================
 
-/** Fetch all dynamic user-type mappings (nested by type). */
-export async function fetchDynamicUsers(): Promise<DynamicUsersGroup[]> {
-  const data = await apiClient.get(endpoints.admin.dynamicType.dynamicUsers);
+/** Fetch dynamic user-type mappings (nested by type), optionally filtered by type. */
+export async function fetchDynamicUsers(
+  type?: string,
+): Promise<DynamicUsersGroup[]> {
+  const url = type
+    ? `${endpoints.admin.dynamicType.dynamicUsers}?type=${encodeURIComponent(type)}`
+    : endpoints.admin.dynamicType.dynamicUsers;
+  const data = await apiClient.get(url);
   return extractAndValidate(data, z.array(DynamicUsersGroupSchema));
 }
 
@@ -163,10 +169,32 @@ export async function updateDynamicUser(
   );
 }
 
+/** Search users by name or muid for capability assignment. */
+export const CapabilityUserMatchSchema = z.object({
+  id: z.string().optional(),
+  muid: z.string(),
+  full_name: z.string(),
+  profile_pic: z.string().nullable().optional(),
+});
+
+export type CapabilityUserMatch = z.infer<typeof CapabilityUserMatchSchema>;
+
+export async function searchCapabilityUsers(
+  query: string,
+): Promise<CapabilityUserMatch[]> {
+  const trimmed = query.trim();
+  if (trimmed.length < 2) return [];
+  const raw = await apiClient.get(
+    `${endpoints.search.users}?search=${encodeURIComponent(trimmed)}&perPage=8`,
+  );
+  return extractAndValidate(raw, z.array(CapabilityUserMatchSchema));
+}
+
 /** Delete a dynamic user-type mapping. */
 export async function deleteDynamicUser(id: string): Promise<void> {
   await apiClient.delete(
     endpoints.admin.dynamicType.deleteDynamicUser(id),
+    undefined,
     EmptyResponseSchema,
   );
 }

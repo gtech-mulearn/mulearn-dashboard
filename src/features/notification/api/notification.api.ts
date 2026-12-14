@@ -1,26 +1,21 @@
 import { apiClient } from "@/api/client";
 import { endpoints } from "@/api/endpoints";
 import type {
+  ActivityLogPage,
+  ActivityLogQuery,
   AdminBroadcast,
   AdminBroadcastDispatchPayload,
   BroadcastCreatePayload,
   NotificationFeed,
-  NotificationListResponse,
   TargetOption,
 } from "../schemas";
 import {
+  ActivityLogApiResponseSchema,
   NotificationFeedApiResponseSchema,
   UnreadCountApiResponseSchema,
 } from "../schemas";
 
-export async function getUserNotifications(): Promise<NotificationListResponse> {
-  return apiClient.get<NotificationListResponse>(endpoints.notifications.list);
-}
-
-export async function deleteDirectNotification(id: string): Promise<void> {
-  await apiClient.delete(endpoints.notifications.deleteOne(id));
-}
-
+/** Clears every personal notification server-side (all pages). */
 export async function deleteAllDirectNotifications(): Promise<void> {
   await apiClient.delete(endpoints.notifications.deleteAll);
 }
@@ -174,4 +169,20 @@ export async function getTargetEventList(): Promise<TargetOption[]> {
     id: String(ev.id ?? ""),
     name: String(ev.title ?? ev.name ?? ev.id ?? ""),
   }));
+}
+
+// ─── Activity log (GET /api/v1/notification/activity-log/) ─────────────────────
+
+export async function getActivityLog(
+  q: ActivityLogQuery,
+): Promise<ActivityLogPage> {
+  const params = new URLSearchParams();
+  for (const [key, value] of Object.entries(q)) {
+    if (value !== undefined && value !== "") params.set(key, String(value));
+  }
+  const res = await apiClient.get(
+    `${endpoints.notifications.activityLog}?${params.toString()}`,
+    ActivityLogApiResponseSchema,
+  );
+  return res.response;
 }

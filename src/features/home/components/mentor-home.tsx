@@ -6,6 +6,7 @@ import {
   CalendarCheck2,
   Clock,
   Loader2,
+  ShieldOff,
   XCircle,
 } from "lucide-react";
 import Link from "next/link";
@@ -15,6 +16,7 @@ import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { QueryErrorState } from "@/components/ui/query-error-state";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import {
@@ -25,13 +27,16 @@ import {
   useAvailabilitySlots,
   useCreateAvailabilitySlots,
   useMentorOverview,
+  useMentorPersonalAnalytics,
 } from "@/features/mentor/hooks";
+import { isMentorDeactivatedError } from "@/features/mentor/lib/mentor-deactivated";
 import { MentorOnboardingForm } from "@/features/mentor/onboarding/components/mentor-onboarding-form";
 import {
   deriveOnboardingState,
   useMentorApplication,
-  useMentorProfile,
+  useMentorApplicationById,
 } from "@/features/mentor/onboarding/hooks/use-onboarding";
+import { mentorTierLabel } from "@/features/mentor/onboarding/lib/mentor-status";
 import type { MentorApplication } from "@/features/mentor/onboarding/schemas";
 import type { WeeklySchedule } from "@/features/mentor/types";
 import { useDashboardCalendar, useMentorSessions } from "../hooks";
@@ -56,6 +61,7 @@ export function MentorHome() {
     data: application,
     isLoading: appLoading,
     error: appError,
+    refetch: refetchStatus,
   } = useMentorApplication();
 
   // Read mentor prefill params forwarded from the registration flow via URL.
@@ -72,9 +78,35 @@ export function MentorHome() {
     appError as Error | null,
   );
 
-  const { data: mentorProfile, isLoading: profileLoading } = useMentorProfile(
+  // The application the status points at (pending one, else newest), fetched
+  // from GET register/?id= — GET profile/ 403s for pending/rejected users.
+  const needsExistingApplication =
     onboardingState === "rejected" ||
-      onboardingState === "pending_verification",
+    onboardingState === "pending_verification";
+  const {
+    data: existingApplication,
+    isLoading: applicationLoading,
+    isError: applicationIsError,
+    error: applicationError,
+    refetch: refetchApplication,
+  } = useMentorApplicationById(
+    needsExistingApplication ? application?.id : null,
+  );
+  // Edit/reapply forms only render from real application data: a failed load
+  // or a missing application id shows an error with Retry, never a blank form.
+  const applicationLoadError =
+    applicationIsError || !existingApplication ? (
+      <QueryErrorState
+        title="Couldn't load your application"
+        error={applicationError}
+        onRetry={() =>
+          void (application?.id ? refetchApplication() : refetchStatus())
+        }
+      />
+    ) : null;
+
+  const { data: personalAnalytics } = useMentorPersonalAnalytics(
+    onboardingState === "verified",
   );
 
   const {
@@ -117,7 +149,7 @@ export function MentorHome() {
     appLoading ||
     ((onboardingState === "rejected" ||
       onboardingState === "pending_verification") &&
-      profileLoading)
+      applicationLoading)
   ) {
     return (
       <div className="space-y-4">
@@ -158,7 +190,13 @@ export function MentorHome() {
             </p>
           </div>
         </div>
-        <MentorOnboardingForm existing={mentorProfile} isEdit isReapply />
+        {applicationLoadError ?? (
+          <MentorOnboardingForm
+            existing={existingApplication}
+            isEdit
+            isReapply
+          />
+        )}
       </div>
     );
   }
@@ -170,6 +208,31 @@ export function MentorHome() {
     overviewError instanceof Error &&
     "status" in overviewError &&
     (overviewError as { status: number }).status === 403;
+
+  // A deactivated mentor gets a specific 403; don't send them to setup.
+  if (
+    isMentorDeactivatedError(overviewError) ||
+    isMentorDeactivatedError(appError)
+  ) {
+    return (
+      <div className="mx-auto max-w-2xl py-8">
+        <div
+          role="alert"
+          className="flex items-start gap-3 rounded-xl border border-destructive/30 bg-destructive/10 px-4 py-3"
+        >
+          <ShieldOff className="mt-0.5 h-5 w-5 shrink-0 text-destructive" />
+          <div>
+            <p className="text-sm font-semibold text-destructive">
+              Your mentor account is deactivated. Contact an administrator.
+            </p>
+            <p className="mt-1 text-xs text-muted-foreground">
+              You can keep using muLearn as a learner in the meantime.
+            </p>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   if (is403) {
     return <MentorSetupPrompt />;
@@ -205,11 +268,7 @@ export function MentorHome() {
               <p>
                 Applying as{" "}
                 <span className="font-medium text-foreground">
-                  {application.mentor_tier === "IG_MENTOR"
-                    ? "IG Mentor"
-                    : application.mentor_tier === "COMPANY_MENTOR"
-                      ? "Company Mentor"
-                      : application.mentor_tier}
+                  {mentorTierLabel(application.mentor_tier)}
                 </span>
                 {application.organization ? (
                   <>
@@ -250,22 +309,24 @@ export function MentorHome() {
           </CardContent>
         </Card>
 
-        {isEditingApplication && (
-          <MentorOnboardingForm
-            existing={
-              {
-                ...(mentorProfile || {}),
-                id:
-                  mentorProfile?.id ??
-                  application?.id ??
-                  application?.mentor_id ??
-                  "",
-              } as MentorApplication
-            }
-            isEdit
-            isPendingEdit
-          />
-        )}
+        {isEditingApplication &&
+          (applicationLoadError ?? (
+            <MentorOnboardingForm
+              existing={
+                {
+                  ...(existingApplication || {}),
+                  // Edit the PENDING application, never an approved one.
+                  id:
+                    application?.pendingApplication?.id ??
+                    application?.id ??
+                    existingApplication?.id ??
+                    "",
+                } as MentorApplication
+              }
+              isEdit
+              isPendingEdit
+            />
+          ))}
       </div>
     );
   }
@@ -316,7 +377,9 @@ export function MentorHome() {
     {
       key: "volunteer_hours",
       label: "Hours Mentored",
-      value: mentorProfile?.hours ?? 0,
+      // Logged session time from the backend (hours, 2 dp). `profile.hours`
+      // is the mentor's weekly-availability range, not time mentored.
+      value: Math.round((personalAnalytics?.hours_contributed ?? 0) * 10) / 10,
       delta: 0,
       delta_type: "neutral" as const,
       period: "all_time",
@@ -376,6 +439,20 @@ export function MentorHome() {
         nextSession={nextSessionForHero}
         isVerified={isVerified}
       />
+
+      {application?.pendingApplication && (
+        <div
+          role="status"
+          className="flex items-start gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm text-amber-700 dark:text-amber-400"
+        >
+          <Clock className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+          <p>
+            Your {mentorTierLabel(application.pendingApplication.mentor_tier)}{" "}
+            request is pending review. Your current mentor access stays active
+            until it&apos;s decided.
+          </p>
+        </div>
+      )}
 
       <MentorStatCards
         statCards={statCards}

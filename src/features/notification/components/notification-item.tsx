@@ -1,14 +1,15 @@
 "use client";
 
-import { formatDistanceToNow } from "date-fns";
-import { Check, ExternalLink, Loader2, X } from "lucide-react";
+import { format, formatDistanceToNow } from "date-fns";
+import { Check, ExternalLink, X } from "lucide-react";
 import Link from "next/link";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Spinner } from "@/components/ui/spinner";
 import { cn } from "@/lib/utils";
-import {
-  isSafeRedirectUrl,
-  type NotificationItem as NotificationItemData,
-} from "../schemas";
+import { resolveNotificationHref } from "../lib/notification-href";
+import type { NotificationItem as NotificationItemData } from "../schemas";
 
 interface NotificationItemProps {
   item: NotificationItemData;
@@ -16,16 +17,8 @@ interface NotificationItemProps {
   isMarkingRead?: boolean;
   onDelete?: (id: string) => void;
   onMarkRead?: (id: string) => void;
-}
-
-/**
- * Only allow relative paths and HTTPS URLs.
- * Returns null for any other scheme (javascript:, data:, http://, etc.)
- * so the link is hidden rather than rendered with an unsafe href.
- */
-function sanitizeRedirectUrl(url: string | null | undefined): string | null {
-  if (!url) return null;
-  return isSafeRedirectUrl(url) ? url : null;
+  /** When set, the leading gutter shows a checkbox instead of the unread dot. */
+  selection?: { checked: boolean; onToggle: () => void };
 }
 
 export function NotificationItem({
@@ -34,96 +27,130 @@ export function NotificationItem({
   isMarkingRead,
   onDelete,
   onMarkRead,
+  selection,
 }: NotificationItemProps) {
   const isPending = isDeleting || isMarkingRead;
-  const safeUrl = sanitizeRedirectUrl(item.redirect_url);
-  const isExternal = safeUrl?.startsWith("https://") ?? false;
+  // Typed notifications link by entity; legacy ones by redirect_url (only
+  // relative or https, same-origin URLs kept in-app).
+  const link = resolveNotificationHref(
+    item,
+    typeof window === "undefined" ? "" : window.location.origin,
+  );
+  const isExternal = link?.external ?? false;
+  const createdAt = new Date(item.created_at);
+  const markRead = item.is_read ? undefined : onMarkRead;
 
   return (
     // Non-interactive container — avoids nested interactive elements (button > button/a).
-    // Mark-as-read is triggered by the ✓ icon button; the Link handles navigation.
     <div
       className={cn(
-        "relative flex flex-col gap-1 rounded-lg border border-border p-3 text-sm transition-all",
-        item.is_read ? "bg-card" : "bg-primary/5 border-primary/20",
-        isPending && "pointer-events-none opacity-50",
+        "group flex gap-3 px-4 py-3 transition-colors hover:bg-muted/50",
+        isPending && "pointer-events-none opacity-60",
       )}
+      aria-busy={isPending || undefined}
     >
-      {isPending && (
-        <div className="absolute inset-0 flex items-center justify-center rounded-lg">
-          <Loader2 className="h-4 w-4 animate-spin text-muted-foreground" />
-        </div>
-      )}
-
-      {/* Title row */}
-      <div className="flex items-start justify-between gap-2">
-        {/* Left: unread dot + title */}
-        <div className="flex min-w-0 items-center gap-1.5">
-          {!item.is_read && (
-            <span className="mt-0.5 h-2 w-2 shrink-0 rounded-full bg-primary" />
-          )}
-          <p className="truncate font-medium leading-snug">{item.title}</p>
-        </div>
-
-        {/* Right: action buttons */}
-        <div className="flex shrink-0 items-center gap-0.5">
-          {!item.is_read && onMarkRead && (
-            <Button
-              variant="ghost"
-              size="icon"
-              className="h-5 w-5 text-muted-foreground hover:text-primary"
-              onClick={() => onMarkRead(item.id)}
-              disabled={isPending}
-              aria-label="Mark as read"
-              title="Mark as read"
-            >
-              <Check className="h-3 w-3" />
-            </Button>
-          )}
-
-          {onDelete && (
-            <Button
-              variant="ghost"
-              size="icon"
-              className="h-5 w-5 text-muted-foreground hover:text-foreground"
-              onClick={() => onDelete(item.id)}
-              disabled={isPending}
-              aria-label="Delete notification"
-            >
-              <X className="h-3 w-3" />
-            </Button>
-          )}
-        </div>
+      {/* Leading gutter: fixed width keeps every title on the same column */}
+      <div className="flex h-5 w-4 shrink-0 items-center justify-center">
+        {selection ? (
+          <Checkbox
+            id={`select-notif-${item.id}`}
+            checked={selection.checked}
+            onCheckedChange={selection.onToggle}
+            aria-label={`Select: ${item.title}`}
+          />
+        ) : (
+          !item.is_read && (
+            <span className="size-2 rounded-full bg-brand-blue">
+              <span className="sr-only">Unread</span>
+            </span>
+          )
+        )}
       </div>
 
-      {/* Body */}
-      <p className="line-clamp-2 pl-3.5 text-xs leading-snug text-muted-foreground">
-        {item.description}
-      </p>
-
-      {/* Footer: timestamp + link */}
-      <div className="mt-1 flex items-center justify-between pl-3.5">
-        <span className="text-xs text-muted-foreground">
-          {formatDistanceToNow(new Date(item.created_at), { addSuffix: true })}
-        </span>
-
-        {safeUrl && (
-          <Link
-            href={safeUrl}
-            className="flex items-center gap-1 text-xs text-primary hover:underline"
-            target={isExternal ? "_blank" : undefined}
-            rel={isExternal ? "noopener noreferrer" : undefined}
-            onClick={() => {
-              // Mark as read when navigating via the link
-              if (!item.is_read && onMarkRead) {
-                onMarkRead(item.id);
-              }
-            }}
+      <div className="min-w-0 flex-1">
+        <div className="flex items-start gap-2">
+          <p
+            className={cn(
+              "min-w-0 flex-1 break-words text-sm text-foreground line-clamp-2",
+              item.is_read ? "font-medium" : "font-semibold",
+            )}
           >
-            View
-            <ExternalLink className="h-3 w-3" />
-          </Link>
+            {item.title}
+          </p>
+
+          {isPending ? (
+            <Spinner className="mt-0.5 shrink-0 text-muted-foreground" />
+          ) : (
+            (markRead || onDelete) && (
+              // Revealed on hover/focus where hover exists; always shown on touch.
+              <div className="-my-1.5 -mr-2 flex shrink-0 items-center transition-opacity sm:opacity-0 sm:group-hover:opacity-100 sm:group-focus-within:opacity-100">
+                {markRead && (
+                  <Button
+                    variant="ghost"
+                    size="icon-sm"
+                    className="text-muted-foreground hover:bg-muted hover:text-foreground"
+                    onClick={() => markRead(item.id)}
+                    aria-label="Mark as read"
+                    title="Mark as read"
+                  >
+                    <Check />
+                  </Button>
+                )}
+                {onDelete && (
+                  <Button
+                    variant="ghost"
+                    size="icon-sm"
+                    className="text-muted-foreground hover:bg-muted hover:text-foreground"
+                    onClick={() => onDelete(item.id)}
+                    aria-label="Delete notification"
+                    title="Delete"
+                  >
+                    <X />
+                  </Button>
+                )}
+              </div>
+            )
+          )}
+        </div>
+
+        {item.description && (
+          <p className="mt-0.5 break-words text-xs text-muted-foreground line-clamp-2">
+            {item.description}
+          </p>
         )}
+
+        <div className="mt-2 flex items-center gap-2">
+          <time
+            dateTime={item.created_at}
+            title={format(createdAt, "PPpp")}
+            className="text-xs text-muted-foreground"
+          >
+            {formatDistanceToNow(createdAt, { addSuffix: true })}
+          </time>
+          {item.source === "broadcast" && (
+            <Badge variant="purple">Announcement</Badge>
+          )}
+
+          {link && (
+            <Button
+              asChild
+              variant="link"
+              size="sm"
+              className="ml-auto h-auto gap-1 p-0 text-xs has-[>svg]:px-0"
+            >
+              <Link
+                href={link.href}
+                target={isExternal ? "_blank" : undefined}
+                rel={isExternal ? "noopener noreferrer" : undefined}
+                // Mark as read when navigating via the link
+                onClick={() => markRead?.(item.id)}
+              >
+                View
+                {isExternal && <ExternalLink className="size-3" />}
+              </Link>
+            </Button>
+          )}
+        </div>
       </div>
     </div>
   );

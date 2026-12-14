@@ -1,85 +1,15 @@
-import {
-  Briefcase,
-  CalendarCheck,
-  ChevronLeft,
-  ChevronRight,
-  ClipboardCheck,
-  GraduationCap,
-  type LucideIcon,
-  ShieldCheck,
-  UserCheck,
-} from "lucide-react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { hasAnyRole } from "@/lib/auth/permissions";
-import { ADMIN_ROLES, FELLOW_MANAGEMENT_ROLES } from "@/lib/auth/roles";
 import { requireAuth } from "@/lib/auth/server";
+import { VERIFICATION_ITEMS } from "@/lib/management-sections";
 
 export const metadata: Metadata = {
   title: "Verification Portal | Management",
   description: "Centralized panel for all pending approvals & verifications.",
 };
-
-interface VerificationItem {
-  title: string;
-  description: string;
-  href: string;
-  icon: LucideIcon;
-  iconBg: string;
-  roles: readonly string[];
-}
-
-const VERIFICATION_ITEMS: VerificationItem[] = [
-  {
-    title: "Role Verification",
-    description: "Verify and assign roles to users.",
-    href: "/dashboard/management/role-verification",
-    icon: ShieldCheck,
-    iconBg: "bg-warning/15 text-warning",
-    roles: FELLOW_MANAGEMENT_ROLES,
-  },
-  {
-    title: "Session Verification",
-    description: "Approve or reject mentor-submitted sessions.",
-    href: "/dashboard/management/session-verification",
-    icon: CalendarCheck,
-    iconBg: "bg-success/15 text-success",
-    roles: ADMIN_ROLES,
-  },
-  {
-    title: "Task Verification",
-    description: "Review, approve, and verify pending tasks.",
-    href: "/dashboard/management/tasks/task-verification",
-    icon: ClipboardCheck,
-    iconBg: "bg-brand-blue/15 text-brand-blue",
-    roles: ADMIN_ROLES,
-  },
-  {
-    title: "Organization Verification",
-    description: "Verify legitimacy of registered organizations.",
-    href: "/dashboard/management/organizations/verify",
-    icon: GraduationCap,
-    iconBg: "bg-brand-purple/15 text-brand-purple",
-    roles: FELLOW_MANAGEMENT_ROLES,
-  },
-  {
-    title: "Company Verification",
-    description: "Review and verify company registration requests.",
-    href: "/dashboard/management/manage-companies",
-    icon: Briefcase,
-    iconBg: "bg-destructive/15 text-destructive",
-    roles: ADMIN_ROLES,
-  },
-  {
-    title: "Mentor Verification",
-    description: "Review and verify mentor applications.",
-    href: "/dashboard/management/mentor-verification",
-    icon: UserCheck,
-    iconBg: "bg-slate-500/15 text-slate-600 dark:text-slate-400",
-    roles: ADMIN_ROLES,
-  },
-];
 
 export default async function VerificationPortalPage() {
   const user = await requireAuth();

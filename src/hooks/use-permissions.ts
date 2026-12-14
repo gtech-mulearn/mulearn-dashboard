@@ -14,7 +14,12 @@
 
 import { useMemo } from "react";
 import { useUserInfo } from "@/features/auth";
-import { hasAnyRole, hasPermission, type Permission } from "@/lib/auth";
+import {
+  ADMIN_ROLES,
+  hasAnyRole,
+  hasPermission,
+  type Permission,
+} from "@/lib/auth";
 
 // ─── Return Type ────────────────────────────────────────────
 
@@ -74,6 +79,15 @@ interface UsePermissionsReturn {
    * ```
    */
   hasRole: (allowedRoles: readonly string[]) => boolean;
+
+  /**
+   * Check whether the user holds a dynamic capability (from `dynamic_type`),
+   * or is an Admin when `allowAdmin` is true.
+   */
+  hasCapability: (
+    capability: string,
+    options?: { allowAdmin?: boolean },
+  ) => boolean;
 }
 
 // ─── Hook ───────────────────────────────────────────────────
@@ -115,6 +129,17 @@ export function usePermissions(): UsePermissionsReturn {
     };
   }, [user]);
 
+  const hasCapabilityFn = useMemo(() => {
+    return (
+      capability: string,
+      { allowAdmin = true }: { allowAdmin?: boolean } = {},
+    ): boolean => {
+      if (!user) return false;
+      if (allowAdmin && hasAnyRole(user.roles, ADMIN_ROLES)) return true;
+      return dynamicTypes.includes(capability);
+    };
+  }, [user, dynamicTypes]);
+
   return {
     roles,
     dynamicTypes,
@@ -124,5 +149,6 @@ export function usePermissions(): UsePermissionsReturn {
     canAny,
     canAll,
     hasRole: hasRoleFn,
+    hasCapability: hasCapabilityFn,
   };
 }

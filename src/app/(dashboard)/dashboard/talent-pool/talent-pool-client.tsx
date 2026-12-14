@@ -43,15 +43,15 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { fetchAchievements } from "@/features/achievements";
-import { downloadTalentPoolInsightsCSV } from "@/features/company-jobs/api";
-import { LearnerCard } from "@/features/company-jobs/components";
 import {
+  downloadTalentPoolInsightsCSV,
+  LearnerCard,
+  type LearnerDiscoveryParams,
   useLearnerDiscovery,
   useRemoveLearnerFromShortlist,
   useShortlistedLearners,
   useTalentPoolInsights,
-} from "@/features/company-jobs/hooks";
-import type { LearnerDiscoveryParams } from "@/features/company-jobs/types";
+} from "@/features/company-jobs";
 import { getInterestGroupsList } from "@/features/interest-groups/api/interest-groups.api";
 import { useDebounce } from "@/hooks/use-debounce";
 
@@ -121,7 +121,12 @@ function FiltersDropdown({ filters, onChange }: FiltersDropdownProps) {
   return (
     <DropdownMenu open={open} onOpenChange={setOpen}>
       <DropdownMenuTrigger asChild>
-        <Button variant="outline" size="sm" className="gap-2 h-9 text-sm">
+        <Button
+          variant="outline"
+          size="sm"
+          className="gap-2 h-9 text-sm"
+          data-tour-id="page:talent-pool:filters"
+        >
           <Filter className="h-3.5 w-3.5" />
           Filters
           {activeCount > 0 && (
@@ -268,11 +273,7 @@ function FiltersDropdown({ filters, onChange }: FiltersDropdownProps) {
                 <SelectItem value="loading" disabled className="text-xs">
                   Loading...
                 </SelectItem>
-              ) : interestGroups.length === 0 ? (
-                <SelectItem value="empty" disabled className="text-xs">
-                  No interest groups found
-                </SelectItem>
-              ) : (
+              ) : interestGroups.length === 0 ? null : (
                 <>
                   <SelectItem value="all" className="text-xs">
                     Any Interest Group
@@ -316,11 +317,7 @@ function FiltersDropdown({ filters, onChange }: FiltersDropdownProps) {
                 <SelectItem value="loading" disabled className="text-xs">
                   Loading...
                 </SelectItem>
-              ) : achievements.length === 0 ? (
-                <SelectItem value="empty" disabled className="text-xs">
-                  No achievements found
-                </SelectItem>
-              ) : (
+              ) : achievements.length === 0 ? null : (
                 <>
                   <SelectItem value="all" className="text-xs">
                     Any Achievement
@@ -683,7 +680,7 @@ export function TalentPoolPageClient() {
       </div>
 
       <Tabs defaultValue="discover" className="w-full">
-        <TabsList className="mb-4">
+        <TabsList className="mb-4" data-tour-id="page:talent-pool:tabs">
           <TabsTrigger value="discover">Discover</TabsTrigger>
           <TabsTrigger value="shortlisted" className="gap-1.5">
             Shortlisted
@@ -702,7 +699,10 @@ export function TalentPoolPageClient() {
           <div className="flex flex-col sm:flex-row sm:items-center gap-3 w-full">
             {/* Summary badge */}
             {!isLoading && !isError && (
-              <div className="flex h-9 shrink-0 items-center gap-2 rounded-xl border border-border bg-card px-4 text-sm">
+              <div
+                className="flex h-9 shrink-0 items-center gap-2 rounded-xl border border-border bg-card px-4 text-sm"
+                data-tour-id="page:talent-pool:count"
+              >
                 <Users className="h-4 w-4 text-primary" />
                 <span className="font-semibold text-foreground">
                   {total.toLocaleString()}
@@ -712,7 +712,10 @@ export function TalentPoolPageClient() {
             )}
 
             {/* Search */}
-            <div className="relative w-full sm:w-[300px]">
+            <div
+              className="relative w-full sm:w-[300px]"
+              data-tour-id="page:talent-pool:search"
+            >
               <Search className="absolute left-3 top-1/2 -translate-y-1/2 h-3.5 w-3.5 text-muted-foreground pointer-events-none" />
               <Input
                 id="talent-search"
@@ -802,7 +805,10 @@ export function TalentPoolPageClient() {
               </CardContent>
             </Card>
           ) : (
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
+            <div
+              className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4"
+              data-tour-id="page:talent-pool:results"
+            >
               {learners.map((learner) => (
                 <LearnerCard key={learner.id} learner={learner} />
               ))}

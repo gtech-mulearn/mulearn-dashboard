@@ -40,11 +40,12 @@ import {
   useOnboardIntern,
 } from "../hooks/use-manage-interns";
 import type { TBulkImportResponse } from "../types";
+import { getISTDateString } from "../utils/intern-helpers";
+import { useManageTeamOptions } from "./team-filter-select";
 
 interface OnboardDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
-  guildOptions: string[];
 }
 
 function getInitials(name: string): string {
@@ -54,15 +55,15 @@ function getInitials(name: string): string {
   return `${parts[0][0]}${parts[1][0]}`.toUpperCase();
 }
 
-export function OnboardDialog({
-  open,
-  onOpenChange,
-  guildOptions,
-}: OnboardDialogProps) {
+export function OnboardDialog({ open, onOpenChange }: OnboardDialogProps) {
+  const today = getISTDateString();
   const [mode, setMode] = useState<"single" | "bulk">("single");
   const [onboardUser, setOnboardUser] = useState<UserResult | null>(null);
-  const [onboardGuild, setOnboardGuild] = useState("");
-  const [onboardStatus, setOnboardStatus] = useState("ACTIVE");
+  const [teamId, setTeamId] = useState("");
+  const [joinDate, setJoinDate] = useState(today);
+  const [endDate, setEndDate] = useState("");
+  const { teams } = useManageTeamOptions();
+  const activeTeams = teams.filter((t) => t.is_active);
   const [popoverOpen, setPopoverOpen] = useState(false);
 
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
@@ -97,20 +98,15 @@ export function OnboardDialog({
   useEffect(() => {
     if (!open) {
       setOnboardUser(null);
-      setOnboardGuild("");
-      setOnboardStatus("ACTIVE");
+      setTeamId("");
+      setJoinDate(getISTDateString());
+      setEndDate("");
       clearResults();
       setSelectedFile(null);
       setImportResponse(null);
       setMode("single");
     }
   }, [open, clearResults]);
-
-  const statusColorClass: Record<string, string> = {
-    ACTIVE: "text-success",
-    AT_RISK: "text-warning",
-    INACTIVE: "text-muted-foreground",
-  };
 
   const handleSelectUser = (user: UserResult) => {
     setOnboardUser(user);
@@ -162,22 +158,30 @@ export function OnboardDialog({
     }
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = (e: React.SyntheticEvent) => {
     e.preventDefault();
     if (!onboardUser) {
       toast.error("Please select a user");
       return;
     }
-    if (!onboardGuild) {
-      toast.error("Please select a guild");
+    if (!teamId) {
+      toast.error("Please select a team");
+      return;
+    }
+    if (!joinDate || !endDate) {
+      toast.error("Join and end dates are required");
+      return;
+    }
+    if (endDate < joinDate) {
+      toast.error("End date can't be before the join date");
       return;
     }
     onboardMutation.mutate(
       {
-        mu_id: onboardUser.muid,
         user_id: onboardUser.id,
-        guild: onboardGuild,
-        status: onboardStatus,
+        team_id: teamId,
+        join_date: joinDate,
+        end_date: endDate,
       },
       {
         onSuccess: () => {
@@ -187,7 +191,7 @@ export function OnboardDialog({
     );
   };
 
-  const handleBulkSubmit = (e: React.FormEvent) => {
+  const handleBulkSubmit = (e: React.SyntheticEvent) => {
     e.preventDefault();
     if (!selectedFile) {
       toast.error("Please upload a file first.");
@@ -207,13 +211,13 @@ export function OnboardDialog({
         onOpenAutoFocus={(e) => e.preventDefault()}
       >
         <DialogHeader className="pr-8">
-          <DialogTitle className="text-xl font-black uppercase tracking-wider text-foreground">
+          <DialogTitle className="text-xl font-semibold text-foreground">
             Onboard Intern
           </DialogTitle>
           <DialogDescription className="text-xs text-muted-foreground">
             {mode === "single"
-              ? "Search for a user by MUID and assign their guild and base status. Leave state is handled from approved leave requests."
-              : "Upload an Excel spreadsheet containing MuID and guild to assign multiple users as interns at once."}
+              ? "Search for a user by MUID, pick their team and set the tenure (join date can't be in the past)."
+              : "Upload an Excel spreadsheet (muid, team, lead, join_date, end_date) to onboard multiple interns at once."}
           </DialogDescription>
         </DialogHeader>
 
@@ -226,7 +230,7 @@ export function OnboardDialog({
               setImportResponse(null);
               setSelectedFile(null);
             }}
-            className={`flex-1 py-2 text-[10px] font-black uppercase tracking-widest rounded-lg transition-all duration-200 ${
+            className={`flex-1 py-2 text-xs font-semibold rounded-lg transition-all duration-200 ${
               mode === "single"
                 ? "bg-brand-blue text-primary-foreground shadow-md"
                 : "text-muted-foreground hover:text-foreground"
@@ -241,7 +245,7 @@ export function OnboardDialog({
               setImportResponse(null);
               setSelectedFile(null);
             }}
-            className={`flex-1 py-2 text-[10px] font-black uppercase tracking-widest rounded-lg transition-all duration-200 ${
+            className={`flex-1 py-2 text-xs font-semibold rounded-lg transition-all duration-200 ${
               mode === "bulk"
                 ? "bg-brand-blue text-primary-foreground shadow-md"
                 : "text-muted-foreground hover:text-foreground"
@@ -258,7 +262,7 @@ export function OnboardDialog({
           >
             <div className="space-y-5 pt-2 my-2 pr-1 overflow-y-auto w-full min-w-0 flex-1">
               <div className="space-y-2">
-                <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">
+                <Label className="text-xs font-medium text-muted-foreground">
                   Select User<span className="text-destructive">*</span>
                 </Label>
                 {onboardUser ? (
@@ -268,7 +272,7 @@ export function OnboardDialog({
                         <AvatarImage
                           src={onboardUser.profile_pic ?? undefined}
                         />
-                        <AvatarFallback className="bg-brand-blue/20 text-base font-black text-brand-blue">
+                        <AvatarFallback className="bg-brand-blue/20 text-base font-semibold text-brand-blue">
                           {getInitials(onboardUser.full_name)}
                         </AvatarFallback>
                       </Avatar>
@@ -276,7 +280,7 @@ export function OnboardDialog({
                         <p className="text-base font-bold text-foreground truncate">
                           {onboardUser.full_name}
                         </p>
-                        <p className="text-[11px] font-bold text-muted-foreground uppercase tracking-wider truncate flex items-center gap-1.5 mt-0.5">
+                        <p className="text-xs font-medium text-muted-foreground truncate flex items-center gap-1.5 mt-0.5">
                           <span className="inline-block w-1.5 h-1.5 rounded-full bg-brand-blue/60" />
                           {onboardUser.muid}
                         </p>
@@ -365,67 +369,66 @@ export function OnboardDialog({
                 )}
               </div>
 
-              {/* Guild */}
+              {/* Team */}
               <div className="space-y-2">
-                <Label className="text-[10px] font-black uppercase tracking-[0.2em] text-muted-foreground">
-                  Guild
+                <Label className="text-xs font-medium text-muted-foreground">
+                  Team <span className="text-destructive">*</span>
                 </Label>
-                <Select value={onboardGuild} onValueChange={setOnboardGuild}>
-                  <SelectTrigger className="w-full h-10 font-bold uppercase text-xs border-border/40 bg-background/50 rounded-xl">
-                    <SelectValue placeholder="Select Guild" />
+                <Select value={teamId} onValueChange={setTeamId}>
+                  <SelectTrigger className="w-full h-10 font-medium text-xs border-border/40 bg-background/50 rounded-xl">
+                    <SelectValue placeholder="Select Team" />
                   </SelectTrigger>
                   <SelectContent
                     position="popper"
                     className="bg-card/95 backdrop-blur-xl border-border/60 rounded-xl"
                   >
-                    {guildOptions.map((g) => (
+                    {activeTeams.map((t) => (
                       <SelectItem
-                        key={g}
-                        value={g}
-                        className="font-bold uppercase text-xs text-foreground"
+                        key={t.id}
+                        value={t.id}
+                        className="text-xs text-foreground"
                       >
-                        {g}
+                        {t.name} ({t.code})
                       </SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
               </div>
 
-              {/* Initial Status */}
-              <div className="space-y-2">
-                <Label className="text-[10px] font-black uppercase tracking-[0.2em] text-muted-foreground">
-                  Initial Status
-                </Label>
-                <Select value={onboardStatus} onValueChange={setOnboardStatus}>
-                  <SelectTrigger
-                    className={`w-full h-10 font-bold uppercase text-xs border-border/40 bg-background/50 rounded-xl ${statusColorClass[onboardStatus] ?? ""}`}
+              {/* Tenure */}
+              <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-2">
+                  <Label
+                    htmlFor="onboard-join-date"
+                    className="text-xs font-medium text-muted-foreground"
                   >
-                    <SelectValue placeholder="Select Status" />
-                  </SelectTrigger>
-                  <SelectContent
-                    position="popper"
-                    className="bg-card/95 backdrop-blur-xl border-border/60 rounded-xl"
+                    Join Date <span className="text-destructive">*</span>
+                  </Label>
+                  <Input
+                    id="onboard-join-date"
+                    type="date"
+                    min={today}
+                    value={joinDate}
+                    onChange={(e) => setJoinDate(e.target.value)}
+                    className="h-10 rounded-xl"
+                  />
+                </div>
+                <div className="space-y-2">
+                  <Label
+                    htmlFor="onboard-end-date"
+                    className="text-xs font-medium text-muted-foreground"
                   >
-                    <SelectItem
-                      value="ACTIVE"
-                      className="font-bold uppercase text-xs text-success"
-                    >
-                      Active
-                    </SelectItem>
-                    <SelectItem
-                      value="AT_RISK"
-                      className="font-bold uppercase text-xs text-warning"
-                    >
-                      At Risk
-                    </SelectItem>
-                    <SelectItem
-                      value="INACTIVE"
-                      className="font-bold uppercase text-xs text-muted-foreground"
-                    >
-                      Inactive
-                    </SelectItem>
-                  </SelectContent>
-                </Select>
+                    End Date <span className="text-destructive">*</span>
+                  </Label>
+                  <Input
+                    id="onboard-end-date"
+                    type="date"
+                    min={joinDate || today}
+                    value={endDate}
+                    onChange={(e) => setEndDate(e.target.value)}
+                    className="h-10 rounded-xl"
+                  />
+                </div>
               </div>
             </div>
 
@@ -435,7 +438,7 @@ export function OnboardDialog({
                 variant="outline"
                 onClick={() => onOpenChange(false)}
                 disabled={onboardMutation.isPending}
-                className="gap-2 text-[10px] tracking-widest h-10 shadow-lg rounded-full"
+                className="gap-2 text-xs h-10 shadow-lg rounded-full"
               >
                 Cancel
               </Button>
@@ -443,7 +446,7 @@ export function OnboardDialog({
                 type="submit"
                 variant="default"
                 disabled={onboardMutation.isPending}
-                className="gap-2 text-[10px] tracking-widest h-10 shadow-lg rounded-full bg-brand-blue text-primary-foreground hover:bg-brand-blue/90"
+                className="gap-2 text-xs h-10 shadow-lg rounded-full bg-brand-blue text-primary-foreground hover:bg-brand-blue/90"
               >
                 {onboardMutation.isPending ? "Onboarding..." : "Onboard"}
               </Button>
@@ -461,9 +464,10 @@ export function OnboardDialog({
                   <p className="text-xs font-bold text-foreground">
                     Import Template
                   </p>
-                  <p className="text-[10px] text-muted-foreground mt-0.5 leading-normal">
-                    Download the template .xlsx file with required headers
-                    (`muid`, `guild`).
+                  <p className="text-xs text-muted-foreground mt-0.5 leading-normal">
+                    Download the template .xlsx with headers `muid`, `team`,
+                    `lead`, `join_date`, `end_date` (dates required for new
+                    interns).
                   </p>
                 </div>
                 <Button
@@ -471,7 +475,7 @@ export function OnboardDialog({
                   onClick={() => downloadTemplateMutation.mutate()}
                   disabled={downloadTemplateMutation.isPending}
                   variant="outline"
-                  className="h-9 px-3.5 text-[10px] tracking-widest font-black uppercase text-brand-blue border-brand-blue/20 hover:bg-brand-blue/10 rounded-xl"
+                  className="h-9 px-3.5 text-xs font-semibold text-brand-blue border-brand-blue/20 hover:bg-brand-blue/10 rounded-xl"
                 >
                   {downloadTemplateMutation.isPending ? (
                     <Spinner className="size-3.5 animate-spin mr-1.5" />
@@ -484,7 +488,7 @@ export function OnboardDialog({
 
               {/* Upload Zone / File Info / Results */}
               <div className="space-y-2">
-                <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">
+                <Label className="text-xs font-medium text-muted-foreground">
                   Upload Excel File (.xlsx)
                 </Label>
 
@@ -503,14 +507,14 @@ export function OnboardDialog({
 
                     {importResponse.failed_count > 0 && (
                       <div className="space-y-2">
-                        <p className="text-[10px] font-black uppercase tracking-widest text-destructive">
+                        <p className="text-xs font-semibold text-destructive">
                           Failed Rows ({importResponse.failed_count})
                         </p>
                         <div className="space-y-2 max-h-48 overflow-y-auto pr-1">
                           {importResponse.failed_rows.map((row) => (
                             <div
                               key={`${row.row}-${row.muid}`}
-                              className="flex items-start gap-2 p-2.5 bg-destructive/5 border border-destructive/10 rounded-xl text-[10px] transition-all duration-300"
+                              className="flex items-start gap-2 p-2.5 bg-destructive/5 border border-destructive/10 rounded-xl text-xs transition-all duration-300"
                             >
                               <AlertCircle className="size-3.5 text-destructive shrink-0 mt-0.5" />
                               <div className="min-w-0 flex-1">
@@ -534,7 +538,7 @@ export function OnboardDialog({
                         setImportResponse(null);
                         setSelectedFile(null);
                       }}
-                      className="text-[10px] font-black uppercase tracking-widest text-brand-blue hover:underline mt-1"
+                      className="text-xs font-semibold text-brand-blue hover:underline mt-1"
                     >
                       Import Another File
                     </button>
@@ -548,7 +552,7 @@ export function OnboardDialog({
                         <p className="text-xs font-bold text-foreground truncate">
                           {selectedFile.name}
                         </p>
-                        <p className="text-[9px] text-muted-foreground mt-0.5">
+                        <p className="text-xs text-muted-foreground mt-0.5">
                           {(selectedFile.size / 1024).toFixed(1)} KB
                         </p>
                       </div>
@@ -556,7 +560,7 @@ export function OnboardDialog({
                     <button
                       type="button"
                       onClick={() => setSelectedFile(null)}
-                      className="text-[10px] font-black uppercase tracking-widest text-destructive hover:underline"
+                      className="text-xs font-semibold text-destructive hover:underline"
                     >
                       Change File
                     </button>
@@ -586,7 +590,7 @@ export function OnboardDialog({
                       <p className="text-xs font-bold text-foreground">
                         Drag and drop your file here, or click to browse
                       </p>
-                      <p className="text-[10px] text-muted-foreground mt-0.5">
+                      <p className="text-xs text-muted-foreground mt-0.5">
                         Supports only .xlsx spreadsheet templates
                       </p>
                     </div>
@@ -601,7 +605,7 @@ export function OnboardDialog({
                 variant="outline"
                 onClick={() => onOpenChange(false)}
                 disabled={bulkImportMutation.isPending}
-                className="gap-2 text-[10px] tracking-widest h-10 shadow-lg rounded-full"
+                className="gap-2 text-xs h-10 shadow-lg rounded-full"
               >
                 {importResponse ? "Close" : "Cancel"}
               </Button>
@@ -610,7 +614,7 @@ export function OnboardDialog({
                   type="submit"
                   variant="default"
                   disabled={bulkImportMutation.isPending || !selectedFile}
-                  className="gap-2 text-[10px] tracking-widest h-10 shadow-lg rounded-full bg-brand-blue text-primary-foreground hover:bg-brand-blue/90"
+                  className="gap-2 text-xs h-10 shadow-lg rounded-full bg-brand-blue text-primary-foreground hover:bg-brand-blue/90"
                 >
                   {bulkImportMutation.isPending ? (
                     <>

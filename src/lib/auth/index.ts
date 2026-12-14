@@ -11,6 +11,8 @@
  * Import server utilities directly: `import { requireRole } from "@/lib/auth/server"`
  */
 
+// Capabilities (user-based dynamic access)
+export { CAPABILITIES, type Capability } from "./capabilities";
 // Permissions
 export {
   getRolesForPermission,

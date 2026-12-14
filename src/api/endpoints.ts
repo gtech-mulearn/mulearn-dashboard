@@ -107,7 +107,7 @@ export const endpoints = {
     districts: "/api/v1/register/district/list/",
     /** POST - List of colleges in district */
     collegesInDistrict: "/api/v1/register/college/list/",
-    /** GET - List of schools */
+    /** POST - List of schools in district (requires district) */
     schools: "/api/v1/register/schools/list/",
   },
 
@@ -133,10 +133,10 @@ export const endpoints = {
       `/api/v1/dashboard/company/profile/public/${slug}/jobs/`,
     /** POST - Invite a platform user as co-admin */
     adminLink: "/api/v1/dashboard/company/admin-link/",
-    /** POST - Accept or reject co-admin invitation */
+    /** POST - Invitee accepts or declines a co-admin invitation */
     adminLinkRespond: (linkId: string) =>
       `/api/v1/dashboard/company/admin-link/${linkId}/respond/`,
-    /** DELETE - Owner removes an invited/accepted co-admin */
+    /** DELETE - Owner revokes an accepted co-admin (pending invites can't be cancelled) */
     adminLinkRemove: (linkId: string) =>
       `/api/v1/dashboard/company/admin-link/${linkId}/`,
     /** DELETE - Co-admin voluntarily leaves the company */
@@ -144,8 +144,8 @@ export const endpoints = {
       `/api/v1/dashboard/company/admin-link/${linkId}/leave/`,
     /** GET - List all co-admins and invitations */
     adminLinkList: "/api/v1/dashboard/company/admin-link/list/",
-    /** GET - User's company status & pending invitations */
-    userStatus: "/api/v1/dashboard/company/user-status/",
+    /** GET - The caller's pending co-admin invitations (BE-1) */
+    adminLinkInvitations: "/api/v1/dashboard/company/admin-link/invitations/",
     /** POST - Company owner self-deactivation */
     deactivateSelf: "/api/v1/dashboard/company/deactivate/",
     /** POST - Platform admin deactivates a company */
@@ -264,9 +264,12 @@ export const endpoints = {
     collaborationsDiscover:
       "/api/v1/dashboard/company/collaborations/discover/",
     /** POST - Respond to collaboration invitation */
+    /** GET - Collaboration invites for the caller's campus/IGs (BE-9) */
+    collaborationsIncoming:
+      "/api/v1/dashboard/company/collaborations/incoming/",
     collaborationRespond: (id: string) =>
       `/api/v1/dashboard/company/collaborations/${id}/respond/`,
-    /** DELETE - Cancel or close collaboration */
+    /** DELETE - Withdraw an open or pending collaboration */
     collaborationDetail: (id: string) =>
       `/api/v1/dashboard/company/collaborations/${id}/`,
 
@@ -275,6 +278,8 @@ export const endpoints = {
     igSponsorship: (igId: string) =>
       `/api/v1/dashboard/company/ig-sponsorship/${igId}/`,
     /** PATCH - Admin review IG sponsorship proposal */
+    /** GET - Admin queue of pending IG sponsorship requests (BE-3) */
+    igSponsorshipPending: "/api/v1/dashboard/company/ig-sponsorship/pending/",
     igSponsorshipReview: (igId: string) =>
       `/api/v1/dashboard/company/ig-sponsorship/${igId}/review/`,
     /** GET - Sponsor performance metrics for sponsored IG */
@@ -357,6 +362,8 @@ export const endpoints = {
     /** POST - Deactivate a mentor by user_mentor_id (Admin) */
     adminDeactivate: (userMentorId: string) =>
       `/api/v1/dashboard/mentor/admin/deactivate/${userMentorId}/`,
+    /** GET - Deactivated mentors, UserMentor rows (Admin, BE-5) */
+    adminDeactivated: "/api/v1/dashboard/mentor/admin/deactivated/",
     /** POST - Reactivate a mentor by user_mentor_id (Admin) */
     adminReactivate: (userMentorId: string) =>
       `/api/v1/dashboard/mentor/admin/reactivate/${userMentorId}/`,
@@ -378,6 +385,13 @@ export const endpoints = {
     // ── §21 Company Affiliation Change ───────────────────────────────────────
     /** POST - Request a company affiliation change (pending admin approval) */
     changeCompany: "/api/v1/dashboard/mentor/change-company/",
+    /**
+     * GET/PATCH - Preferred IGs of one of the caller's APPROVED applications.
+     * PATCH creates a PENDING change request for the tier's verifier; the
+     * current IGs stay active until it is approved.
+     */
+    preferredIgs: (applicationId: string) =>
+      `/api/v1/dashboard/mentor/${applicationId}/preferred-igs/`,
 
     // ── §22 Sessions ─────────────────────────────────────────────────────────
     /** POST - Create a mentorship session */
@@ -697,6 +711,13 @@ export const endpoints = {
     /** DELETE - Delete a specific social link record (requires bearer token) */
     socialLinkDetail: (linkId: string) =>
       `/api/v1/dashboard/campus/social-links/${linkId}/`,
+
+    // --- Organization Link Verification ---
+    /** GET - Paginated list of unverified organization link users (Admin / Campus Lead) */
+    unverifiedOrgLinks: "/api/v1/dashboard/user/unverified-org-links/",
+    /** PATCH - Update verification status of a specific organization link */
+    updateOrgLinkVerification: (linkId: string) =>
+      `/api/v1/dashboard/user/unverified-org-links/${linkId}/`,
   },
 
   // ============================================
@@ -994,13 +1015,15 @@ export const endpoints = {
   },
 
   // ============================================
-  // Utility Endpoints
+  // Skill Endpoints
   // ============================================
-  utils: {
-    /** GET - QuickChart QR Code generator */
-    qrCode: (text: string) =>
-      `https://quickchart.io/qr?text=${encodeURIComponent(text)}&centerImageUrl=https://avatars.githubusercontent.com/u/98015594?s=88&v=4`,
+  skills: {
+    /** GET - Paginated skill list (query: search, perPage, pageIndex, sortBy, isAsc, activeOnly) → { skills, pagination } */
+    list: "/api/v1/dashboard/skill/",
+    /** POST - Create skill (admin only). Body: { name, code, description?, icon?, is_active? } */
+    create: "/api/v1/dashboard/skill/create/",
   },
+
   // ============================================
   // URL Shortener Endpoints
   // ============================================
@@ -1023,6 +1046,8 @@ export const endpoints = {
   admin: {
     features: {
       gritMeter: "/api/v1/dashboard/feature/grit-meter/",
+      /** GET / POST (Admin) - Mobile app minimum + latest version per platform */
+      appVersion: "/api/v1/dashboard/feature/app-version/",
     },
     errorLog: {
       /** GET - List all error log entries */
@@ -1454,13 +1479,12 @@ export const endpoints = {
       `/api/v1/dashboard/intern/timesheets/${id}/`,
     timesheetToday: "/api/v1/dashboard/intern/timesheets/today/",
     timesheetHistory: "/api/v1/dashboard/intern/timesheets/history/",
-    timesheetSummary: "/api/v1/dashboard/intern/timesheets/summary/",
-    reviews: "/api/v1/dashboard/intern/reviews/",
-    reviewsPrefill: "/api/v1/dashboard/intern/reviews/prefill/",
-    reviewDetail: (id: string) => `/api/v1/dashboard/intern/reviews/${id}/`,
-    reviewCurrent: "/api/v1/dashboard/intern/reviews/current/",
-    reviewHistory: "/api/v1/dashboard/intern/reviews/history/",
-    tasksCategories: "/api/v1/dashboard/intern/tasks/categories/",
+    monthlyReviews: "/api/v1/dashboard/intern/monthly-reviews/",
+    monthlyReviewsPrefill: "/api/v1/dashboard/intern/monthly-reviews/prefill/",
+    monthlyReviewDetail: (id: string) =>
+      `/api/v1/dashboard/intern/monthly-reviews/${id}/`,
+    monthlyReviewCurrent: "/api/v1/dashboard/intern/monthly-reviews/current/",
+    monthlyReviewHistory: "/api/v1/dashboard/intern/monthly-reviews/history/",
     tasksMine: "/api/v1/dashboard/intern/tasks/mine/",
     taskDetail: (id: string) => `/api/v1/dashboard/intern/tasks/${id}/detail/`,
     taskSubmit: (id: string) => `/api/v1/dashboard/intern/tasks/${id}/`,
@@ -1470,14 +1494,21 @@ export const endpoints = {
     leaveBalance: "/api/v1/dashboard/intern/leave/balance/",
     leaderboard: "/api/v1/dashboard/intern/leaderboard/",
     leaderboardMe: "/api/v1/dashboard/intern/leaderboard/me/",
-    guilds: "/api/v1/dashboard/intern/guilds/",
-    minutes: "/api/v1/dashboard/intern/minutes/",
-    minuteDetail: (id: string) => `/api/v1/dashboard/intern/minutes/${id}/`,
+    /** GET - Active teams `{id,name,code}` for dropdowns (Intern, Admin) */
+    teams: "/api/v1/dashboard/intern/teams/",
+    /** GET - Caller's team + members (paginated) */
+    teamMembers: "/api/v1/dashboard/intern/team/members/",
   },
   manageInterns: {
     interns: "/api/v1/dashboard/manage-interns/interns/",
-    internDetail: (id: string) =>
-      `/api/v1/dashboard/manage-interns/interns/${id}/`,
+    /** GET / PATCH / DELETE by user id */
+    internDetail: (userId: string) =>
+      `/api/v1/dashboard/manage-interns/interns/${userId}/`,
+    reassign: "/api/v1/dashboard/manage-interns/interns/reassign/",
+    teams: "/api/v1/dashboard/manage-interns/teams/",
+    teamDetail: (id: string) => `/api/v1/dashboard/manage-interns/teams/${id}/`,
+    teamActivate: (id: string) =>
+      `/api/v1/dashboard/manage-interns/teams/${id}/activate/`,
     status: "/api/v1/dashboard/manage-interns/status/",
     export: "/api/v1/dashboard/manage-interns/interns/export/",
     tasks: "/api/v1/dashboard/manage-interns/tasks/",
@@ -1492,12 +1523,20 @@ export const endpoints = {
     leaveReview: (id: string) =>
       `/api/v1/dashboard/manage-interns/leave/${id}/review/`,
     timesheetsReview: "/api/v1/dashboard/manage-interns/reviews/timesheets/",
-    timesheetReviewDetail: (id: string) =>
+    /** PATCH - Save a review note `{ review_note }` */
+    timesheetReview: (id: string) =>
       `/api/v1/dashboard/manage-interns/reviews/timesheets/${id}/review/`,
-    reviews: "/api/v1/dashboard/manage-interns/reviews/",
-    weeklyReviewDetail: (id: string) =>
-      `/api/v1/dashboard/manage-interns/reviews/reviews/${id}/review/`,
-    minutes: "/api/v1/dashboard/intern/minutes/",
+    missingTimesheets:
+      "/api/v1/dashboard/manage-interns/reviews/timesheets/missing/",
+    missingTimesheetsExport:
+      "/api/v1/dashboard/manage-interns/reviews/timesheets/missing/export/",
+    missingMonthlyReviews:
+      "/api/v1/dashboard/manage-interns/reviews/monthly/missing/",
+    missingMonthlyReviewsExport:
+      "/api/v1/dashboard/manage-interns/reviews/monthly/missing/export/",
+    monthlyReviews: "/api/v1/dashboard/manage-interns/reviews/monthly/",
+    monthlyReviewDetail: (id: string) =>
+      `/api/v1/dashboard/manage-interns/reviews/monthly/${id}/review/`,
     importTemplate: "/api/v1/dashboard/manage-interns/interns/import/template/",
     bulkImport: "/api/v1/dashboard/manage-interns/interns/import/",
   },
@@ -1572,13 +1611,26 @@ export const endpoints = {
   // ============================================
   // Notifications
   // ============================================
+  /** Mobile push notifications (backend docs/push-notifications.md). Admins. */
+  push: {
+    /** GET / PATCH - kill switch, caps, rate, rules, per-type push switches */
+    adminConfig: "/api/v1/push/admin/config/",
+    /** GET list / POST create (draft or scheduled) */
+    adminCampaigns: "/api/v1/push/admin/campaigns/",
+    /** POST - send now | cancel */
+    adminCampaignAction: (id: string, action: "send" | "cancel") =>
+      `/api/v1/push/admin/campaigns/${id}/${action}/`,
+    /** POST - push to the admin's own devices */
+    adminTest: "/api/v1/push/admin/test/",
+    /** GET - sent / skipped / opened by source and rule */
+    adminStats: "/api/v1/push/admin/stats/",
+    /** GET ?type=&search= - audience options for capability-granted push users */
+    adminAudienceOptions: "/api/v1/push/admin/audience-options/",
+  },
   notifications: {
-    // ── Legacy (kept for admin management UI) ───────────────────────────────
-    /** GET - List direct + broadcast notifications for authenticated user */
-    list: "/api/v1/notification/list/",
-    /** DELETE - Delete a single direct notification */
-    deleteOne: (id: string) => `/api/v1/notification/delete/id/${id}/`,
-    /** DELETE - Delete all direct notifications for authenticated user */
+    /** GET - Activity log of announcement and push changes (Admin, Fellow, Associate) */
+    activityLog: "/api/v1/notification/activity-log/",
+    /** DELETE - Delete all personal notifications for the authenticated user */
     deleteAll: "/api/v1/notification/delete/all/",
 
     // ── New unified feed API ─────────────────────────────────────────────────
@@ -1646,6 +1698,91 @@ export const endpoints = {
     /** POST - Approve or reject an unverified org */
     verification: (uorgId: string) =>
       `/api/v1/dashboard/organisation/verify/${uorgId}/`,
+  },
+
+  // ============================================
+  // Problem Statements
+  // Base: /api/v1/dashboard/problem-statements/
+  // All paths relative to /api/v1/dashboard/problem-statements/
+  // Roles: Learner (no prefix) | Company (company/) | Admin (admin/)
+  // ============================================
+  problemStatements: {
+    // ── §1 Learner / Public ──────────────────────────────────────
+    /** GET - Paginated feed of Published statements (🌐 Public, optional auth for my_interaction) */
+    feed: "/api/v1/dashboard/problem-statements/",
+    /** GET - Single statement by UUID (🌐 Public; Draft/Unpublished returns 404 to learners) */
+    detail: (id: string) => `/api/v1/dashboard/problem-statements/${id}/`,
+    /** GET - Learner's current interaction ({ status, created_at, updated_at }); null if none */
+    interaction: (id: string) =>
+      `/api/v1/dashboard/problem-statements/${id}/interaction/`,
+    /** PUT - Add / change interaction ({ status: "Trying" }) */
+    interactionPut: (id: string) =>
+      `/api/v1/dashboard/problem-statements/${id}/interaction/`,
+    /** DELETE - Remove own interaction (still allowed after deadline) */
+    interactionDelete: (id: string) =>
+      `/api/v1/dashboard/problem-statements/${id}/interaction/`,
+    /** GET - Interaction counts object ({ "Trying": N, "Submitted": M }) */
+    interactionCounts: (id: string) =>
+      `/api/v1/dashboard/problem-statements/${id}/interaction/counts/`,
+    /** PUT - Submit or replace solution link ({ submission_url: "https://..." }) */
+    submissionPut: (id: string) =>
+      `/api/v1/dashboard/problem-statements/${id}/submission/`,
+    /** DELETE - Withdraw submission (clears link and reverts status to Trying) */
+    submissionDelete: (id: string) =>
+      `/api/v1/dashboard/problem-statements/${id}/submission/`,
+
+    // ── §2 Company Endpoints (company/) ─────────────────────────
+    // Requires Company role + verified company. Only own company's statements.
+    /** GET - Paginated list of company's own statements */
+    companyList: "/api/v1/dashboard/problem-statements/company/",
+    /** POST - Create a new problem statement (always created as Draft) */
+    companyCreate: "/api/v1/dashboard/problem-statements/company/",
+    /** GET - Single statement detail (own company only; another company's returns 404) */
+    companyDetail: (id: string) =>
+      `/api/v1/dashboard/problem-statements/company/${id}/`,
+    /** PATCH - Partial update (same fields as create; works in any status) */
+    companyUpdate: (id: string) =>
+      `/api/v1/dashboard/problem-statements/company/${id}/`,
+    /** DELETE - Permanently delete statement and all its interactions (confirm first) */
+    companyDelete: (id: string) =>
+      `/api/v1/dashboard/problem-statements/company/${id}/`,
+    /** POST - Transition to Published; 409 if already published or deadline passed */
+    companyPublish: (id: string) =>
+      `/api/v1/dashboard/problem-statements/company/${id}/publish/`,
+    /** POST - Transition to Unpublished; 409 if not currently Published */
+    companyUnpublish: (id: string) =>
+      `/api/v1/dashboard/problem-statements/company/${id}/unpublish/`,
+    /** GET - Counts + paginated list of learners trying this statement */
+    companyInteractions: (id: string) =>
+      `/api/v1/dashboard/problem-statements/company/${id}/interactions/`,
+
+    // ── §3 Admin Endpoints (admin/) ──────────────────────────────
+    // Requires Admins role. Can act on any statement in any status.
+    /** GET - All statements across all companies (extra filter: company_id) */
+    adminList: "/api/v1/dashboard/problem-statements/admin/",
+    /** POST - Create statement for any company (body must include company_id) */
+    adminCreate: "/api/v1/dashboard/problem-statements/admin/",
+    /** GET - Any single statement detail */
+    adminDetail: (id: string) =>
+      `/api/v1/dashboard/problem-statements/admin/${id}/`,
+    /** PATCH - Update any statement (company cannot be changed) */
+    adminUpdate: (id: string) =>
+      `/api/v1/dashboard/problem-statements/admin/${id}/`,
+    /** DELETE - Delete any statement (with its interactions) */
+    adminDelete: (id: string) =>
+      `/api/v1/dashboard/problem-statements/admin/${id}/`,
+    /** POST - Publish any statement */
+    adminPublish: (id: string) =>
+      `/api/v1/dashboard/problem-statements/admin/${id}/publish/`,
+    /** POST - Unpublish any statement */
+    adminUnpublish: (id: string) =>
+      `/api/v1/dashboard/problem-statements/admin/${id}/unpublish/`,
+    /** GET - Counts + list of learners trying a statement */
+    adminInteractions: (id: string) =>
+      `/api/v1/dashboard/problem-statements/admin/${id}/interactions/`,
+    /** DELETE - Remove a specific user's interaction (404 if it does not exist) */
+    adminDeleteInteraction: (id: string, userId: string) =>
+      `/api/v1/dashboard/problem-statements/admin/${id}/interactions/${userId}/`,
   },
 } as const;
 

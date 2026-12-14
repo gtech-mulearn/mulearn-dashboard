@@ -28,7 +28,11 @@ export {
   validateRegistrationData,
   verifyResetToken,
 } from "./api";
-export type { CompanyDetailsValues, Role } from "./components";
+export type {
+  CompanyDetailsValues,
+  LearnerOrgType,
+  Role,
+} from "./components";
 // Components
 export {
   ForgotPasswordForm,
@@ -39,7 +43,6 @@ export {
   RegisterRoleSelection,
   ResetPasswordForm,
 } from "./components";
-
 // Hooks (primary way to use the feature)
 export {
   authKeys,
@@ -58,6 +61,8 @@ export {
   useUserProfile,
   useVerifyResetToken,
 } from "./hooks";
+// Helpers
+export { buildCompanySignupPayload } from "./lib/company-signup-payload";
 export type {
   CompanyOnboardingStatus,
   CompanySignupRequest,
@@ -75,6 +80,7 @@ export type {
   LoginRequest,
   LoginResponse,
   LoginResponseData,
+  PreferredMentorTier,
   ReferralData,
   RefreshTokenRequest,
   RefreshTokenResponse,

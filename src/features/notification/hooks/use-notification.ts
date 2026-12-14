@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  keepPreviousData,
   useInfiniteQuery,
   useMutation,
   useQuery,
@@ -8,14 +9,15 @@ import {
 } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { getApiResponseError } from "@/hooks/use-get-error";
+import { authStore } from "@/lib/auth";
 import {
   createBroadcast,
   deleteAllBroadcasts,
   deleteAllDirectNotifications,
   deleteBroadcast,
-  deleteDirectNotification,
   deleteNotification,
   dispatchAdminBroadcast,
+  getActivityLog,
   getAllBroadcasts,
   getNotificationFeed,
   getTargetCampusIGChapters,
@@ -23,13 +25,13 @@ import {
   getTargetEventList,
   getTargetIGList,
   getUnreadCount,
-  getUserNotifications,
   markAllNotificationsRead,
   markManyNotificationsRead,
   markNotificationRead,
   updateBroadcast,
 } from "../api";
 import type {
+  ActivityLogQuery,
   AdminBroadcastDispatchPayload,
   BroadcastCreatePayload,
   TargetType,
@@ -37,6 +39,16 @@ import type {
 import { notificationKeys } from "./query-keys";
 
 const REFETCH_INTERVAL = 60 * 1000;
+
+/**
+ * Notifications belong to a signed-in user. Without a session the API answers
+ * 401, which `apiClient` turns into a redirect to /login — so these queries
+ * must never run for visitors on public pages. Same session signal as
+ * `useUserInfo`.
+ */
+function hasSession() {
+  return typeof window !== "undefined" && authStore.isAuthenticated();
+}
 
 // ─── New unified feed hooks ───────────────────────────────────────────────────
 
@@ -50,7 +62,7 @@ export function useNotificationFeed(enabled = true, pageSize = 20) {
       const hasMore = lastPage.page * lastPage.page_size < lastPage.count;
       return hasMore ? lastPage.page + 1 : undefined;
     },
-    enabled,
+    enabled: enabled && hasSession(),
     staleTime: 30 * 1000,
     refetchInterval: REFETCH_INTERVAL,
     refetchIntervalInBackground: false,
@@ -61,6 +73,7 @@ export function useUnreadCount() {
   return useQuery({
     queryKey: notificationKeys.unreadCount(),
     queryFn: getUnreadCount,
+    enabled: hasSession(),
     refetchInterval: REFETCH_INTERVAL,
     refetchIntervalInBackground: false,
     staleTime: 30 * 1000,
@@ -168,7 +181,7 @@ export function useDeleteAllPersonalNotifications() {
     onError: (error) => {
       toast.error(
         getApiResponseError(error, {
-          fallback: "Failed to clear notifications",
+          fallback: "Failed to clear personal notifications",
         }),
       );
     },
@@ -192,58 +205,15 @@ export function useDispatchAdminBroadcast() {
       queryClient.invalidateQueries({
         queryKey: notificationKeys.unreadCount(),
       });
-      toast.success("Broadcast dispatched successfully.");
+      queryClient.invalidateQueries({
+        queryKey: notificationKeys.activityLogAll(),
+      });
+      toast.success("Announcement sent successfully.");
     },
     onError: (error) => {
       toast.error(
         getApiResponseError(error, {
-          fallback: "Failed to dispatch broadcast",
-        }),
-      );
-    },
-  });
-}
-
-// ─── Legacy admin management hooks ───────────────────────────────────────────
-
-export function useNotifications() {
-  return useQuery({
-    queryKey: notificationKeys.list(),
-    queryFn: getUserNotifications,
-    refetchInterval: REFETCH_INTERVAL,
-    refetchIntervalInBackground: false,
-  });
-}
-
-export function useDeleteDirectNotification() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: (id: string) => deleteDirectNotification(id),
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: notificationKeys.list() });
-    },
-    onError: (error) => {
-      toast.error(
-        getApiResponseError(error, {
-          fallback: "Failed to delete notification",
-        }),
-      );
-    },
-  });
-}
-
-export function useDeleteAllDirectNotifications() {
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: deleteAllDirectNotifications,
-    onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: notificationKeys.list() });
-      toast.success("All notifications cleared");
-    },
-    onError: (error) => {
-      toast.error(
-        getApiResponseError(error, {
-          fallback: "Failed to clear notifications",
+          fallback: "Failed to send announcement",
         }),
       );
     },
@@ -265,11 +235,16 @@ export function useCreateBroadcast() {
       queryClient.invalidateQueries({
         queryKey: notificationKeys.adminBroadcasts(),
       });
-      toast.success("Broadcast created");
+      queryClient.invalidateQueries({
+        queryKey: notificationKeys.activityLogAll(),
+      });
+      toast.success("Announcement created");
     },
     onError: (error) => {
       toast.error(
-        getApiResponseError(error, { fallback: "Failed to create broadcast" }),
+        getApiResponseError(error, {
+          fallback: "Failed to create announcement",
+        }),
       );
     },
   });
@@ -289,11 +264,16 @@ export function useUpdateBroadcast() {
       queryClient.invalidateQueries({
         queryKey: notificationKeys.adminBroadcasts(),
       });
-      toast.success("Broadcast updated");
+      queryClient.invalidateQueries({
+        queryKey: notificationKeys.activityLogAll(),
+      });
+      toast.success("Announcement updated");
     },
     onError: (error) => {
       toast.error(
-        getApiResponseError(error, { fallback: "Failed to update broadcast" }),
+        getApiResponseError(error, {
+          fallback: "Failed to update announcement",
+        }),
       );
     },
   });
@@ -307,11 +287,16 @@ export function useDeleteBroadcast() {
       queryClient.invalidateQueries({
         queryKey: notificationKeys.adminBroadcasts(),
       });
-      toast.success("Broadcast deleted");
+      queryClient.invalidateQueries({
+        queryKey: notificationKeys.activityLogAll(),
+      });
+      toast.success("Announcement deleted");
     },
     onError: (error) => {
       toast.error(
-        getApiResponseError(error, { fallback: "Failed to delete broadcast" }),
+        getApiResponseError(error, {
+          fallback: "Failed to delete announcement",
+        }),
       );
     },
   });
@@ -325,11 +310,16 @@ export function useDeleteAllBroadcasts() {
       queryClient.invalidateQueries({
         queryKey: notificationKeys.adminBroadcasts(),
       });
-      toast.success("All broadcasts deleted");
+      queryClient.invalidateQueries({
+        queryKey: notificationKeys.activityLogAll(),
+      });
+      toast.success("All announcements deleted");
     },
     onError: (error) => {
       toast.error(
-        getApiResponseError(error, { fallback: "Failed to delete broadcasts" }),
+        getApiResponseError(error, {
+          fallback: "Failed to delete announcements",
+        }),
       );
     },
   });
@@ -354,5 +344,13 @@ export function useTargetOptions(targetType: TargetType | undefined) {
     },
     enabled: !!targetType && targetType !== "global",
     staleTime: 5 * 60 * 1000,
+  });
+}
+
+export function useActivityLog(q: ActivityLogQuery) {
+  return useQuery({
+    queryKey: notificationKeys.activityLog(q),
+    queryFn: () => getActivityLog(q),
+    placeholderData: keepPreviousData,
   });
 }

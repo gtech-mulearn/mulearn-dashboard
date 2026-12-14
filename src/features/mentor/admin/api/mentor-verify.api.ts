@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { apiClient } from "@/api/client";
 import { endpoints } from "@/api/endpoints";
 import type {
@@ -7,6 +8,7 @@ import type {
 } from "../schemas";
 import {
   GenericResponseSchema,
+  MentorDetailResponseSchema,
   MentorListResponseSchema,
   MentorRosterResponseSchema,
 } from "../schemas";
@@ -60,6 +62,7 @@ interface RosterParams {
   low_rating?: boolean;
   page?: number;
   per_page?: number;
+  sortBy?: string;
 }
 
 export async function fetchMentorRoster(params: RosterParams = {}): Promise<{
@@ -72,6 +75,7 @@ export async function fetchMentorRoster(params: RosterParams = {}): Promise<{
   if (params.low_rating) q.set("low_rating", "true");
   if (params.page && params.page > 1) q.set("pageIndex", String(params.page));
   if (params.per_page) q.set("perPage", String(params.per_page));
+  if (params.sortBy) q.set("sortBy", params.sortBy);
 
   const query = q.toString();
   const url = query
@@ -87,6 +91,57 @@ export async function fetchMentorRoster(params: RosterParams = {}): Promise<{
   };
 }
 
+// ─── GET /admin/deactivated/ (BE-5) ───────────────────────────────────────────
+// UserMentor profiles with is_active = false; row.id is the UserMentor id that
+// admin/reactivate/<user_mentor_id>/ takes (application ids won't work there).
+export const DeactivatedMentorSchema = z.object({
+  id: z.string(),
+  user_full_name: z.string().nullable().optional(),
+  muid: z.string().nullable().optional(),
+  updated_at: z.string().nullable().optional(),
+});
+export type DeactivatedMentor = z.infer<typeof DeactivatedMentorSchema>;
+
+const DeactivatedMentorListResponseSchema = z.object({
+  response: z
+    .object({
+      data: z.array(DeactivatedMentorSchema).default([]),
+      pagination: z
+        .object({
+          count: z.number().optional(),
+          totalPages: z.number().optional(),
+        })
+        .passthrough()
+        .optional(),
+    })
+    .passthrough(),
+});
+
+export async function fetchDeactivatedMentors(
+  params: { page?: number; perPage?: number } = {},
+): Promise<{
+  data: DeactivatedMentor[];
+  totalPages: number;
+  totalItems: number;
+}> {
+  const q = new URLSearchParams();
+  if (params.page && params.page > 1) q.set("pageIndex", String(params.page));
+  if (params.perPage) q.set("perPage", String(params.perPage));
+  const query = q.toString();
+  const url = query
+    ? `${endpoints.mentor.adminDeactivated}?${query}`
+    : endpoints.mentor.adminDeactivated;
+  const res = await apiClient.get(url, DeactivatedMentorListResponseSchema, {
+    skipAuthRedirectOn403: true,
+  });
+  const data = res.response?.data ?? [];
+  return {
+    data,
+    totalPages: res.response?.pagination?.totalPages ?? 1,
+    totalItems: res.response?.pagination?.count ?? data.length,
+  };
+}
+
 // ─── GET /change-requests/ ────────────────────────────────────────────────────
 // Admin: PENDING applications from users who already hold an APPROVED grant for
 // the same tier (affiliation-change requests). Same response shape as /list/.
@@ -95,6 +150,7 @@ interface ChangeRequestParams {
   page?: number;
   perPage?: number;
   mentor_tier?: string;
+  sortBy?: string;
 }
 
 export async function fetchMentorChangeRequests(
@@ -109,6 +165,7 @@ export async function fetchMentorChangeRequests(
   if (params.page) q.set("pageIndex", String(params.page));
   if (params.perPage) q.set("perPage", String(params.perPage));
   if (params.mentor_tier) q.set("mentor_tier", params.mentor_tier);
+  if (params.sortBy) q.set("sortBy", params.sortBy);
 
   const query = q.toString();
   const url = query
@@ -130,10 +187,9 @@ export async function fetchMentorDetail(
 ): Promise<MentorApplicationListItem> {
   const res = await apiClient.get(
     endpoints.mentor.detail(mentorId),
-    MentorListResponseSchema,
+    MentorDetailResponseSchema,
   );
-  // Detail endpoint returns a single object in response, not paginated
-  return res.response as unknown as MentorApplicationListItem;
+  return res.response;
 }
 
 // ─── PATCH /verify/<mentor_id>/ ───────────────────────────────────────────────

@@ -1,4 +1,60 @@
-import type { TInternTask, TLeaderboardRow, TManageInternItem } from "../types";
+import type {
+  TInternTaskStatus,
+  TLeaderboardRow,
+  TManageInternItem,
+  TTimesheet,
+} from "../types";
+
+// ── Dates (IST) ──────────────────────────────────────────────
+// The intern backend works in IST. Never derive a calendar date with
+// `toISOString()`, which is UTC and is a day behind between 00:00–05:30 IST.
+
+const IST_DATE_FORMAT = new Intl.DateTimeFormat("en-CA", {
+  timeZone: "Asia/Kolkata",
+});
+
+/** `YYYY-MM-DD` in IST. `offsetDays = -1` gives yesterday. */
+export function getISTDateString(offsetDays = 0): string {
+  return IST_DATE_FORMAT.format(
+    new Date(Date.now() + offsetDays * 24 * 60 * 60 * 1000),
+  );
+}
+
+/** Adds whole days to a `YYYY-MM-DD` string (pure calendar arithmetic). */
+export function addDaysToDateString(date: string, days: number): string {
+  const d = new Date(`${date}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + days);
+  return d.toISOString().slice(0, 10);
+}
+
+/**
+ * A timesheet can be edited until the end of the second day after its
+ * `entry_date` (IST). Timesheets have no approval status.
+ */
+export function isTimesheetEditable(
+  timesheet: Pick<TTimesheet, "entry_date">,
+): boolean {
+  return getISTDateString() <= addDaysToDateString(timesheet.entry_date, 2);
+}
+
+export const TIMESHEET_TASK_STATUS_OPTIONS: Array<{
+  value: TInternTaskStatus;
+  label: string;
+}> = [
+  { value: "NOT_STARTED", label: "Not Started" },
+  { value: "IN_PROGRESS", label: "In Progress" },
+  { value: "WAITING_FOR_REVIEW", label: "In Review" },
+  { value: "COMPLETED", label: "Completed" },
+  { value: "ON_HOLD", label: "On Hold" },
+  { value: "OVERDUE", label: "Overdue" },
+];
+
+export function formatTaskStatus(status: string): string {
+  return (
+    TIMESHEET_TASK_STATUS_OPTIONS.find((o) => o.value === status)?.label ??
+    status.replaceAll("_", " ")
+  );
+}
 
 export type TResolvedInternStatus =
   | "ACTIVE"
@@ -7,13 +63,6 @@ export type TResolvedInternStatus =
   | "INACTIVE";
 
 type UnknownRecord = Record<string, unknown>;
-
-const TASK_COMPLEXITY_KARMA: Record<TInternTask["complexity"], number> = {
-  LOW: 50,
-  MEDIUM: 70,
-  HIGH: 90,
-  CRITICAL: 130,
-};
 
 function normalizeString(value: unknown): string | undefined {
   if (typeof value !== "string") {
@@ -45,20 +94,6 @@ function getRecordBoolean(
   for (const key of keys) {
     const value = record[key];
     if (typeof value === "boolean") {
-      return value;
-    }
-  }
-
-  return undefined;
-}
-
-function getRecordNumber(
-  record: UnknownRecord,
-  ...keys: string[]
-): number | undefined {
-  for (const key of keys) {
-    const value = record[key];
-    if (typeof value === "number" && Number.isFinite(value)) {
       return value;
     }
   }
@@ -131,119 +166,35 @@ export function resolveInternStatus(
   return "ACTIVE";
 }
 
-export function getTaskBaseKarma(task: Partial<TInternTask>): number {
-  const record = task as UnknownRecord;
-  const explicitKarma = getRecordNumber(
-    record,
-    "karma",
-    "karma_awarded",
-    "karma_points",
-    "points",
-  );
+export const HASHTAG_MAX = 75;
 
-  if (explicitKarma !== undefined) {
-    return explicitKarma;
-  }
-
-  const complexity = normalizeString(task.complexity) as
-    | TInternTask["complexity"]
-    | undefined;
-
-  if (!complexity || !(complexity in TASK_COMPLEXITY_KARMA)) {
-    return 0;
-  }
-
-  return TASK_COMPLEXITY_KARMA[complexity];
+export function normalizeHashtag(hashtag: string): string {
+  return hashtag.trim().toLowerCase();
 }
 
-export function getTaskKarma(task: Partial<TInternTask>): number {
-  const record = task as UnknownRecord;
-  let complexityScore = getRecordNumber(record, "complexity_score");
-  if (complexityScore === undefined) {
-    const comp = normalizeString(task.complexity);
-    if (comp === "LOW") complexityScore = 1;
-    else if (comp === "MEDIUM") complexityScore = 2;
-    else if (comp === "HIGH") complexityScore = 3;
-    else if (comp === "CRITICAL") complexityScore = 4;
-  }
-
-  const baseKarma = getTaskBaseKarma(task);
-  if (complexityScore !== undefined) {
-    return complexityScore * baseKarma;
-  }
-  return baseKarma;
+export function getHashtagPrefix(teamCode?: string): string {
+  return teamCode ? `#intern-${teamCode.toLowerCase()}-` : "#intern-";
 }
 
-const CATEGORY_TO_GUILD: Record<string, string> = {
-  "Backend API": "Backend Guild",
-  "Auth API": "Backend Guild",
-  Bot: "Backend Guild",
-  Database: "Backend Guild",
-  DevOps: "Backend Guild",
-  "UI Components": "Frontend Guild",
-  "API Integration": "Frontend Guild",
-  "Bug Fix": "Frontend Guild",
-  Performance: "Frontend Guild",
-  Accessibility: "Frontend Guild",
-  Wireframes: "Design Guild",
-  Prototyping: "Design Guild",
-  Branding: "Design Guild",
-  Research: "Design Guild",
-};
-
-export function getTaskGuild(task: Partial<TInternTask>): string {
-  const record = task as UnknownRecord;
-  const directGuild = getRecordString(
-    record,
-    "guild",
-    "team",
-    "assigned_to_guild",
-    "task_guild",
-  );
-  if (directGuild && directGuild !== "UNASSIGNED") {
-    return directGuild;
+/** Mirrors the backend rule: `#intern-{team code}-{slug}`. Null when valid. */
+export function getHashtagError(
+  hashtag: string,
+  teamCode?: string,
+): string | null {
+  const prefix = getHashtagPrefix(teamCode);
+  if (hashtag.length > HASHTAG_MAX) {
+    return `Hashtag can be at most ${HASHTAG_MAX} characters.`;
   }
-
-  // Fallback to mapping from category
-  const category = getRecordString(record, "category");
-  if (category) {
-    if (category in CATEGORY_TO_GUILD) {
-      return CATEGORY_TO_GUILD[category];
-    }
-
-    // Fuzzy matching
-    const lowerCat = category.toLowerCase();
-    if (
-      lowerCat.includes("backend") ||
-      lowerCat.includes("auth") ||
-      lowerCat.includes("database") ||
-      lowerCat.includes("devops") ||
-      lowerCat.includes("bot")
-    ) {
-      return "Backend Guild";
-    }
-    if (
-      lowerCat.includes("frontend") ||
-      lowerCat.includes("ui") ||
-      lowerCat.includes("integration") ||
-      lowerCat.includes("bug") ||
-      lowerCat.includes("performance") ||
-      lowerCat.includes("accessibility")
-    ) {
-      return "Frontend Guild";
-    }
-    if (
-      lowerCat.includes("design") ||
-      lowerCat.includes("wireframe") ||
-      lowerCat.includes("prototype") ||
-      lowerCat.includes("branding") ||
-      lowerCat.includes("research")
-    ) {
-      return "Design Guild";
-    }
+  const slug = hashtag.slice(prefix.length);
+  if (!hashtag.startsWith(prefix) || !/^[a-z0-9]+(-[a-z0-9]+)*$/.test(slug)) {
+    return `Hashtag must start with '${prefix}' followed by lowercase letters, numbers and single hyphens.`;
   }
+  return null;
+}
 
-  return "UNASSIGNED";
+/** "Frontend (FE)" for a team ref, "—" when none. */
+export function formatTeam(team?: { name: string; code: string } | null) {
+  return team ? `${team.name} (${team.code})` : "—";
 }
 
 export function isCurrentLeaderboardUser(
@@ -275,32 +226,23 @@ export function isCurrentLeaderboardUser(
   return false;
 }
 
-export function formatTasksAssigned(
-  tasksAssigned: Record<string, string> | string | null | undefined,
-): string {
-  if (!tasksAssigned) return "No tasks assigned.";
-  if (typeof tasksAssigned === "object") {
-    return Object.values(tasksAssigned)
-      .map((title) => `- ${title}`)
-      .join("\n");
-  }
-  return tasksAssigned;
+// ── Monthly review ───────────────────────────────────────────
+
+/** "November 2026" for a review/window `{ year, month }` (month is 1–12). */
+export function formatReviewMonth(item: { year: number; month: number }) {
+  return new Date(item.year, item.month - 1, 1).toLocaleDateString(undefined, {
+    month: "long",
+    year: "numeric",
+  });
 }
 
-export function formatTasksCompleted(
-  tasksCompleted:
-    | Array<{ title: string; final_status?: string }>
-    | string
-    | null
-    | undefined,
-): string {
-  if (!tasksCompleted) return "No tasks completed.";
-  if (Array.isArray(tasksCompleted)) {
-    return tasksCompleted
-      .map((t) => `- ${t.title} (${t.final_status || "COMPLETED"})`)
-      .join("\n");
-  }
-  return tasksCompleted;
+/** "29 Nov 2026" for a `YYYY-MM-DD` date (no timezone shift). */
+export function formatDateOnly(date: string) {
+  return new Date(`${date}T00:00:00`).toLocaleDateString(undefined, {
+    day: "numeric",
+    month: "short",
+    year: "numeric",
+  });
 }
 
 export function getComplexityColor(complexity: string): string {

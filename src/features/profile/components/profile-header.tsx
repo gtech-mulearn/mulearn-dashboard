@@ -245,7 +245,7 @@ export function ProfileHeader({
         <div className="flex min-w-0 flex-1 items-end gap-3 sm:gap-4">
           {/* Avatar */}
           <div className="relative shrink-0">
-            <div className="h-16 w-16 overflow-hidden rounded-2xl border-2 border-white/90 bg-card shadow-lg sm:h-20 sm:w-20 sm:border-3">
+            <div className="h-16 w-16 overflow-hidden rounded-full border-2 border-white/90 bg-card shadow-lg sm:h-20 sm:w-20 sm:border-3">
               {profile.profile_pic && !imageError ? (
                 <Image
                   src={`${profile.profile_pic}?${Date.now()}`}
@@ -273,10 +273,16 @@ export function ProfileHeader({
               <h1 className="truncate text-lg font-bold text-white drop-shadow-md sm:text-xl md:text-2xl">
                 {profile.full_name}
               </h1>
-              {profile.college_code && (
+              {profile.college_code ? (
                 <span className="hidden shrink-0 rounded-full bg-white/20 px-2 py-0.5 text-xs font-medium text-white backdrop-blur-sm sm:inline">
                   {profile.college_code}
                 </span>
+              ) : (
+                profile.company_name && (
+                  <span className="hidden max-w-[12rem] shrink-0 truncate rounded-full bg-white/20 px-2 py-0.5 text-xs font-medium text-white backdrop-blur-sm sm:inline">
+                    {profile.company_name}
+                  </span>
+                )
               )}
             </div>
 

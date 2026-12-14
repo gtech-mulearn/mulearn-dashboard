@@ -33,6 +33,9 @@ export const BroadcastNotificationSchema = z.object({
 export const AdminBroadcastSchema = BroadcastNotificationSchema.extend({
   target_details: z.object({ type: z.string(), name: z.string() }),
   created_by_name: z.string(),
+  source: z
+    .enum(["team", "learning_circle", "event", "project", "system"])
+    .optional(),
 });
 
 export const NotificationListResponseSchema = z.object({
@@ -53,12 +56,20 @@ export const TARGET_TYPES = [
 export type TargetType = (typeof TARGET_TYPES)[number];
 
 export const TARGET_TYPE_LABELS: Record<TargetType, string> = {
-  global: "Global (All Users)",
+  global: "Everyone (All Members)",
   campus: "Campus",
   interest_group: "Interest Group",
   campus_ig: "Campus IG Chapter",
   event_interest: "Event Interest",
 };
+
+export const BROADCAST_SOURCE_LABELS = {
+  team: "Team",
+  learning_circle: "Learning circle",
+  event: "Event",
+  project: "Project",
+  system: "System",
+} as const;
 
 /**
  * Restricts URLs to relative paths (e.g. /dashboard) and HTTPS URLs.

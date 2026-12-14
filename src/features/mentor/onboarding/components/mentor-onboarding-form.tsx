@@ -1,7 +1,6 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useEffect } from "react";
 import { useForm } from "react-hook-form";
 import { Button } from "@/components/ui/button";
 import {
@@ -15,6 +14,7 @@ import { Combobox } from "@/components/ui/combobox";
 import {
   Form,
   FormControl,
+  FormDescription,
   FormField,
   FormItem,
   FormLabel,
@@ -31,15 +31,20 @@ import {
 } from "@/components/ui/select";
 import { TagInput } from "@/components/ui/tag-input";
 import { Textarea } from "@/components/ui/textarea";
+import { useUserInfo } from "@/features/auth";
 import { useInterestGroupsList } from "@/features/home/hooks";
-import { useCompanies } from "@/features/onboarding/hooks";
-import { useOnboardingDraftStore } from "../hooks/use-draft-store";
+import { useCompanies } from "@/features/onboarding";
+import { MENTOR_HOURS_OPTIONS, toMentorHours } from "../../lib/hours";
 import {
   useSubmitMentorApplication,
   useUpdateMentorApplication,
 } from "../hooks/use-onboarding";
-import type { MentorApplication, MentorProfileWrite } from "../schemas";
+import { buildMentorApplicationPayload } from "../lib/build-payload";
+import type { MentorApplication } from "../schemas";
 import { OnboardingFormSchema, type OnboardingFormValues } from "../schemas";
+
+/** Select sentinel for "no hours picked" (Radix items can't use an empty value). */
+const HOURS_UNSET = "__unset__";
 
 interface MentorOnboardingFormProps {
   existing?: MentorApplication;
@@ -66,6 +71,8 @@ export function MentorOnboardingForm({
 }: MentorOnboardingFormProps) {
   const { data: igList = [] } = useInterestGroupsList();
   const { data: companies = [] } = useCompanies();
+  // Already loaded: the dashboard's onboarding guard waits for user info.
+  const { data: userInfo } = useUserInfo();
   const { mutate: submit, isPending: isSubmitting } =
     useSubmitMentorApplication();
   const { mutate: update, isPending: isUpdating } =
@@ -80,30 +87,12 @@ export function MentorOnboardingForm({
   const savedOnboardingCompany = prefillData?.company ?? null;
   const savedOnboardingOrgId = prefillData?.org ?? null;
 
-  // Draft must be declared BEFORE defaultValues so it's in scope when used below.
-  const {
-    draft,
-    setDraft,
-    clearDraft,
-    lastSubmitted,
-    saveSnapshot,
-    clearSnapshot,
-  } = useOnboardingDraftStore();
-
-  const rawDraftTier = draft?.mentor_tier || savedOnboardingTier;
   const normalizedTier =
-    rawDraftTier === "IG Mentor"
+    savedOnboardingTier === "IG Mentor"
       ? "IG_MENTOR"
-      : rawDraftTier === "Company Mentor"
+      : savedOnboardingTier === "Company Mentor"
         ? "COMPANY_MENTOR"
-        : rawDraftTier;
-
-  // When reapplying or editing pending, the backend profile endpoint (/mentor/profile/) returns
-  // 403 for rejected/pending users, so `existing` will be undefined. We fall back to
-  // `lastSubmitted` — a persisted snapshot saved every time the user submits
-  // the application — so every field is reliably prefilled.
-  const fallbackSource =
-    isReapply || isPendingEdit ? (lastSubmitted ?? undefined) : undefined;
+        : savedOnboardingTier;
 
   const existingExpertise =
     typeof existing?.expertise === "string"
@@ -116,46 +105,29 @@ export function MentorOnboardingForm({
         : null;
 
   const defaultValues: OnboardingFormValues = {
+    // Existing application → tier stored at signup → signup URL param.
     mentor_tier:
       existing?.mentor_tier ??
-      fallbackSource?.mentor_tier ??
+      userInfo?.preferred_mentor_tier ??
       normalizedTier ??
       "",
     // `company` is display-only (human-readable name shown in the form).
-    company:
-      existing?.company ??
-      fallbackSource?.company ??
-      (draft?.company || savedOnboardingCompany) ??
-      "",
+    company: existing?.company ?? savedOnboardingCompany ?? "",
     // `org` is the UUID that actually gets sent to the API.
-    org:
-      existing?.org ??
-      fallbackSource?.org ??
-      (draft?.org || savedOnboardingOrgId) ??
-      "",
-    about: existing?.about ?? fallbackSource?.about ?? "",
-    expertise: existingExpertise ?? fallbackSource?.expertise ?? [],
-    linkedin_url:
-      existing?.linkedin ??
-      existing?.linkedin_url ??
-      fallbackSource?.linkedin_url ??
-      "",
-    reason: existing?.reason ?? fallbackSource?.reason ?? "",
-    preferred_ig_ids:
-      existing?.preferred_ig_ids ?? fallbackSource?.preferred_ig_ids ?? [],
+    org: existing?.org ?? savedOnboardingOrgId ?? "",
+    about: existing?.about ?? "",
+    expertise: existingExpertise ?? [],
+    linkedin_url: existing?.linkedin ?? existing?.linkedin_url ?? "",
+    reason: existing?.reason ?? "",
+    hours: toMentorHours(existing?.hours),
+    // Mentor picks IGs afresh on a new/reapply form.
+    preferred_ig_ids: existing?.preferred_ig_ids ?? [],
   };
 
   const form = useForm<OnboardingFormValues>({
     resolver: zodResolver(OnboardingFormSchema),
-    defaultValues: draft ? { ...defaultValues, ...draft } : defaultValues,
+    defaultValues,
   });
-
-  useEffect(() => {
-    const subscription = form.watch((value) => {
-      setDraft(value as Partial<OnboardingFormValues>);
-    });
-    return () => subscription.unsubscribe();
-  }, [form, setDraft]);
 
   const igOptions = igList.map((ig) => ({ value: ig.id, label: ig.name }));
   const companyOptions = companies.map((c) => ({
@@ -163,67 +135,52 @@ export function MentorOnboardingForm({
     title: c.title,
   }));
 
-  const handleSuccess = (submittedValues: OnboardingFormValues) => {
-    // Save the submitted values as a persistent snapshot so the Reapply
-    // form can prefill every field if this application gets rejected.
-    saveSnapshot(submittedValues);
-    clearDraft();
-    // On a successful reapply the old snapshot is no longer needed.
-    if (isReapply) clearSnapshot();
-    // No localStorage cleanup needed — prefill data now travels via URL params.
-  };
+  // Tier picker only when nothing above supplied one (e.g. a legacy user whose
+  // stored preference is null and who arrived without the signup URL params).
+  const showTierPicker = !isPendingEdit && !defaultValues.mentor_tier;
+  // A Company Mentor whose org didn't come through (e.g. a refresh dropped the
+  // signup URL params) must still be able to pick it. Uses the initial values,
+  // so picking a company doesn't hide the field again.
+  const missingCompanyOrg =
+    !isPendingEdit &&
+    defaultValues.mentor_tier === "COMPANY_MENTOR" &&
+    !defaultValues.org;
+  // Tier/org section: always on edit/reapply (as before), otherwise only when
+  // something is missing. A pending edit cannot change tier or organisation.
+  const showTierOrgSection =
+    !isPendingEdit &&
+    (isEdit || isReapply || showTierPicker || missingCompanyOrg);
 
   function onSubmit(values: OnboardingFormValues) {
-    // Join expertise chips into the comma string the backend stores.
-    // Strip `company` (display-only name) — the API only accepts `org` (UUID).
-    // Map `linkedin_url` to `linkedin` to match the API expectation.
-    // Always send `hours` (even as 0) — the backend DB column is NOT NULL with
-    // no default, so omitting it causes a 500 IntegrityError.
-    const { company: _company, linkedin_url, ...rest } = values;
-    let sanitizedOrg = rest.org;
-    if (isReapply && sanitizedOrg) {
-      const isUUID =
-        /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
-          sanitizedOrg,
-        );
-      if (!isUUID) {
-        const matchedCompany = companies.find(
-          (c) => c.title.toLowerCase() === sanitizedOrg?.toLowerCase(),
-        );
-        if (matchedCompany) {
-          sanitizedOrg = matchedCompany.id;
-        } else {
-          sanitizedOrg = undefined;
-        }
-      }
+    // POST register/ rejects a missing tier; a pending edit keeps the saved one.
+    if (!isPendingEdit && !values.mentor_tier) {
+      form.setError("mentor_tier", { message: "Please select a mentor tier" });
+      return;
     }
-
-    const payload = {
-      ...rest,
-      org: sanitizedOrg,
-      // Only include the existing ID if it's a pure edit.
-      // If it's a reapply, we want a fresh application row created.
-      ...(existing?.id && !isReapply ? { id: existing.id } : {}),
-      hours: values.hours ?? 0,
-      linkedin: linkedin_url,
-      expertise: (values.expertise ?? []).join(", "),
-    } as MentorProfileWrite & { id?: string };
-
-    if (!payload.org) {
-      delete payload.org;
-    }
-
-    if (isPendingEdit) {
-      delete payload.org;
-      delete payload.mentor_tier;
+    const payload = buildMentorApplicationPayload(values, {
+      existingId: existing?.id,
+      isEdit,
+      isReapply,
+      isPendingEdit,
+      companies,
+    });
+    // Checked on the payload: a reapply org typed as a name that matches no
+    // company resolves to nothing, and the backend needs an org id.
+    if (
+      !isPendingEdit &&
+      payload.mentor_tier === "COMPANY_MENTOR" &&
+      !payload.org
+    ) {
+      form.setError("org", { message: "Please select your company" });
+      return;
     }
 
     // If it's purely an edit of an existing profile, use PATCH (update).
     // If it's a new application OR a reapplication, use POST (submit) as requested.
     if (isEdit && !isReapply) {
-      update(payload, { onSuccess: () => handleSuccess(values) });
+      update(payload);
     } else {
-      submit(payload, { onSuccess: () => handleSuccess(values) });
+      submit(payload);
     }
   }
 
@@ -246,48 +203,46 @@ export function MentorOnboardingForm({
       <CardContent>
         <Form {...form}>
           <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
-            <div
-              className={
-                (!isEdit && !isReapply) || isPendingEdit
-                  ? "hidden"
-                  : "space-y-6"
-              }
-            >
-              <FormField
-                control={form.control}
-                name="mentor_tier"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Mentor Tier</FormLabel>
-                    <Select
-                      onValueChange={(val) => {
-                        field.onChange(val);
-                        if (val === "IG_MENTOR") {
-                          form.setValue("org", "");
-                          form.setValue("company", "");
-                        }
-                      }}
-                      defaultValue={field.value}
-                      value={field.value}
-                    >
-                      <FormControl>
-                        <SelectTrigger>
-                          <SelectValue placeholder="Select a mentor tier" />
-                        </SelectTrigger>
-                      </FormControl>
-                      <SelectContent>
-                        <SelectItem value="IG_MENTOR">IG Mentor</SelectItem>
-                        <SelectItem value="COMPANY_MENTOR">
-                          Company Mentor
-                        </SelectItem>
-                      </SelectContent>
-                    </Select>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
+            <div className={showTierOrgSection ? "space-y-6" : "hidden"}>
+              {showTierPicker && (
+                <FormField
+                  control={form.control}
+                  name="mentor_tier"
+                  render={({ field }) => (
+                    <FormItem>
+                      <FormLabel>Mentor Tier</FormLabel>
+                      <Select
+                        onValueChange={(val) => {
+                          // Company and campus tiers take different kinds of
+                          // organisation, so a tier change clears the pick.
+                          if (val !== field.value) {
+                            form.setValue("org", "");
+                            form.setValue("company", "");
+                          }
+                          field.onChange(val);
+                        }}
+                        defaultValue={field.value}
+                        value={field.value}
+                      >
+                        <FormControl>
+                          <SelectTrigger>
+                            <SelectValue placeholder="Select a mentor tier" />
+                          </SelectTrigger>
+                        </FormControl>
+                        <SelectContent>
+                          <SelectItem value="IG_MENTOR">IG Mentor</SelectItem>
+                          <SelectItem value="COMPANY_MENTOR">
+                            Company Mentor
+                          </SelectItem>
+                        </SelectContent>
+                      </Select>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+              )}
 
-              {/* Company field — visible if the user selected a company during registration 
+              {/* Company field — visible if the user selected a company during registration
                   OR if the mentor tier is explicitly set to COMPANY_MENTOR. */}
               {(!!form.watch("company") ||
                 !!form.watch("org") ||
@@ -377,6 +332,46 @@ export function MentorOnboardingForm({
                       {...field}
                     />
                   </FormControl>
+                  <FormMessage />
+                </FormItem>
+              )}
+            />
+
+            <FormField
+              control={form.control}
+              name="hours"
+              render={({ field }) => (
+                <FormItem>
+                  <FormLabel>
+                    Weekly availability{" "}
+                    <span className="font-normal text-muted-foreground">
+                      (optional)
+                    </span>
+                  </FormLabel>
+                  <Select
+                    value={field.value ?? ""}
+                    onValueChange={(value) =>
+                      field.onChange(value === HOURS_UNSET ? undefined : value)
+                    }
+                  >
+                    <FormControl>
+                      <SelectTrigger>
+                        <SelectValue placeholder="How much time can you give each week?" />
+                      </SelectTrigger>
+                    </FormControl>
+                    <SelectContent>
+                      <SelectItem value={HOURS_UNSET}>Not sure yet</SelectItem>
+                      {MENTOR_HOURS_OPTIONS.map((option) => (
+                        <SelectItem key={option.value} value={option.value}>
+                          {option.label} per week
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <FormDescription>
+                    Helps learners and reviewers know what to expect. You can
+                    change it later from your profile.
+                  </FormDescription>
                   <FormMessage />
                 </FormItem>
               )}
