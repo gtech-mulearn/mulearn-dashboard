@@ -7,7 +7,7 @@
  */
 
 import { z } from "zod";
-import { ApiResponseSchema } from "./auth.schema";
+import { ApiResponseSchema, PreferredMentorTierSchema } from "./auth.schema";
 
 // ============================================
 // Registration Request Schemas
@@ -32,6 +32,8 @@ export const RegisterUserDataSchema = z.object({
     .optional(),
   /** DB UUID of the role (Student / Mentor / Enabler) */
   role: z.string().optional(),
+  /** Mentor signups only: the IG / Company choice, read back from user info. */
+  preferred_mentor_tier: PreferredMentorTierSchema.optional(),
 });
 
 /**
