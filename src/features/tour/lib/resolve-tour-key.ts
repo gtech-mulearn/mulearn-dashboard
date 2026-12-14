@@ -87,7 +87,10 @@ export function resolveTourKey(roles: readonly string[]): TourKey | null {
   return "dashboard";
 }
 
-/** Home route each tour key launches on — must match `getRoleHomePath`. */
+/**
+ * Shared dashboard route every tour can launch on. `useTour` also launches on
+ * the user's own `getRoleHomePath` (e.g. `/dashboard/zonal`), so both count.
+ */
 export const TOUR_HOME_ROUTE: Record<TourKey, string> = {
   dashboard: "/dashboard",
   intern: "/dashboard",

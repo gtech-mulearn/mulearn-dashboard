@@ -80,6 +80,13 @@ export const baseNavSteps: TourStep[] = [
       "See upcoming events and sessions, and register for the ones you want to attend.",
   },
   {
+    id: "problem-statements",
+    navId: "problem-statements",
+    title: "Problem Statements",
+    description:
+      "Real problems posted by companies and the community — pick one to build a solution for.",
+  },
+  {
     id: "twitches",
     navId: "weekly-twitches",
     title: "Weekly Twitches",
@@ -99,6 +106,13 @@ export const baseNavSteps: TourStep[] = [
     title: "µVerse",
     description:
       "Explore the broader μLearn community, updates, and resources.",
+  },
+  {
+    id: "settings",
+    navId: "settings",
+    title: "Settings",
+    description:
+      "Manage your account, linked accounts, and organization details.",
   },
   {
     id: "notifications",
@@ -122,6 +136,26 @@ export const manageEventsStep: TourStep = {
   description:
     "Create and manage events for your community — schedules, registrations, and details.",
   requiresFlag: (ctx: TourStepContext) => ctx.can("events:manage"),
+};
+
+/**
+ * Campus Leads and IG Leads. Hidden for everyone else by the nav-visibility
+ * filter in `useTour` (the nav item is role-gated in `nav-config.ts`).
+ */
+export const collaborationInvitesStep: TourStep = {
+  id: "collaboration-invites",
+  navId: "collaboration-invites",
+  title: "Collaboration Invites",
+  description:
+    "Accept invitations from companies to co-host events, sponsor activities, or share mentors with your campus or Interest Group.",
+};
+
+/** Zonal and District Campus Leads (IG Leads have their own step in `dashboard.ts`). */
+export const manageTwitchesStep: TourStep = {
+  id: "manage-twitches",
+  navId: "weekly-twitches-manage",
+  title: "Manage Weekly Twitches",
+  description: "Create and publish weekly challenges for your community.",
 };
 
 export const finishStep: TourStep = {

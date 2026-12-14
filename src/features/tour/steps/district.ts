@@ -12,6 +12,7 @@ import {
   baseNavSteps,
   finishStep,
   manageEventsStep,
+  manageTwitchesStep,
   welcomeStep,
 } from "./shared";
 
@@ -26,6 +27,7 @@ export const districtSteps: TourStep[] = [
       "See campus performance and activity across your entire district.",
     requiresRole: [ROLES.DISTRICT_CAMPUS_LEAD],
   },
+  manageTwitchesStep,
   manageEventsStep,
   finishStep,
 ];

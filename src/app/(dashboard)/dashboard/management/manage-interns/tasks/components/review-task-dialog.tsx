@@ -26,7 +26,7 @@ import {
 } from "@/components/ui/select";
 import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
-import type { TInternTask } from "@/features/intern";
+import { formatTaskStatus, type TInternTask } from "@/features/intern";
 
 export const STATUS_OPTIONS = [
   "WAITING_FOR_REVIEW",
@@ -81,7 +81,7 @@ export function ReviewTaskDialog({
           onOpenAutoFocus={(e) => e.preventDefault()}
         >
           <DialogHeader>
-            <DialogTitle className="text-lg font-black uppercase tracking-widest text-brand-blue flex items-center gap-2 w-full justify-between">
+            <DialogTitle className="text-lg font-semibold text-brand-blue flex items-center gap-2 w-full justify-between">
               <span className="flex items-center gap-2">
                 <MessageSquareDot className="w-5 h-5" /> Review &amp; Update
                 Status
@@ -98,7 +98,7 @@ export function ReviewTaskDialog({
             {/* Read-only metadata */}
             <div className="grid grid-cols-2 gap-3 p-3 rounded-xl border border-border/40 bg-background/40">
               <div className="space-y-0.5">
-                <span className="text-[9px] font-black text-muted-foreground uppercase tracking-wider block">
+                <span className="text-xs font-medium text-muted-foreground block">
                   Task
                 </span>
                 <span
@@ -109,7 +109,7 @@ export function ReviewTaskDialog({
                 </span>
               </div>
               <div className="space-y-0.5">
-                <span className="text-[9px] font-black text-muted-foreground uppercase tracking-wider block">
+                <span className="text-xs font-medium text-muted-foreground block">
                   Assigned To
                 </span>
                 <span className="font-semibold text-foreground text-xs truncate block">
@@ -120,7 +120,7 @@ export function ReviewTaskDialog({
 
             {/* Submission link */}
             <div className="space-y-1">
-              <span className="text-[10px] font-black text-muted-foreground uppercase tracking-wider block">
+              <span className="text-xs font-medium text-muted-foreground block">
                 Submission Link
               </span>
               {reviewTarget?.output_link ? (
@@ -146,7 +146,7 @@ export function ReviewTaskDialog({
 
             {/* Status selector */}
             <div className="space-y-2">
-              <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">
+              <Label className="text-xs font-medium text-muted-foreground">
                 Status <span className="text-destructive">*</span>
               </Label>
               <Select
@@ -156,7 +156,7 @@ export function ReviewTaskDialog({
                 }
                 disabled={isFetchingDetail}
               >
-                <SelectTrigger className="h-10 bg-background/50 border-border/50 font-bold text-xs uppercase">
+                <SelectTrigger className="h-10 bg-background/50 border-border/50 font-medium text-xs">
                   <SelectValue placeholder="Select Status" />
                 </SelectTrigger>
                 <SelectContent
@@ -164,12 +164,8 @@ export function ReviewTaskDialog({
                   className="bg-card font-bold border-border/60"
                 >
                   {STATUS_OPTIONS.map((s) => (
-                    <SelectItem
-                      key={s}
-                      value={s}
-                      className="font-bold text-xs uppercase"
-                    >
-                      {s.replace(/_/g, " ")}
+                    <SelectItem key={s} value={s} className="text-xs">
+                      {formatTaskStatus(s)}
                     </SelectItem>
                   ))}
                 </SelectContent>
@@ -179,7 +175,7 @@ export function ReviewTaskDialog({
             {/* Karma — visible only when COMPLETED */}
             {reviewForm.status === "COMPLETED" && (
               <div className="space-y-2">
-                <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">
+                <Label className="text-xs font-medium text-muted-foreground">
                   Karma Points Awarded
                 </Label>
                 <Input
@@ -198,7 +194,7 @@ export function ReviewTaskDialog({
 
             {/* Review Remark */}
             <div className="space-y-2">
-              <Label className="text-[10px] font-black uppercase tracking-widest text-muted-foreground">
+              <Label className="text-xs font-medium text-muted-foreground">
                 Review Remark
                 {(reviewForm.status === "IN_PROGRESS" ||
                   reviewForm.status === "ON_HOLD") && (
@@ -281,7 +277,7 @@ export function ReviewTaskDialog({
           onOpenAutoFocus={(e) => e.preventDefault()}
         >
           <DialogHeader>
-            <DialogTitle className="text-lg font-black uppercase tracking-widest text-destructive">
+            <DialogTitle className="text-lg font-semibold text-destructive">
               Delete Task
             </DialogTitle>
             <DialogDescription className="text-sm font-medium text-muted-foreground mt-2">

@@ -3,9 +3,13 @@ import { ROLES } from "@/lib/auth/roles";
 import { resolveTourKey } from "./resolve-tour-key";
 
 describe("resolveTourKey", () => {
-  it("returns null for Admin, even with other qualifying roles", () => {
+  it("returns null for Admin on their own", () => {
     expect(resolveTourKey([ROLES.ADMIN])).toBeNull();
-    expect(resolveTourKey([ROLES.ADMIN, ROLES.STUDENT])).toBeNull();
+  });
+
+  it("still shows a tour to an Admin who also holds a tour-eligible role", () => {
+    expect(resolveTourKey([ROLES.ADMIN, ROLES.STUDENT])).toBe("dashboard");
+    expect(resolveTourKey([ROLES.ADMIN, ROLES.CAMPUS_LEAD])).toBe("campus");
   });
 
   it("returns null for Associate", () => {

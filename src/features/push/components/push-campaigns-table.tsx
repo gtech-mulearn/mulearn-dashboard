@@ -1,8 +1,12 @@
 "use client";
 
 import { Loader2 } from "lucide-react";
+import { useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { QueryErrorState } from "@/components/ui/query-error-state";
+import { StateDisplay } from "@/components/ui/state-display";
 import {
   Table,
   TableBody,
@@ -12,46 +16,51 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { usePushCampaignAction, usePushCampaigns } from "../hooks";
-import type { PushCampaign, PushCampaignStatus } from "../types";
+import {
+  CAMPAIGN_STATUS,
+  campaignAudienceLabel,
+  campaignWhen,
+  canCancelCampaign,
+  canSendCampaign,
+} from "../lib/campaign-format";
+import type { PushCampaign } from "../types";
+import { PushCampaignSheet } from "./push-campaign-sheet";
 
-const STATUS: Record<
-  PushCampaignStatus,
-  {
-    label: string;
-    variant: "default" | "secondary" | "outline" | "destructive";
-  }
-> = {
-  draft: { label: "Draft", variant: "outline" },
-  scheduled: { label: "Scheduled", variant: "secondary" },
-  sending: { label: "Sending", variant: "default" },
-  sent: { label: "Sent", variant: "secondary" },
-  cancelled: { label: "Cancelled", variant: "outline" },
-  failed: { label: "Failed", variant: "destructive" },
-};
-
-function audienceLabel(c: PushCampaign) {
-  const { type, ids } = c.audience;
-  if (type === "all") return "Everyone";
-  const noun = {
-    roles: "role",
-    igs: "interest group",
-    colleges: "college",
-    muids: "person",
-  }[type];
-  return `${ids.length} ${noun}${ids.length === 1 ? "" : "s"}`;
+interface PushCampaignsTableProps {
+  /** The campaign whose sheet is open (controlled), e.g. one just created. */
+  openId?: string | null;
+  onOpenIdChange?: (id: string | null) => void;
 }
 
-function when(c: PushCampaign) {
-  const at = c.sent_at ?? c.scheduled_at ?? c.created_at;
-  return new Date(at).toLocaleString(undefined, {
-    dateStyle: "medium",
-    timeStyle: "short",
-  });
-}
-
-export function PushCampaignsTable() {
-  const { data: campaigns, isLoading } = usePushCampaigns();
+export function PushCampaignsTable({
+  openId: openIdProp,
+  onOpenIdChange,
+}: PushCampaignsTableProps = {}) {
+  const {
+    data: campaigns,
+    isLoading,
+    isError,
+    error,
+    refetch,
+  } = usePushCampaigns();
   const action = usePushCampaignAction();
+  const [pending, setPending] = useState<{
+    campaign: PushCampaign;
+    action: "send" | "cancel";
+  } | null>(null);
+  const [innerOpenId, setInnerOpenId] = useState<string | null>(null);
+  const openId = openIdProp !== undefined ? openIdProp : innerOpenId;
+  const setOpenId = onOpenIdChange ?? setInnerOpenId;
+
+  if (isError && !campaigns) {
+    return (
+      <QueryErrorState
+        title="Couldn't load push campaigns."
+        error={error}
+        onRetry={() => refetch()}
+      />
+    );
+  }
 
   if (isLoading) {
     return (
@@ -62,9 +71,11 @@ export function PushCampaignsTable() {
   }
   if (!campaigns?.length) {
     return (
-      <p className="py-8 text-center text-sm text-muted-foreground">
-        No push campaigns yet. Create one to reach learners on their phones.
-      </p>
+      <StateDisplay
+        variant="no-results"
+        title="No push campaigns yet"
+        description="Create one to reach learners on their phones, now or at a set time."
+      />
     );
   }
 
@@ -79,6 +90,7 @@ export function PushCampaignsTable() {
             <TableHead className="text-right">Sent</TableHead>
             <TableHead className="text-right">Skipped</TableHead>
             <TableHead>When</TableHead>
+            <TableHead>Created by</TableHead>
             <TableHead />
           </TableRow>
         </TableHeader>
@@ -86,7 +98,20 @@ export function PushCampaignsTable() {
           {campaigns.map((c) => {
             const busy = action.isPending && action.variables?.id === c.id;
             return (
-              <TableRow key={c.id}>
+              <TableRow
+                key={c.id}
+                className="cursor-pointer"
+                tabIndex={0}
+                aria-label={`Open ${c.title}`}
+                onClick={() => setOpenId(c.id)}
+                onKeyDown={(e) => {
+                  if (e.target !== e.currentTarget) return;
+                  if (e.key === "Enter" || e.key === " ") {
+                    e.preventDefault();
+                    setOpenId(c.id);
+                  }
+                }}
+              >
                 <TableCell className="max-w-xs">
                   <p className="font-medium truncate">{c.title}</p>
                   <p className="text-xs text-muted-foreground truncate">
@@ -94,14 +119,14 @@ export function PushCampaignsTable() {
                   </p>
                 </TableCell>
                 <TableCell className="whitespace-nowrap text-sm">
-                  {audienceLabel(c)}
+                  {campaignAudienceLabel(c)}
                   <p className="text-xs text-muted-foreground">
                     ~{c.target_count.toLocaleString()} phones
                   </p>
                 </TableCell>
                 <TableCell>
-                  <Badge variant={STATUS[c.status].variant}>
-                    {STATUS[c.status].label}
+                  <Badge variant={CAMPAIGN_STATUS[c.status].variant}>
+                    {CAMPAIGN_STATUS[c.status].label}
                   </Badge>
                 </TableCell>
                 <TableCell className="text-right tabular-nums">
@@ -116,30 +141,35 @@ export function PushCampaignsTable() {
                   )}
                 </TableCell>
                 <TableCell className="whitespace-nowrap text-sm">
-                  {when(c)}
+                  {campaignWhen(c)}
                 </TableCell>
-                <TableCell className="whitespace-nowrap text-right">
-                  {(c.status === "draft" || c.status === "scheduled") && (
+                <TableCell className="whitespace-nowrap text-sm">
+                  {c.created_by ?? "—"}
+                </TableCell>
+                <TableCell
+                  className="whitespace-nowrap text-right"
+                  onClick={(e) => e.stopPropagation()}
+                  onKeyDown={(e) => e.stopPropagation()}
+                >
+                  {canSendCampaign(c) && (
                     <Button
                       size="sm"
                       disabled={busy}
                       onClick={() =>
-                        action.mutate({ id: c.id, action: "send" })
+                        setPending({ campaign: c, action: "send" })
                       }
                     >
                       Send now
                     </Button>
                   )}
-                  {(c.status === "draft" ||
-                    c.status === "scheduled" ||
-                    c.status === "sending") && (
+                  {canCancelCampaign(c) && (
                     <Button
                       size="sm"
                       variant="ghost"
                       className="ml-1"
                       disabled={busy}
                       onClick={() =>
-                        action.mutate({ id: c.id, action: "cancel" })
+                        setPending({ campaign: c, action: "cancel" })
                       }
                     >
                       Cancel
@@ -151,6 +181,37 @@ export function PushCampaignsTable() {
           })}
         </TableBody>
       </Table>
+      <PushCampaignSheet
+        campaign={campaigns.find((c) => c.id === openId) ?? null}
+        busy={action.isPending}
+        onOpenChange={(open) => {
+          if (!open) setOpenId(null);
+        }}
+        onAction={(campaign, act) => setPending({ campaign, action: act })}
+      />
+      <ConfirmDialog
+        open={pending !== null}
+        onOpenChange={(open) => {
+          if (!open) setPending(null);
+        }}
+        title={
+          pending?.action === "send" ? "Send now?" : "Cancel this campaign?"
+        }
+        description={
+          pending?.action === "send"
+            ? `This goes to ${pending.campaign.target_count.toLocaleString()} phones.`
+            : "Pushes not yet sent will not go out."
+        }
+        variant={pending?.action === "send" ? "default" : "destructive"}
+        confirmLabel={pending?.action === "send" ? "Send" : "Cancel campaign"}
+        cancelLabel={pending?.action === "send" ? undefined : "Keep campaign"}
+        onConfirm={() => {
+          if (pending) {
+            action.mutate({ id: pending.campaign.id, action: pending.action });
+          }
+          setPending(null);
+        }}
+      />
     </div>
   );
 }

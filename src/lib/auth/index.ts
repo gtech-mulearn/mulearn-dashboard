@@ -19,6 +19,8 @@ export {
   listenForSignOut,
   postAuthMessage,
 } from "./auth-channel";
+// Capabilities (user-based dynamic access)
+export { CAPABILITIES, type Capability } from "./capabilities";
 // Permissions
 export {
   getRolesForPermission,

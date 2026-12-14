@@ -12,6 +12,7 @@ import { hasIgLeadRole } from "@/lib/auth/roles";
 import type { TourStep } from "../types";
 import {
   baseNavSteps,
+  collaborationInvitesStep,
   finishStep,
   manageEventsStep,
   welcomeStep,
@@ -25,7 +26,7 @@ export const dashboardSteps: TourStep[] = [
   // constant, so gated via `hasIgLeadRole` rather than `requiresRole`.
   {
     id: "ig-edit",
-    navId: "interest-groups",
+    navId: "interest-groups-manage",
     title: "Manage Your Interest Group",
     description: "Edit your group's details and manage its members.",
     requiresFlag: (ctx) => hasIgLeadRole(ctx.roles),
@@ -39,6 +40,7 @@ export const dashboardSteps: TourStep[] = [
     requiresFlag: (ctx) => hasIgLeadRole(ctx.roles),
   },
 
+  collaborationInvitesStep,
   manageEventsStep,
   finishStep,
 ];

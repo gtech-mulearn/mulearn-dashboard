@@ -5,6 +5,7 @@
  */
 
 export { dynamicTypeKeys } from "./query-keys";
+export { useCapabilityUserSearch } from "./use-capability-user-search";
 export {
   useDynamicRoles,
   useRoleOptions,

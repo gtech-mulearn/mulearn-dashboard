@@ -13,6 +13,7 @@ export {
   fetchDynamicUsers,
   fetchRoles,
   fetchTypes,
+  searchCapabilityUsers,
   updateDynamicRole,
   updateDynamicUser,
 } from "./dynamic-type.api";

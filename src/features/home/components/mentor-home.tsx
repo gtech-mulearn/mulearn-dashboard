@@ -17,6 +17,7 @@ import { toast } from "sonner";
 import { SectionErrorBoundary } from "@/components/layout/section-error-boundary";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { QueryErrorState } from "@/components/ui/query-error-state";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import type { MentorApplication, WeeklySchedule } from "@/features/mentor";
@@ -30,9 +31,9 @@ import {
   useAvailabilitySlots,
   useCreateAvailabilitySlots,
   useMentorApplication,
+  useMentorApplicationById,
   useMentorOverview,
   useMentorPersonalAnalytics,
-  useMentorProfile,
   useMentorSessions,
 } from "@/features/mentor";
 import { useDashboardCalendar } from "../hooks";
@@ -57,6 +58,7 @@ export function MentorHome() {
     data: application,
     isLoading: appLoading,
     error: appError,
+    refetch: refetchStatus,
   } = useMentorApplication();
 
   // Read mentor prefill params forwarded from the registration flow via URL.
@@ -73,10 +75,32 @@ export function MentorHome() {
     appError as Error | null,
   );
 
-  const { data: mentorProfile, isLoading: profileLoading } = useMentorProfile(
+  // The application the status points at (pending one, else newest), fetched
+  // from GET register/?id= — GET profile/ 403s for pending/rejected users.
+  const needsExistingApplication =
     onboardingState === "rejected" ||
-      onboardingState === "pending_verification",
+    onboardingState === "pending_verification";
+  const {
+    data: existingApplication,
+    isLoading: applicationLoading,
+    isError: applicationIsError,
+    error: applicationError,
+    refetch: refetchApplication,
+  } = useMentorApplicationById(
+    needsExistingApplication ? application?.id : null,
   );
+  // Edit/reapply forms only render from real application data: a failed load
+  // or a missing application id shows an error with Retry, never a blank form.
+  const applicationLoadError =
+    applicationIsError || !existingApplication ? (
+      <QueryErrorState
+        title="Couldn't load your application"
+        error={applicationError}
+        onRetry={() =>
+          void (application?.id ? refetchApplication() : refetchStatus())
+        }
+      />
+    ) : null;
 
   const { data: personalAnalytics } = useMentorPersonalAnalytics(
     onboardingState === "verified",
@@ -122,7 +146,7 @@ export function MentorHome() {
     appLoading ||
     ((onboardingState === "rejected" ||
       onboardingState === "pending_verification") &&
-      profileLoading)
+      applicationLoading)
   ) {
     return (
       <div className="space-y-4">
@@ -163,7 +187,13 @@ export function MentorHome() {
             </p>
           </div>
         </div>
-        <MentorOnboardingForm existing={mentorProfile} isEdit isReapply />
+        {applicationLoadError ?? (
+          <MentorOnboardingForm
+            existing={existingApplication}
+            isEdit
+            isReapply
+          />
+        )}
       </div>
     );
   }
@@ -235,11 +265,7 @@ export function MentorHome() {
               <p>
                 Applying as{" "}
                 <span className="font-medium text-foreground">
-                  {application.mentor_tier === "IG_MENTOR"
-                    ? "IG Mentor"
-                    : application.mentor_tier === "COMPANY_MENTOR"
-                      ? "Company Mentor"
-                      : application.mentor_tier}
+                  {mentorTierLabel(application.mentor_tier)}
                 </span>
                 {application.organization ? (
                   <>
@@ -280,24 +306,24 @@ export function MentorHome() {
           </CardContent>
         </Card>
 
-        {isEditingApplication && (
-          <MentorOnboardingForm
-            existing={
-              {
-                ...(mentorProfile || {}),
-                // Edit the PENDING application; the profile's own `id` may be
-                // an approved application, which the backend refuses to edit.
-                id:
-                  application?.pendingApplication?.id ??
-                  application?.id ??
-                  mentorProfile?.id ??
-                  "",
-              } as MentorApplication
-            }
-            isEdit
-            isPendingEdit
-          />
-        )}
+        {isEditingApplication &&
+          (applicationLoadError ?? (
+            <MentorOnboardingForm
+              existing={
+                {
+                  ...(existingApplication || {}),
+                  // Edit the PENDING application, never an approved one.
+                  id:
+                    application?.pendingApplication?.id ??
+                    application?.id ??
+                    existingApplication?.id ??
+                    "",
+                } as MentorApplication
+              }
+              isEdit
+              isPendingEdit
+            />
+          ))}
       </div>
     );
   }

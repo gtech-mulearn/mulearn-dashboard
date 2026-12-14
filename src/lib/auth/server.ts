@@ -15,6 +15,7 @@ import { redirect } from "next/navigation";
 import { serverApiClient } from "../../api/server";
 import type { Permission } from "./permissions";
 import { hasAnyRole, hasPermission } from "./permissions";
+import { ADMIN_ROLES } from "./roles";
 
 /**
  * Check if the user is authenticated (has an access token).
@@ -33,7 +34,8 @@ export interface ServerUser {
   full_name: string;
   email: string;
   roles: string[];
-  dynamic_type: string[];
+  /** Dynamic capabilities; older user-info responses omit it. */
+  dynamic_type?: string[];
   profile_pic: string | null;
   exist_in_guild: boolean;
   user_domains: string[];
@@ -155,6 +157,39 @@ export async function requirePermission(
   const user = await requireAuth();
 
   if (!hasPermission(user.roles, permission)) {
+    redirect("/dashboard?unauthorized=true");
+  }
+
+  return user;
+}
+
+/**
+ * Check whether a user holds a dynamic capability (via `DynamicUser` or
+ * `DynamicRole`, surfaced in `user.dynamic_type`), or is an Admin when
+ * `allowAdmin` is true.
+ */
+export function hasCapability(
+  user: Pick<ServerUser, "roles" | "dynamic_type">,
+  capability: string,
+  { allowAdmin = true }: { allowAdmin?: boolean } = {},
+): boolean {
+  if (allowAdmin && hasAnyRole(user.roles, ADMIN_ROLES)) {
+    return true;
+  }
+  return (user.dynamic_type ?? []).includes(capability);
+}
+
+/**
+ * Require a dynamic capability in a Server Component.
+ * Redirects to `/dashboard?unauthorized=true` when the user lacks it.
+ */
+export async function requireCapability(
+  capability: string,
+  options?: { allowAdmin?: boolean },
+): Promise<ServerUser> {
+  const user = await requireAuth();
+
+  if (!hasCapability(user, capability, options)) {
     redirect("/dashboard?unauthorized=true");
   }
 

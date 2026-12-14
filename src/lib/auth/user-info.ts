@@ -22,6 +22,13 @@ const ApiResponseSchema = <T extends z.ZodTypeAny>(dataSchema: T) =>
     response: dataSchema,
   });
 
+/** Mentor tiers a user can pick at signup (Campus Mentors are assigned by a Campus Lead). */
+export const PreferredMentorTierSchema = z.enum([
+  "IG_MENTOR",
+  "COMPANY_MENTOR",
+]);
+export type PreferredMentorTier = z.infer<typeof PreferredMentorTierSchema>;
+
 export const UserInfoSchema = z.object({
   muid: z.string(),
   full_name: z.string(),
@@ -40,6 +47,11 @@ export const UserInfoSchema = z.object({
   interested_in_gig_work: z.boolean().optional(),
   is_verified: z.boolean().optional(),
   company: z.unknown().nullable().optional(),
+  // Null for users who signed up before the backend stored it; an unknown
+  // value falls back to null instead of failing the whole user-info parse.
+  preferred_mentor_tier: PreferredMentorTierSchema.nullable()
+    .optional()
+    .catch(null),
 });
 export type UserInfo = z.infer<typeof UserInfoSchema>;
 

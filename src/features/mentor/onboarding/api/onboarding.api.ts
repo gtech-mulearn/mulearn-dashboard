@@ -20,6 +20,20 @@ export async function getMentorApplicationStatus(): Promise<MentorStatusData> {
   return res.response;
 }
 
+// ─── GET /register/?id= ───────────────────────────────────────────────────────
+// One of the user's own applications, any status — the edit/reapply prefill
+// source (GET /profile/ only serves APPROVED mentors).
+export async function getMentorApplicationById(
+  id: string,
+): Promise<MentorApplication> {
+  const res = await apiClient.get(
+    `${endpoints.mentor.register}?id=${encodeURIComponent(id)}`,
+    MentorApplicationResponseSchema,
+    { skipAuthRedirectOn403: true },
+  );
+  return res.response;
+}
+
 // ─── POST /register/ ──────────────────────────────────────────────────────────
 // Submit a new mentor application.
 export async function submitMentorApplication(

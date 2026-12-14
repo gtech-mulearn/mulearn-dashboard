@@ -11,7 +11,11 @@
  */
 
 import { cookies } from "next/headers";
-import { TOUR_COOKIE_NAME, TOUR_COOKIE_OPTIONS } from "./constants";
+import {
+  PAGE_TOURS_SKIP_KEY,
+  TOUR_COOKIE_NAME,
+  TOUR_COOKIE_OPTIONS,
+} from "./constants";
 import {
   parseTourCookiePayload,
   serializeTourCookiePayload,
@@ -51,6 +55,17 @@ export async function recordTourOutcome(
   store.set(
     TOUR_COOKIE_NAME,
     serializeTourCookiePayload(next),
+    TOUR_COOKIE_OPTIONS,
+  );
+}
+
+/** Drops the page-tours dismissal so page tours auto-launch again. */
+export async function resetPageTours(): Promise<void> {
+  const store = await cookies();
+  const { [PAGE_TOURS_SKIP_KEY]: _dismissed, ...rest } = await readPayload();
+  store.set(
+    TOUR_COOKIE_NAME,
+    serializeTourCookiePayload(rest),
     TOUR_COOKIE_OPTIONS,
   );
 }

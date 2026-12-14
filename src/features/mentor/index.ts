@@ -18,6 +18,7 @@ export { MentorOnboardingForm } from "./onboarding/components/mentor-onboarding-
 export {
   deriveOnboardingState,
   useMentorApplication,
+  useMentorApplicationById,
   useMentorApplicationStatus,
   useMentorProfile,
 } from "./onboarding/hooks/use-onboarding";

@@ -361,14 +361,6 @@ export function ProfilePageClient() {
             )}
           </div>
         </div>
-
-        <div className="w-full max-w-full overflow-x-hidden lg:col-span-1">
-          <ProfileSidebar
-            profile={profile}
-            isOwnProfile={true}
-            onAccountSettings={() => setShowAccountSettings(true)}
-          />
-        </div>
       </div>
 
       {/* Modals */}
@@ -390,6 +382,7 @@ export function ProfilePageClient() {
         onOpenChange={setShowEditInterestGroups}
         currentGroups={profile.interest_groups}
         onSave={handleSaveInterestGroups}
+        maxGroups={profile.max_interest_groups}
       />
       <AccountSettingsModal
         open={showAccountSettings}

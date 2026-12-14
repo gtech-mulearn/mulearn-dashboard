@@ -184,7 +184,6 @@ export function JobStepper({
                   disabled={isSubmitting}
                   onClick={handleFinalSubmit}
                   className="w-full gap-2 sm:w-auto"
-                  data-tour-id="page:company-jobs-create:submit"
                 >
                   {isSubmitting ? (
                     <>

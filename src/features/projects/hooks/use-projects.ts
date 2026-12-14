@@ -37,11 +37,15 @@ export function useProjectMembers(projectId: string) {
   });
 }
 
-export function usePublicProjects(search: string, page: number) {
+export function usePublicProjects(
+  search: string,
+  page: number,
+  sortBy: string,
+) {
   return useQuery({
-    queryKey: projectsKeys.public(search, page),
+    queryKey: projectsKeys.public(search, page, sortBy),
     queryFn: () =>
-      listProjects({ search: search || undefined, page, perPage: 12 }),
+      listProjects({ search: search || undefined, page, perPage: 12, sortBy }),
     staleTime: 30_000,
     placeholderData: keepPreviousData,
   });

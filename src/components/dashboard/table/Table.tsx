@@ -44,6 +44,7 @@ type TableProps = {
   customCellRender?: (column: string, row: Data) => ReactElement | null;
   slNoCellClassName?: string;
   customActionRender?: (row: Data) => ReactElement | null;
+  onRowClick?: (row: Data) => void;
 };
 
 function convertToTableData(dateString: unknown): string {
@@ -166,7 +167,12 @@ const Table: FC<TableProps> = (props) => {
                   {props.rows.map((rowData, index) => (
                     <tr
                       key={`${rowData.id ?? index}`}
-                      className="odd:bg-muted/70 even:bg-transparent"
+                      className={`odd:bg-muted/70 even:bg-transparent ${props.onRowClick ? "cursor-pointer" : ""}`}
+                      onClick={
+                        props.onRowClick
+                          ? () => props.onRowClick?.(rowData)
+                          : undefined
+                      }
                     >
                       <td
                         className={`border-b border-border px-3.5 py-3 w-16 ${props.slNoCellClassName ?? ""}`}
