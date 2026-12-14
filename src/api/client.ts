@@ -5,7 +5,9 @@
 // docs/superpowers/specs/2026-06-20-remove-bff-proxy-design.md.
 // ─────────────────────────────────────────────────────────────────────────────
 // publicApiClient  → no auth header
-// apiClient        → attaches Bearer token, refreshes on expiry, redirects on fail
+// apiClient        → attaches Bearer token, refreshes on expiry, redirects when the
+//                    refresh is refused (a refresh that can't be done throws, and keeps
+//                    the session: src/api/refresh.client.ts)
 // authedFetch      → raw fetch with Bearer + refresh-retry (for multipart callers)
 // ─────────────────────────────────────────────────────────────────────────────
 

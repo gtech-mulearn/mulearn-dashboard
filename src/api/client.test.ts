@@ -99,6 +99,63 @@ describe("apiClient token expiry", () => {
     expect(refreshAccessToken).toHaveBeenCalledTimes(1);
     expect(fetchMock).toHaveBeenCalledTimes(2);
   });
+
+  describe("when the refresh can't be done", () => {
+    const expired = () =>
+      json(401, {
+        hasError: true,
+        message: { general: ["Token Expired or Invalid"] },
+        statusCode: 1000,
+      });
+    const unavailable = () =>
+      new ApiError(503, "Couldn't renew your session right now.", undefined, {
+        kind: "unavailable",
+      });
+
+    it("throws the refresh's error and keeps the session (apiClient)", async () => {
+      refreshAccessToken.mockRejectedValue(unavailable());
+      fetchMock.mockResolvedValueOnce(expired());
+
+      await expect(
+        apiClient.get("/api/v1/dashboard/user/info/"),
+      ).rejects.toMatchObject({ status: 503, kind: "unavailable" });
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      expect(Cookies.get("accessToken")).toBe("stale-token");
+      expect(Cookies.get("refreshToken")).toBe("refresh-token");
+    });
+
+    it("throws the refresh's error and keeps the session (blob)", async () => {
+      refreshAccessToken.mockRejectedValue(unavailable());
+      fetchMock.mockResolvedValueOnce(expired());
+
+      await expect(
+        apiClient.get("/api/v1/dashboard/report/", undefined, {
+          responseType: "blob",
+        }),
+      ).rejects.toMatchObject({ kind: "unavailable" });
+      expect(Cookies.get("refreshToken")).toBe("refresh-token");
+    });
+
+    it("throws the refresh's error and keeps the session (authedFetch)", async () => {
+      refreshAccessToken.mockRejectedValue(unavailable());
+      fetchMock.mockResolvedValueOnce(expired());
+
+      await expect(
+        authedFetch("/api/v1/dashboard/profile/cover/", { method: "POST" }),
+      ).rejects.toMatchObject({ kind: "unavailable" });
+      expect(Cookies.get("refreshToken")).toBe("refresh-token");
+    });
+
+    it("still signs out when the refresh is refused", async () => {
+      refreshAccessToken.mockResolvedValue(null);
+      fetchMock.mockResolvedValueOnce(expired());
+
+      await expect(
+        apiClient.get("/api/v1/dashboard/user/info/"),
+      ).rejects.toMatchObject({ status: 401, message: "Session expired" });
+      expect(Cookies.get("refreshToken")).toBeUndefined();
+    });
+  });
 });
 
 describe("apiClient errors", () => {

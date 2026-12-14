@@ -22,7 +22,12 @@ How the dashboard signs users in, keeps their session, and decides which pages t
 
 ## Refresh
 
-**Today** concurrent refreshes inside one tab already share one promise (`inFlight` in `src/api/refresh.client.ts`); across tabs, each tab refreshes on its own. The refresh route (`src/app/api/auth/refresh/route.ts`, through `src/api/refresh.server.ts`) also refreshes on the server when a page loads with an expired token. The browser refresh, the refresh route and `getServerUser` all treat any failure, a 503 included, as signed out (issue 0042).
+**Today:**
+- In the browser (`src/api/refresh.client.ts`), concurrent refreshes inside one tab share one promise, and across tabs a Web Locks lock lets one tab refresh at a time (issue 0023). The lock is held until the refresh request settles, and the request is cut off after 15 s.
+- A refresh starts from the token the failed request was sent with, so a token another tab already stored is used without a call. A tab that waited behind another tab's refresh never sends the same refresh token again.
+- A refresh acts only on the session it started with: if the refresh token changed while it was out, its answer neither replaces nor ends the session in the cookies.
+- Only the backend refusing the refresh token signs the browser out: a 400, 401 or 403 with the failure envelope. A network error, a timeout or a 5xx keeps the session, and the request fails with an `ApiError` of kind `unavailable`.
+- The refresh route (`src/app/api/auth/refresh/route.ts`, through `src/api/refresh.server.ts`) also refreshes on the server when a page loads with an expired token. It and `getServerUser` still treat any failure, a 503 included, as signed out (issue 0042).
 
 **Target:** one refresh at a time, across tabs ([ADR-010](adr/ADR-010-single-flight-refresh.md)).
 
