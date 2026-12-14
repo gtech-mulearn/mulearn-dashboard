@@ -8,6 +8,13 @@ import Pagination from "@/components/dashboard/table/pagination";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { PageHeader } from "@/components/ui/page-header";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { StateDisplay } from "@/components/ui/state-display";
 import { useUserProfile } from "@/features/profile";
 import { useDebounce } from "@/hooks/use-debounce";
@@ -17,6 +24,14 @@ import { ProjectCard } from "./project-card";
 import { ProjectDetailModal } from "./project-detail-modal";
 import { ProjectWizard } from "./project-wizard";
 
+const SORT_OPTIONS = [
+  { value: "-created_at", label: "Recent" },
+  { value: "created_at", label: "Oldest" },
+  { value: "-upvotes", label: "Most voted" },
+  { value: "upvotes", label: "Least voted" },
+];
+const DEFAULT_SORT = "-created_at";
+
 export function ProjectsListingPage() {
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -25,6 +40,12 @@ export function ProjectsListingPage() {
   const [page, setPage] = useState(() => {
     const p = Number(searchParams.get("page"));
     return p > 0 ? p : 1;
+  });
+  const [sortBy, setSortBy] = useState(() => {
+    const s = searchParams.get("sort");
+    return SORT_OPTIONS.some((o) => o.value === s)
+      ? (s as string)
+      : DEFAULT_SORT;
   });
   const [detailId, setDetailId] = useState<string | undefined>();
   const [showWizard, setShowWizard] = useState(false);
@@ -54,14 +75,16 @@ export function ProjectsListingPage() {
   useEffect(() => {
     const params = new URLSearchParams();
     if (debouncedSearch) params.set("q", debouncedSearch);
+    if (sortBy !== DEFAULT_SORT) params.set("sort", sortBy);
     if (page > 1) params.set("page", String(page));
     const qs = params.toString() !== "" ? `?${params}` : "";
     router.replace(`/dashboard/projects${qs}`);
-  }, [debouncedSearch, page, router]);
+  }, [debouncedSearch, sortBy, page, router]);
 
   const { data, isLoading, isError, refetch } = usePublicProjects(
     debouncedSearch,
     page,
+    sortBy,
   );
 
   const projects = data?.projects ?? [];
@@ -103,6 +126,27 @@ export function ProjectsListingPage() {
                   className="h-9"
                 />
               </div>
+              <Select
+                value={sortBy}
+                onValueChange={(v) => {
+                  setSortBy(v);
+                  setPage(1);
+                }}
+              >
+                <SelectTrigger
+                  aria-label="Sort projects"
+                  className="h-9 w-full sm:w-40"
+                >
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  {SORT_OPTIONS.map((o) => (
+                    <SelectItem key={o.value} value={o.value}>
+                      {o.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
               {currentUserId && (
                 <Button onClick={() => setShowWizard(true)}>
                   <Plus className="mr-1 h-4 w-4" />
