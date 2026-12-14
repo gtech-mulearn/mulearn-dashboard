@@ -8,8 +8,11 @@ import {
   failingTests,
   readBaseline,
   run,
+  runSummaryProblem,
+  UNFINISHED,
   type VitestReport,
 } from "./check-test-baseline";
+import { summarize } from "./vitest-run-summary";
 
 const ROOT = "C:\\repo"; // process.cwd() on Windows; Vitest reports paths with forward slashes
 
@@ -134,6 +137,84 @@ describe("failingTests", () => {
       "src/g.test.ts > (file failed outside its tests)",
       "src/g.test.ts > fails",
     ]);
+  });
+});
+
+describe("failingTests, when a worker crashes", () => {
+  // As Vitest 4.1 reports a file whose worker was killed: "passed", the tests it didn't reach pending.
+  const crashedFile = {
+    name: "C:/repo/src/h.test.ts",
+    status: "passed",
+    assertionResults: [
+      { title: "ran", ancestorTitles: [], fullName: "ran", status: "passed" },
+      {
+        title: "never ran",
+        ancestorTitles: [],
+        fullName: "never ran",
+        status: "pending",
+      },
+    ],
+  };
+
+  it("lists a file whose tests never finished", () => {
+    expect(failingTests(report(crashedFile), ROOT)).toEqual([
+      `src/h.test.ts > ${UNFINISHED}`,
+    ]);
+  });
+
+  it("doesn't count skipped or todo tests as unfinished", () => {
+    const skipping = {
+      ...passingFile,
+      assertionResults: [
+        { title: "s", ancestorTitles: [], fullName: "s", status: "skipped" },
+        { title: "t", ancestorTitles: [], fullName: "t", status: "todo" },
+      ],
+    };
+    expect(failingTests(report(skipping), ROOT)).toEqual([]);
+  });
+});
+
+describe("runSummaryProblem", () => {
+  function summaryFile(content: unknown): string {
+    const path = join(mkdtempSync(join(tmpdir(), "summary-")), "summary.json");
+    writeFileSync(
+      path,
+      typeof content === "string" ? content : JSON.stringify(content),
+    );
+    return path;
+  }
+
+  it("accepts a run that ended with failures but no unhandled error", () => {
+    expect(runSummaryProblem(summaryFile(summarize([], "failed")))).toBe(
+      undefined,
+    );
+    expect(runSummaryProblem(summaryFile(summarize([], "passed")))).toBe(
+      undefined,
+    );
+  });
+
+  it("fails on an unhandled error, and says what it was", () => {
+    const problem = runSummaryProblem(
+      summaryFile(
+        summarize([{ name: "Error", message: "leaked rejection" }], "failed"),
+      ),
+    );
+    expect(problem).toMatch(/1 unhandled error\b/);
+    expect(problem).toContain("Error: leaked rejection");
+  });
+
+  it("fails on an interrupted run", () => {
+    expect(
+      runSummaryProblem(summaryFile(summarize([], "interrupted"))),
+    ).toMatch(/interrupted/);
+  });
+
+  it("fails when the summary is missing or isn't one", () => {
+    expect(runSummaryProblem("/nonexistent/summary.json")).toMatch(/not found/);
+    expect(runSummaryProblem(summaryFile("{"))).toMatch(/Can't read/);
+    expect(runSummaryProblem(summaryFile({ reason: "failed" }))).toMatch(
+      /Not a Vitest run summary/,
+    );
   });
 });
 
@@ -303,6 +384,76 @@ describe("run", () => {
       expect(exec("--vitest-exit-code=")).toBe(1);
       expect(exec("--vitest-exit-code")).toBe(1);
       expect(exec("--vitest-exit-code=one")).toBe(1);
+    });
+
+    it("fails when listed failures hide an unhandled error", () => {
+      const { root, lines, exec } = setup(
+        "# list\nsrc/b.test.ts > b breaks\n",
+        undefined,
+      );
+      writeFileSync(join(root, "report.json"), JSON.stringify(withRoot(root)));
+      writeFileSync(
+        join(root, "summary.json"),
+        JSON.stringify(summarize([{ message: "boom" }], "failed")),
+      );
+      expect(exec("--vitest-exit-code=1", "--run-summary=summary.json")).toBe(
+        1,
+      );
+      expect(lines.join("\n")).toMatch(/unhandled error/);
+    });
+
+    it("fails when listed failures hide a crashed worker", () => {
+      const { root, lines, exec } = setup(
+        "# list\nsrc/b.test.ts > b breaks\n",
+        undefined,
+      );
+      const crashed = report({
+        ...failingFile,
+        name: join(root, "src", "b.test.ts"),
+        assertionResults: [
+          ...failingFile.assertionResults,
+          {
+            title: "never ran",
+            ancestorTitles: ["b"],
+            fullName: "b never ran",
+            status: "pending",
+          },
+        ],
+      });
+      writeFileSync(join(root, "report.json"), JSON.stringify(crashed));
+      writeFileSync(
+        join(root, "summary.json"),
+        JSON.stringify(summarize([], "failed")),
+      );
+      expect(exec("--vitest-exit-code=1", "--run-summary=summary.json")).toBe(
+        1,
+      );
+      expect(lines.join("\n")).toContain(`src/b.test.ts > ${UNFINISHED}`);
+    });
+
+    it("passes when the run summary is clean", () => {
+      const { root, exec } = setup(
+        "# list\nsrc/b.test.ts > b breaks\n",
+        undefined,
+      );
+      writeFileSync(join(root, "report.json"), JSON.stringify(withRoot(root)));
+      writeFileSync(
+        join(root, "summary.json"),
+        JSON.stringify(summarize([], "failed")),
+      );
+      expect(exec("--vitest-exit-code=1", "--run-summary=summary.json")).toBe(
+        0,
+      );
+    });
+
+    it("fails on an empty --run-summary", () => {
+      const { root, exec } = setup(
+        "# list\nsrc/b.test.ts > b breaks\n",
+        undefined,
+      );
+      writeFileSync(join(root, "report.json"), JSON.stringify(withRoot(root)));
+      expect(exec("--run-summary=")).toBe(1);
+      expect(exec("--run-summary")).toBe(1);
     });
 
     it("never updates the baseline from a run that crashed", () => {

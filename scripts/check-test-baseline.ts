@@ -5,13 +5,17 @@
  *   bun scripts/check-test-baseline.ts vitest-report.json            check
  *   bun scripts/check-test-baseline.ts vitest-report.json --update   remove entries that no longer fail
  *   ... --vitest-exit-code=<code>   also check the run's exit code (CI passes it)
+ *   ... --run-summary=<path>        also check the run summary scripts/vitest-run-summary.ts wrote (CI passes it)
  *
  * Exits 1 when a failing test or test file isn't listed, when a listed test no longer fails (it
  * passes, or it no longer exists), when the list isn't sorted, or when the report is missing or
  * unreadable. With --vitest-exit-code, it also exits 1 when the exit code isn't explained by the
  * report: Vitest crashed or was stopped (a code other than 0 or 1), exited 1 with nothing failing
- * in the report (an unhandled error, which the JSON report leaves out), or exited 0 with failures
- * in it (the report is from another run).
+ * in the report, or exited 0 with failures in it (the report is from another run).
+ * With --run-summary, it also exits 1 when the run had an unhandled error or was interrupted, which
+ * the JSON report leaves out and which the exit code can't show while listed tests fail.
+ * A test still pending at the end of the run never finished (its worker crashed or was stopped):
+ * its file is reported as "(tests never finished)", which no baseline entry can excuse.
  * --update never adds a failure to the list; it seeds the list only when the list doesn't exist yet.
  * Rules: docs/architecture/github-issues/README.md#rules-for-the-check-scripts.
  */
@@ -50,6 +54,11 @@ export interface VitestReport {
 const LOAD_FAILURE = "(file failed to load)";
 /** A file that failed outside its tests: a beforeAll or afterAll hook threw. */
 const FILE_FAILURE = "(file failed outside its tests)";
+/**
+ * A file with a test still pending when the run ended: its worker crashed or was stopped. Vitest
+ * then reports the file as passed and the tests it didn't reach as pending.
+ */
+export const UNFINISHED = "(tests never finished)";
 
 const slashes = (p: string) => p.replace(/\\/g, "/");
 
@@ -82,6 +91,9 @@ export function failingTests(report: VitestReport, root: string): string[] {
         a.fullName ?? [...(a.ancestorTitles ?? []), a.title].join(" ");
       ids.add(`${rel} > ${name}`);
     }
+    if (file.assertionResults.some((a) => a.status === "pending")) {
+      ids.add(`${rel} > ${UNFINISHED}`);
+    }
     if (file.status !== "failed") continue;
     if (file.assertionResults.length === 0) {
       ids.add(`${rel} > ${LOAD_FAILURE}`);
@@ -112,6 +124,46 @@ export function exitCodeProblem(
       : undefined;
   }
   return `Vitest exited with code ${exitCode}, which isn't a test failure: it crashed or was stopped. See its output.`;
+}
+
+/**
+ * Why the run summary (scripts/vitest-run-summary.ts) fails the run, if it does: an unhandled
+ * error, an interrupted run, or a summary that is missing or unreadable.
+ */
+export function runSummaryProblem(path: string): string | undefined {
+  if (!existsSync(path))
+    return `Run summary not found: ${path}. Run Vitest with --reporter=./scripts/vitest-run-summary.ts.`;
+  let summary: unknown;
+  try {
+    summary = JSON.parse(readFileSync(path, "utf8"));
+  } catch (e) {
+    return `Can't read ${path}: ${e instanceof Error ? e.message : String(e)}`;
+  }
+  const record =
+    typeof summary === "object" && summary !== null
+      ? (summary as Record<string, unknown>)
+      : {};
+  const { reason, unhandledErrors, messages } = record;
+  if (typeof unhandledErrors !== "number" || typeof reason !== "string")
+    return `Not a Vitest run summary: ${path}`;
+  if (unhandledErrors > 0) {
+    const shown = Array.isArray(messages) ? messages.map(String) : [];
+    return [
+      `Vitest had ${unhandledErrors} unhandled error${unhandledErrors === 1 ? "" : "s"}. A test leaked a rejection or an exception; see Vitest's output.`,
+      ...shown.map((m) => `  ${m}`),
+    ].join("\n");
+  }
+  if (reason === "interrupted")
+    return "The Vitest run was interrupted before every test ran.";
+  return undefined;
+}
+
+/** The value of --run-summary=<path>: undefined when absent, null when malformed. */
+function readRunSummaryArg(args: string[]): string | null | undefined {
+  const arg = args.find((a) => a.startsWith("--run-summary"));
+  if (arg === undefined) return undefined;
+  const match = /^--run-summary=(.+)$/.exec(arg);
+  return match ? match[1] : null;
 }
 
 /** The value of --vitest-exit-code=<code>: undefined when absent, null when malformed. */
@@ -166,9 +218,10 @@ export function run(
   const update = args.includes("--update");
   const reportArg = args.find((a) => !a.startsWith("--"));
   const exitCode = readExitCode(args);
-  if (!reportArg || exitCode === null) {
+  const summaryArg = readRunSummaryArg(args);
+  if (!reportArg || exitCode === null || summaryArg === null) {
     io.error(
-      "Usage: bun scripts/check-test-baseline.ts <vitest-report.json> [--update] [--vitest-exit-code=<code>]",
+      "Usage: bun scripts/check-test-baseline.ts <vitest-report.json> [--update] [--vitest-exit-code=<code>] [--run-summary=<path>]",
     );
     return 1;
   }
@@ -179,8 +232,11 @@ export function run(
     return 1;
   }
   const failing = failingTests(report, io.root);
-  const problem =
-    exitCode === undefined ? undefined : exitCodeProblem(exitCode, failing);
+  const problems = [
+    exitCode === undefined ? undefined : exitCodeProblem(exitCode, failing),
+    summaryArg === undefined ? undefined : runSummaryProblem(at(summaryArg)),
+  ].filter((p): p is string => p !== undefined);
+  const problem = problems.length > 0 ? problems.join("\n") : undefined;
   if (problem && update) {
     io.error(problem);
     io.error("The baseline is not updated from this run.");
