@@ -22,7 +22,15 @@ How the dashboard signs users in, keeps their session, and decides which pages t
 
 ## Refresh
 
-**Today** concurrent refreshes inside one tab already share one promise (`inFlight` in `src/api/refresh.client.ts`); across tabs, each tab refreshes on its own. The refresh route (`src/app/api/auth/refresh/route.ts`, through `src/api/refresh.server.ts`) also refreshes on the server when a page loads with an expired token. The browser refresh, the refresh route and `getServerUser` all treat any failure, a 503 included, as signed out (issue 0042).
+**Today:**
+- In the browser (`src/api/refresh.client.ts`), concurrent refreshes inside one tab share one promise, and across tabs a Web Locks lock lets one tab refresh at a time (issue 0023). The lock is held until the refresh settles, and each request is cut off after 15 s. A request that is cut off may still run on the server, so after the cutoff another request with the same refresh token can overlap it. That is harmless while get-access-token returns the refresh token it was sent; rotating refresh tokens (phase 2 of the key separation) must handle it.
+- A refresh starts from the token the failed request was sent with, so a token another tab already stored is used without a call. A tab that waited behind another tab's refresh never sends the same refresh token again: it reports what that refresh ended with, including a 429's wait, which the tab holding the lock leaves in a short-lived cookie (`refreshFailure`) before it releases the lock.
+- A refresh acts only on the session it started with: if the refresh token changed while it was out, its answer neither replaces nor ends the session in the cookies.
+- Only the backend refusing the refresh token signs the user out: a 400, 401 or 403 with the failure envelope (`src/api/refresh-outcome.ts`, shared by the browser and the server). Anything else keeps the session (issue 0042):
+  - In the browser, a network error, a timeout or a 5xx is tried once more after 2 s, inside the lock, and then the request fails with an `ApiError` of kind `unavailable`. A 429 isn't tried again: it fails at once with kind `rate_limited` and its `Retry-After`.
+  - The dashboard shell's guard (`src/app/(dashboard)/onboarding-guard.tsx`) sends the tab to sign-in only when there is no session or the user info request ended with a 401. Any other failure shows a retry.
+  - The refresh route (`src/app/api/auth/refresh/route.ts`, through `src/api/refresh.server.ts`) refreshes on the server when a page loads with an expired token. When the backend can't be reached it keeps the cookies and answers 503 with `Retry-After` and a link that tries again.
+  - `getServerUser` returns null only for a 401 or 403. A refresh that couldn't be done, a 5xx or a network error throws, and the route group's `error.tsx` offers a retry.
 
 **Target:** one refresh at a time, across tabs ([ADR-010](adr/ADR-010-single-flight-refresh.md)).
 

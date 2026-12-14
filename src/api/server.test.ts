@@ -50,11 +50,38 @@ afterEach(() => {
 });
 
 describe("serverApiClient — refresh after a 401", () => {
+  it("throws the refresh's error, not a 401, when the refresh couldn't be done", async () => {
+    fetchMock.mockResolvedValueOnce(json(401, {}));
+    const { refreshUnavailable } = await import("./refresh-outcome");
+    refreshAccessTokenServer.mockResolvedValue(refreshUnavailable("req_9"));
+
+    await expect(serverApiClient.get("/api/v1/thing/")).rejects.toMatchObject({
+      status: 503,
+      kind: "unavailable",
+      requestId: "req_9",
+    });
+    expect(cookieStore.set).not.toHaveBeenCalled();
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("throws the 401 when the backend refused the refresh token", async () => {
+    fetchMock.mockResolvedValueOnce(json(401, {}));
+    refreshAccessTokenServer.mockResolvedValue({ status: "refused" });
+
+    await expect(serverApiClient.get("/api/v1/thing/")).rejects.toMatchObject({
+      status: 401,
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
   it("re-sets the access cookie readable for 15 minutes, like sign-in", async () => {
     fetchMock
       .mockResolvedValueOnce(json(401, {}))
       .mockResolvedValueOnce(json(200, { response: { ok: true } }));
-    refreshAccessTokenServer.mockResolvedValue("fresh-access");
+    refreshAccessTokenServer.mockResolvedValue({
+      status: "ok",
+      accessToken: "fresh-access",
+    });
 
     const data = await serverApiClient.get("/api/v1/thing/");
 
@@ -90,7 +117,10 @@ describe("serverApiClient — refresh after a 401", () => {
 
   it("treats a cookie store that refuses writes (Server Components) as a failed refresh", async () => {
     fetchMock.mockResolvedValueOnce(json(401, {}));
-    refreshAccessTokenServer.mockResolvedValue("fresh-access");
+    refreshAccessTokenServer.mockResolvedValue({
+      status: "ok",
+      accessToken: "fresh-access",
+    });
     cookieStore.set.mockImplementationOnce(() => {
       throw new Error("Cookies can only be modified in a Server Action");
     });
@@ -99,5 +129,62 @@ describe("serverApiClient — refresh after a 401", () => {
       status: 401,
     });
     expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("builds the error from the retried request when the retry fails", async () => {
+    fetchMock
+      .mockResolvedValueOnce(
+        json(401, {
+          hasError: true,
+          statusCode: 1000,
+          code: "auth.token_expired",
+          message: { general: ["Token Expired or Invalid"] },
+          requestId: "req_first",
+        }),
+      )
+      .mockResolvedValueOnce(
+        json(404, {
+          hasError: true,
+          statusCode: 404,
+          code: "events.not_found",
+          message: { general: ["Event not found"] },
+          requestId: "req_retry",
+        }),
+      );
+    refreshAccessTokenServer.mockResolvedValue({
+      status: "ok",
+      accessToken: "fresh-access",
+    });
+
+    await expect(
+      serverApiClient.get("/api/v1/events/42/"),
+    ).rejects.toMatchObject({
+      status: 404,
+      statusCode: 404,
+      code: "events.not_found",
+      message: "Event not found",
+      requestId: "req_retry",
+      endpoint: "/api/v1/events/42/",
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+  });
+
+  it("reads the retried response's headers, such as Retry-After on a 429", async () => {
+    fetchMock.mockResolvedValueOnce(json(401, {})).mockResolvedValueOnce(
+      new Response(JSON.stringify({ detail: "Throttled" }), {
+        status: 429,
+        headers: { "Content-Type": "application/json", "Retry-After": "7" },
+      }),
+    );
+    refreshAccessTokenServer.mockResolvedValue({
+      status: "ok",
+      accessToken: "fresh-access",
+    });
+
+    await expect(serverApiClient.get("/api/v1/thing/")).rejects.toMatchObject({
+      status: 429,
+      kind: "rate_limited",
+      retryAfter: 7,
+    });
   });
 });

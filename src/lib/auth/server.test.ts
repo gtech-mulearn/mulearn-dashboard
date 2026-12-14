@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({
   refreshToken: "refresh" as string | undefined,
   user: null as unknown,
+  error: undefined as unknown,
   redirect: vi.fn((url: string) => {
     throw new Error(`REDIRECT ${url}`);
   }),
@@ -18,12 +19,24 @@ vi.mock("next/headers", () => ({
 }));
 vi.mock("next/navigation", () => ({ redirect: mocks.redirect }));
 vi.mock("../../api/server", () => ({
-  serverApiClient: { get: async () => mocks.user },
+  serverApiClient: {
+    get: async () => {
+      if (mocks.error !== undefined) throw mocks.error;
+      return mocks.user;
+    },
+  },
 }));
 
+import { ApiError } from "../../api/errors";
 import { CAPABILITIES } from "./capabilities";
 import { ROLES } from "./roles";
-import { hasCapability, requireCapability, type ServerUser } from "./server";
+import {
+  getServerUser,
+  hasCapability,
+  requireAuth,
+  requireCapability,
+  type ServerUser,
+} from "./server";
 
 const PUSH = CAPABILITIES.PUSH_NOTIFICATIONS;
 
@@ -111,5 +124,58 @@ describe("requireCapability", () => {
   it("sends a signed-out visitor to the login page", async () => {
     mocks.refreshToken = undefined;
     await expect(requireCapability(PUSH)).rejects.toThrow("REDIRECT /login");
+  });
+});
+
+describe("getServerUser (issue 0042)", () => {
+  beforeEach(() => {
+    mocks.refreshToken = "refresh";
+    mocks.user = makeUser([ROLES.STUDENT]);
+    mocks.error = undefined;
+    mocks.redirect.mockClear();
+  });
+
+  it("is null without a refresh token", async () => {
+    mocks.refreshToken = undefined;
+    await expect(getServerUser()).resolves.toBeNull();
+  });
+
+  it.each([
+    401, 403,
+  ])("is null when the backend says the session is invalid (%s)", async (status) => {
+    mocks.error = new ApiError(status, "Session expired");
+    await expect(getServerUser()).resolves.toBeNull();
+  });
+
+  it("throws a refresh that couldn't be done, instead of signing the user out", async () => {
+    mocks.error = new ApiError(503, "Couldn't renew", undefined, {
+      kind: "unavailable",
+    });
+    await expect(getServerUser()).rejects.toMatchObject({
+      status: 503,
+      kind: "unavailable",
+    });
+    await expect(requireAuth()).rejects.toMatchObject({ kind: "unavailable" });
+    expect(mocks.redirect).not.toHaveBeenCalled();
+  });
+
+  it("throws a backend error, such as a 502", async () => {
+    mocks.error = new ApiError(502, "Bad gateway");
+    await expect(getServerUser()).rejects.toMatchObject({ status: 502 });
+  });
+
+  it("turns a network failure into kind unavailable", async () => {
+    mocks.error = new TypeError("fetch failed");
+    await expect(getServerUser()).rejects.toMatchObject({
+      status: 503,
+      kind: "unavailable",
+      endpoint: "/api/v1/dashboard/user/info/",
+    });
+  });
+
+  it("lets other errors through unchanged, such as Next's own signals", async () => {
+    const signal = new Error("NEXT_REDIRECT");
+    mocks.error = signal;
+    await expect(getServerUser()).rejects.toBe(signal);
   });
 });

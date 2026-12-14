@@ -192,7 +192,7 @@ CI compares four things with a list of what exists on `dev` today, in `scripts/a
 | `bun scripts/check-feature-imports.ts` | code outside a feature imports a file inside it, or a feature has no `index.ts` | importing `@/features/<name>`; export the thing from `index.ts` if it's missing, or move a generic helper to `src/components/`, `src/hooks/` or `src/lib/` |
 | `bun scripts/check-import-cycles.ts` | a new import cycle appears | breaking the cycle, usually by moving the shared piece down to a layer both sides can import |
 | `bun scripts/check-query-keys.ts` | a file gains an inline `queryKey` array | using the feature's key factory in `hooks/query-keys.ts` |
-| `bun scripts/check-test-baseline.ts <report>` | a test that isn't in the baseline fails | fixing the test. Produce the report with `bunx vitest run --reporter=json --outputFile=vitest-report.json` |
+| `bun scripts/check-test-baseline.ts <report>` | a test, or a test file's `beforeAll`/`afterAll` hook, fails and isn't in the baseline, or a test never finished (a crashed worker); in CI also when Vitest's exit code doesn't match the report, or the run had an unhandled error or was interrupted | fixing the test. Produce the report with `bunx vitest run --reporter=default --reporter=json --outputFile.json=vitest-report.json --reporter=./scripts/vitest-run-summary.ts`, and run the check straight after it with `--vitest-exit-code=$? --run-summary=vitest-run-summary.json` |
 
 [How CI enforces each rule](docs/architecture/04-module-rules.md#how-ci-enforces-each-rule) has the full list.
 

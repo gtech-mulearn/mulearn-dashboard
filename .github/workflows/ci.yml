@@ -78,13 +78,24 @@ jobs:
       - name: Install dependencies
         run: bun install --frozen-lockfile
 
-      # Some tests fail today. They are listed in scripts/allowlists/test-baseline.txt,
-      # and the next step decides the result: a new failure, or a listed test that passes, fails it.
+      # Some tests fail today, so Vitest exits 1. They are listed in scripts/allowlists/test-baseline.txt,
+      # and the next step decides the result from the report, the run summary and Vitest's exit code.
+      # It fails on a new failure, a listed test that passes, a test that never finished (a crashed
+      # worker), an unhandled error, an interrupted run, or an exit the report doesn't explain.
       - name: Run tests
-        run: bunx vitest run --reporter=json --outputFile=vitest-report.json || true
+        id: vitest
+        run: |
+          status=0
+          bunx vitest run --reporter=default --reporter=json --outputFile.json=vitest-report.json \
+            --reporter=./scripts/vitest-run-summary.ts || status=$?
+          echo "exit-code=$status" >> "$GITHUB_OUTPUT"
 
       - name: Check against the failure baseline
-        run: bun scripts/check-test-baseline.ts vitest-report.json
+        env:
+          VITEST_EXIT_CODE: ${{ steps.vitest.outputs.exit-code }}
+        run: >-
+          bun scripts/check-test-baseline.ts vitest-report.json
+          --vitest-exit-code="$VITEST_EXIT_CODE" --run-summary=vitest-run-summary.json
 
   build:
     name: Build

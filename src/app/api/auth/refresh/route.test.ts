@@ -58,7 +58,10 @@ beforeEach(() => {
 describe("refresh route — redirects stay on the caller's origin", () => {
   it("returns a relative Location after a successful refresh", async () => {
     cookieStore.get.mockReturnValue({ value: "refresh-token" });
-    refreshAccessTokenServer.mockResolvedValue("new-access-token");
+    refreshAccessTokenServer.mockResolvedValue({
+      status: "ok",
+      accessToken: "new-access-token",
+    });
 
     const res = await GET(requestFor("dashboard/connect-discord?code=ABC123"));
 
@@ -80,9 +83,9 @@ describe("refresh route — redirects stay on the caller's origin", () => {
     );
   });
 
-  it("returns a relative Location when the refresh call fails", async () => {
+  it("returns a relative Location when the backend refuses the refresh token", async () => {
     cookieStore.get.mockReturnValue({ value: "refresh-token" });
-    refreshAccessTokenServer.mockRejectedValue(new Error("backend down"));
+    refreshAccessTokenServer.mockResolvedValue({ status: "refused" });
 
     const res = await GET(requestFor("dashboard"));
 
@@ -92,7 +95,10 @@ describe("refresh route — redirects stay on the caller's origin", () => {
 
   it("still falls back to /dashboard for a hostile ruri", async () => {
     cookieStore.get.mockReturnValue({ value: "refresh-token" });
-    refreshAccessTokenServer.mockResolvedValue("new-access-token");
+    refreshAccessTokenServer.mockResolvedValue({
+      status: "ok",
+      accessToken: "new-access-token",
+    });
 
     const res = await GET(requestFor("https://evil.com"));
 
@@ -115,7 +121,10 @@ describe("refresh route — cookie options", () => {
 
   it("sets a readable 15-minute access cookie and a 1-day session flag", async () => {
     cookieStore.get.mockReturnValue({ value: "refresh-token" });
-    refreshAccessTokenServer.mockResolvedValue("new-access-token");
+    refreshAccessTokenServer.mockResolvedValue({
+      status: "ok",
+      accessToken: "new-access-token",
+    });
 
     await GET(requestFor("dashboard"));
 
@@ -152,10 +161,10 @@ describe("refresh route — cookie options", () => {
       () => cookieStore.get.mockReturnValue(undefined),
     ],
     [
-      "the refresh call fails",
+      "the backend refuses the refresh token",
       () => {
         cookieStore.get.mockReturnValue({ value: "refresh-token" });
-        refreshAccessTokenServer.mockRejectedValue(new Error("backend down"));
+        refreshAccessTokenServer.mockResolvedValue({ status: "refused" });
       },
     ],
   ])("clears access, refresh and the session flag when %s", async (_, arrange) => {
@@ -170,5 +179,56 @@ describe("refresh route — cookie options", () => {
       [{ name: "isAuthenticated", ...lax }],
     ]);
     expect(cookieStore.set).not.toHaveBeenCalled();
+  });
+});
+
+describe("refresh route — when the backend can't be reached (issue 0042)", () => {
+  async function outcome(kind: "unavailable" | "rate_limited") {
+    const { refreshOutcomeOf, refreshUnavailable } = await import(
+      "@/api/refresh-outcome"
+    );
+    return kind === "unavailable"
+      ? refreshUnavailable()
+      : refreshOutcomeOf(429, null, new Headers({ "Retry-After": "12" }));
+  }
+
+  it("keeps every cookie and answers 503 with a link that tries again", async () => {
+    cookieStore.get.mockReturnValue({ value: "refresh-token" });
+    refreshAccessTokenServer.mockResolvedValue(await outcome("unavailable"));
+
+    const res = await GET(requestFor("dashboard/connect-discord?code=ABC123"));
+
+    expect(res.status).toBe(503);
+    expect(res.headers.get("location")).toBeNull();
+    expect(res.headers.get("retry-after")).toBe("5");
+    expect(res.headers.get("cache-control")).toBe("no-store");
+    expect(res.headers.get("content-type")).toContain("text/html");
+    expect(await res.text()).toContain(
+      'href="/api/auth/refresh?ruri=dashboard%2Fconnect-discord%3Fcode%3DABC123"',
+    );
+    expect(cookieStore.delete).not.toHaveBeenCalled();
+    expect(cookieStore.set).not.toHaveBeenCalled();
+  });
+
+  it("asks for the wait a 429 gave", async () => {
+    cookieStore.get.mockReturnValue({ value: "refresh-token" });
+    refreshAccessTokenServer.mockResolvedValue(await outcome("rate_limited"));
+
+    const res = await GET(requestFor("dashboard"));
+
+    expect(res.status).toBe(503);
+    expect(res.headers.get("retry-after")).toBe("12");
+    expect(cookieStore.delete).not.toHaveBeenCalled();
+  });
+
+  it("sends a hostile ruri's retry to /dashboard, like the redirects", async () => {
+    cookieStore.get.mockReturnValue({ value: "refresh-token" });
+    refreshAccessTokenServer.mockResolvedValue(await outcome("unavailable"));
+
+    const res = await GET(requestFor('https://evil.com/"><script>'));
+
+    const body = await res.text();
+    expect(body).toContain('href="/api/auth/refresh?ruri=dashboard"');
+    expect(body).not.toContain("<script>");
   });
 });

@@ -7,10 +7,19 @@ import { cn } from "@/lib/utils";
 
 interface RequestIdProps {
   error: unknown;
-  /** "inline" shows the first 8 characters in one compact row; the whole id is copied either way. */
+  /**
+   * "inline" shows only the last INLINE_CHARACTERS characters, in one compact row; screen readers,
+   * the tooltip and the copy button get the whole id.
+   */
   variant?: "block" | "inline";
   className?: string;
 }
+
+/**
+ * Backend ids are "req_" + a UUIDv7 in hex. Its start is the timestamp, the same for every request
+ * in the same weeks; its end is random, so the last characters tell one request from another.
+ */
+const INLINE_CHARACTERS = 8;
 
 /**
  * "Request id: <id>" with a copy button, for an ApiError that carries the backend's request id
@@ -24,7 +33,7 @@ export function RequestId({
   const requestId = getRequestId(error);
   if (!requestId) return null;
 
-  const shown = variant === "inline" ? requestId.slice(0, 8) : requestId;
+  const shorten = variant === "inline" && requestId.length > INLINE_CHARACTERS;
 
   return (
     <span
@@ -34,7 +43,17 @@ export function RequestId({
       )}
     >
       <span title={requestId} className="font-mono break-all">
-        Request id: {shown}
+        Request id:{" "}
+        {shorten ? (
+          <>
+            <span aria-hidden="true">
+              …{requestId.slice(-INLINE_CHARACTERS)}
+            </span>
+            <span className="sr-only">{requestId}</span>
+          </>
+        ) : (
+          requestId
+        )}
       </span>
       <Button
         type="button"
