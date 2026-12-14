@@ -56,9 +56,12 @@ export function AppTopbar({ personaSwitcher }: AppTopbarProps) {
 
   const handleLogout = useCallback(async () => {
     try {
-      // Clear cookies server-side first: the HttpOnly refreshToken can't be removed
-      // by client js-cookie, and if it lingers the proxy refreshes a new accessToken
-      // and bounces /login back to /dashboard.
+      // Sign out on the server first: the route sends the refresh token to the
+      // backend's logout and clears the HttpOnly what's-new and tour cookies,
+      // which the page can't. The token cookies are readable
+      // (lib/auth/token-cookies.ts), so clearTokens() below removes them even
+      // when the server can't be reached: a refresh token left behind would let
+      // the proxy refresh and bounce /login back to /dashboard.
       await fetch("/api/auth/logout", { method: "POST" });
     } catch {
       toast.error("Couldn't reach the server, logging out locally");
