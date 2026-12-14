@@ -80,6 +80,7 @@ export type {
   LoginRequest,
   LoginResponse,
   LoginResponseData,
+  PreferredMentorTier,
   ReferralData,
   RefreshTokenRequest,
   RefreshTokenResponse,

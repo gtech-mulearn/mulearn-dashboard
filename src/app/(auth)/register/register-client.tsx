@@ -23,6 +23,7 @@ import {
   type CompanyDetailsValues,
   CompanySignupRequestSchema,
   type LearnerOrgType,
+  type PreferredMentorTier,
   RegisterForm,
   RegisterRoleDetails,
   RegisterRoleSelection,
@@ -259,6 +260,15 @@ export function RegisterClient({
       );
     }
 
+    // Mentor's IG / Company choice — stored by the backend so the mentor
+    // application form can read it back from user info.
+    const mentorTier: PreferredMentorTier | undefined =
+      selectedRole === "mentor"
+        ? values.isFreelancer || values.mentorType === "ig"
+          ? "IG_MENTOR"
+          : "COMPANY_MENTOR"
+        : undefined;
+
     // 2. Register the user first — useRegister saves tokens after this resolves,
     //    so subsequent authenticated calls (org creation/selection) will have a valid token.
     const result = await register.mutateAsync({
@@ -267,6 +277,7 @@ export function RegisterClient({
         email: basicData.email,
         ...(isGoogleSignup ? {} : { password: basicData.password }),
         role: roleId,
+        ...(mentorTier ? { preferred_mentor_tier: mentorTier } : {}),
       },
       referral: referralId ? { muid: referralId } : undefined,
       ...(isGoogleSignup && tempToken ? { tempToken } : {}),
@@ -328,7 +339,6 @@ export function RegisterClient({
     //    URL params replace the old localStorage approach so commits pass the
     //    Husky no-localStorage rule. The params are relayed through
     //    interests-client.tsx and consumed by MentorOnboardingForm.
-    let mentorTier = "";
     let mentorCompany = "";
     let mentorOrgId = "";
 
@@ -361,12 +371,7 @@ export function RegisterClient({
         });
       }
 
-      // Build URL prefill params — resolve tier, company name, and org UUID.
-      mentorTier =
-        values.isFreelancer || values.mentorType === "ig"
-          ? "IG_MENTOR"
-          : "COMPANY_MENTOR";
-
+      // Build URL prefill params — company name and org UUID.
       // Resolve company display name and org UUID:
       //  • custom entry → typed text (no UUID yet, pending admin review)
       //  • existing company selected → look up title + use the ID as the UUID

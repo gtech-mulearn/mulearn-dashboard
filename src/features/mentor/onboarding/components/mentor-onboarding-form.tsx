@@ -1,7 +1,6 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { Button } from "@/components/ui/button";
 import {
@@ -32,8 +31,9 @@ import {
 } from "@/components/ui/select";
 import { TagInput } from "@/components/ui/tag-input";
 import { Textarea } from "@/components/ui/textarea";
+import { useUserInfo } from "@/features/auth";
 import { useInterestGroupsList } from "@/features/home/hooks";
-import { useCollegeSearch, useCompanies } from "@/features/onboarding";
+import { useCompanies } from "@/features/onboarding";
 import { MENTOR_HOURS_OPTIONS, toMentorHours } from "../../lib/hours";
 import {
   useSubmitMentorApplication,
@@ -71,10 +71,8 @@ export function MentorOnboardingForm({
 }: MentorOnboardingFormProps) {
   const { data: igList = [] } = useInterestGroupsList();
   const { data: companies = [] } = useCompanies();
-  // Campus Mentor: colleges are searched server-side as the user types.
-  const [collegeSearch, setCollegeSearch] = useState("");
-  const { data: colleges = [], isFetching: isSearchingColleges } =
-    useCollegeSearch(collegeSearch);
+  // Already loaded: the dashboard's onboarding guard waits for user info.
+  const { data: userInfo } = useUserInfo();
   const { mutate: submit, isPending: isSubmitting } =
     useSubmitMentorApplication();
   const { mutate: update, isPending: isUpdating } =
@@ -94,9 +92,7 @@ export function MentorOnboardingForm({
       ? "IG_MENTOR"
       : savedOnboardingTier === "Company Mentor"
         ? "COMPANY_MENTOR"
-        : savedOnboardingTier === "Campus Mentor"
-          ? "CAMPUS_MENTOR"
-          : savedOnboardingTier;
+        : savedOnboardingTier;
 
   const existingExpertise =
     typeof existing?.expertise === "string"
@@ -109,7 +105,12 @@ export function MentorOnboardingForm({
         : null;
 
   const defaultValues: OnboardingFormValues = {
-    mentor_tier: existing?.mentor_tier ?? normalizedTier ?? "",
+    // Existing application → tier stored at signup → signup URL param.
+    mentor_tier:
+      existing?.mentor_tier ??
+      userInfo?.preferred_mentor_tier ??
+      normalizedTier ??
+      "",
     // `company` is display-only (human-readable name shown in the form).
     company: existing?.company ?? savedOnboardingCompany ?? "",
     // `org` is the UUID that actually gets sent to the API.
@@ -134,14 +135,22 @@ export function MentorOnboardingForm({
     title: c.title,
   }));
 
+  // Tier picker only when nothing above supplied one (e.g. a legacy user whose
+  // stored preference is null and who arrived without the signup URL params).
+  const showTierPicker = !isPendingEdit && !defaultValues.mentor_tier;
+
   function onSubmit(values: OnboardingFormValues) {
+    // POST register/ rejects a missing tier; a pending edit keeps the saved one.
+    if (!isPendingEdit && !values.mentor_tier) {
+      form.setError("mentor_tier", { message: "Please select a mentor tier" });
+      return;
+    }
     const payload = buildMentorApplicationPayload(values, {
       existingId: existing?.id,
       isEdit,
       isReapply,
       isPendingEdit,
       companies,
-      colleges,
     });
 
     // If it's purely an edit of an existing profile, use PATCH (update).
@@ -174,117 +183,83 @@ export function MentorOnboardingForm({
           <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
             <div
               className={
-                (!isEdit && !isReapply) || isPendingEdit
+                ((!isEdit && !isReapply) || isPendingEdit) && !showTierPicker
                   ? "hidden"
                   : "space-y-6"
               }
             >
-              <FormField
-                control={form.control}
-                name="mentor_tier"
-                render={({ field }) => (
-                  <FormItem>
-                    <FormLabel>Mentor Tier</FormLabel>
-                    <Select
-                      onValueChange={(val) => {
-                        // Company and campus tiers take different kinds of
-                        // organisation, so a tier change clears the pick.
-                        if (val !== field.value) {
-                          form.setValue("org", "");
-                          form.setValue("company", "");
-                        }
-                        field.onChange(val);
-                      }}
-                      defaultValue={field.value}
-                      value={field.value}
-                    >
-                      <FormControl>
-                        <SelectTrigger>
-                          <SelectValue placeholder="Select a mentor tier" />
-                        </SelectTrigger>
-                      </FormControl>
-                      <SelectContent>
-                        <SelectItem value="IG_MENTOR">IG Mentor</SelectItem>
-                        <SelectItem value="COMPANY_MENTOR">
-                          Company Mentor
-                        </SelectItem>
-                        <SelectItem value="CAMPUS_MENTOR">
-                          Campus Mentor
-                        </SelectItem>
-                      </SelectContent>
-                    </Select>
-                    <FormMessage />
-                  </FormItem>
-                )}
-              />
-
-              {/* Company field — visible if the user selected a company during registration 
-                  OR if the mentor tier is explicitly set to COMPANY_MENTOR. */}
-              {form.watch("mentor_tier") === "CAMPUS_MENTOR" && (
+              {showTierPicker && (
                 <FormField
                   control={form.control}
-                  name="org"
+                  name="mentor_tier"
                   render={({ field }) => (
-                    <FormItem className="flex flex-col">
-                      <FormLabel>College</FormLabel>
-                      <FormControl>
-                        <Combobox
-                          options={colleges}
-                          value={field.value ?? ""}
-                          selectedLabel={form.watch("company") || undefined}
-                          onValueChange={(val: string) => {
-                            field.onChange(val);
-                            const selected = colleges.find((c) => c.id === val);
-                            form.setValue("company", selected?.title ?? "");
-                          }}
-                          onSearchChange={setCollegeSearch}
-                          loading={isSearchingColleges}
-                          placeholder="Search your college..."
-                          searchPlaceholder="Type your college name"
-                        />
-                      </FormControl>
-                      <FormDescription>
-                        Campus mentors support learners at one college.
-                      </FormDescription>
+                    <FormItem>
+                      <FormLabel>Mentor Tier</FormLabel>
+                      <Select
+                        onValueChange={(val) => {
+                          // Company and campus tiers take different kinds of
+                          // organisation, so a tier change clears the pick.
+                          if (val !== field.value) {
+                            form.setValue("org", "");
+                            form.setValue("company", "");
+                          }
+                          field.onChange(val);
+                        }}
+                        defaultValue={field.value}
+                        value={field.value}
+                      >
+                        <FormControl>
+                          <SelectTrigger>
+                            <SelectValue placeholder="Select a mentor tier" />
+                          </SelectTrigger>
+                        </FormControl>
+                        <SelectContent>
+                          <SelectItem value="IG_MENTOR">IG Mentor</SelectItem>
+                          <SelectItem value="COMPANY_MENTOR">
+                            Company Mentor
+                          </SelectItem>
+                        </SelectContent>
+                      </Select>
                       <FormMessage />
                     </FormItem>
                   )}
                 />
               )}
 
-              {form.watch("mentor_tier") !== "CAMPUS_MENTOR" &&
-                (!!form.watch("company") ||
-                  !!form.watch("org") ||
-                  form.watch("mentor_tier") === "COMPANY_MENTOR") && (
-                  <FormField
-                    control={form.control}
-                    name="org"
-                    render={({ field }) => (
-                      <FormItem className="flex flex-col">
-                        <FormLabel>Company</FormLabel>
-                        <FormControl>
-                          <Combobox
-                            options={companyOptions}
-                            value={field.value ?? ""}
-                            onValueChange={(val: string) => {
-                              field.onChange(val);
-                              const selected = companies.find(
-                                (c) => c.id === val,
-                              );
-                              if (selected) {
-                                form.setValue("company", selected.title);
-                              } else {
-                                form.setValue("company", "");
-                              }
-                            }}
-                            placeholder="Select your company..."
-                          />
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-                )}
+              {/* Company field — visible if the user selected a company during registration
+                  OR if the mentor tier is explicitly set to COMPANY_MENTOR. */}
+              {(!!form.watch("company") ||
+                !!form.watch("org") ||
+                form.watch("mentor_tier") === "COMPANY_MENTOR") && (
+                <FormField
+                  control={form.control}
+                  name="org"
+                  render={({ field }) => (
+                    <FormItem className="flex flex-col">
+                      <FormLabel>Company</FormLabel>
+                      <FormControl>
+                        <Combobox
+                          options={companyOptions}
+                          value={field.value ?? ""}
+                          onValueChange={(val: string) => {
+                            field.onChange(val);
+                            const selected = companies.find(
+                              (c) => c.id === val,
+                            );
+                            if (selected) {
+                              form.setValue("company", selected.title);
+                            } else {
+                              form.setValue("company", "");
+                            }
+                          }}
+                          placeholder="Select your company..."
+                        />
+                      </FormControl>
+                      <FormMessage />
+                    </FormItem>
+                  )}
+                />
+              )}
             </div>
 
             <FormField

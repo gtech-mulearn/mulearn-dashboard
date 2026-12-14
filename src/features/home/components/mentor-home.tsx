@@ -33,7 +33,7 @@ import { MentorOnboardingForm } from "@/features/mentor/onboarding/components/me
 import {
   deriveOnboardingState,
   useMentorApplication,
-  useMentorProfile,
+  useMentorApplicationById,
 } from "@/features/mentor/onboarding/hooks/use-onboarding";
 import { mentorTierLabel } from "@/features/mentor/onboarding/lib/mentor-status";
 import type { MentorApplication } from "@/features/mentor/onboarding/schemas";
@@ -76,10 +76,15 @@ export function MentorHome() {
     appError as Error | null,
   );
 
-  const { data: mentorProfile, isLoading: profileLoading } = useMentorProfile(
-    onboardingState === "rejected" ||
-      onboardingState === "pending_verification",
-  );
+  // The application the status points at (pending one, else newest), fetched
+  // from GET register/?id= — GET profile/ 403s for pending/rejected users.
+  const { data: existingApplication, isLoading: applicationLoading } =
+    useMentorApplicationById(
+      onboardingState === "rejected" ||
+        onboardingState === "pending_verification"
+        ? application?.id
+        : null,
+    );
 
   const { data: personalAnalytics } = useMentorPersonalAnalytics(
     onboardingState === "verified",
@@ -125,7 +130,7 @@ export function MentorHome() {
     appLoading ||
     ((onboardingState === "rejected" ||
       onboardingState === "pending_verification") &&
-      profileLoading)
+      applicationLoading)
   ) {
     return (
       <div className="space-y-4">
@@ -166,7 +171,7 @@ export function MentorHome() {
             </p>
           </div>
         </div>
-        <MentorOnboardingForm existing={mentorProfile} isEdit isReapply />
+        <MentorOnboardingForm existing={existingApplication} isEdit isReapply />
       </div>
     );
   }
@@ -238,11 +243,7 @@ export function MentorHome() {
               <p>
                 Applying as{" "}
                 <span className="font-medium text-foreground">
-                  {application.mentor_tier === "IG_MENTOR"
-                    ? "IG Mentor"
-                    : application.mentor_tier === "COMPANY_MENTOR"
-                      ? "Company Mentor"
-                      : application.mentor_tier}
+                  {mentorTierLabel(application.mentor_tier)}
                 </span>
                 {application.organization ? (
                   <>
@@ -287,13 +288,12 @@ export function MentorHome() {
           <MentorOnboardingForm
             existing={
               {
-                ...(mentorProfile || {}),
-                // Edit the PENDING application; the profile's own `id` may be
-                // an approved application, which the backend refuses to edit.
+                ...(existingApplication || {}),
+                // Edit the PENDING application, never an approved one.
                 id:
                   application?.pendingApplication?.id ??
                   application?.id ??
-                  mentorProfile?.id ??
+                  existingApplication?.id ??
                   "",
               } as MentorApplication
             }
