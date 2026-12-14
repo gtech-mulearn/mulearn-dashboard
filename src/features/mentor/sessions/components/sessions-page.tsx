@@ -15,6 +15,8 @@ import { useSearchParams } from "next/navigation";
 import { useState } from "react";
 import { toast } from "sonner";
 import Pagination from "@/components/dashboard/table/pagination";
+import Table from "@/components/dashboard/table/Table";
+import THead from "@/components/dashboard/table/Thead";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
@@ -26,14 +28,6 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Skeleton } from "@/components/ui/skeleton";
 import { StateDisplay } from "@/components/ui/state-display";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import {
   Tooltip,
@@ -73,7 +67,7 @@ const STATUS_STYLES: Record<string, string> = {
 
 const TERMINAL = new Set(["COMPLETED", "CANCELLED", "REJECTED"]);
 
-function SessionRow({
+function SessionActions({
   session,
   isAdmin,
   onEdit,
@@ -100,227 +94,245 @@ function SessionRow({
   );
 
   return (
-    <TableRow>
-      <TableCell className="font-medium">
-        <div className="flex flex-col gap-1">
-          <span>{session.title}</span>
-          {session.is_recurring && (
-            <div className="flex items-center gap-1">
-              {!session.parent_session_id ? (
-                <Badge
-                  variant="outline"
-                  className="text-[10px] h-4 px-1 py-0 bg-blue-50 text-blue-700 hover:bg-blue-50"
+    <div className="flex items-center justify-end gap-1">
+      {meetingUrl && (
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Button
+              variant="ghost"
+              size="icon"
+              className="h-8 w-8 text-primary hover:text-primary"
+              aria-label="Join meeting"
+              onClick={() =>
+                window.open(meetingUrl, "_blank", "noopener,noreferrer")
+              }
+            >
+              <Video className="w-4 h-4" />
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent>Join meeting</TooltipContent>
+        </Tooltip>
+      )}
+
+      {mapUrl && (
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Button
+              variant="ghost"
+              size="icon"
+              className="h-8 w-8 text-primary hover:text-primary"
+              aria-label="View location on map"
+              onClick={() =>
+                window.open(mapUrl, "_blank", "noopener,noreferrer")
+              }
+            >
+              <MapPin className="w-4 h-4" />
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent>View location</TooltipContent>
+        </Tooltip>
+      )}
+
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <Button
+            variant="ghost"
+            size="icon"
+            className="h-8 w-8 text-muted-foreground hover:text-foreground"
+            onClick={(e) => {
+              if (status !== "SCHEDULED") {
+                e.preventDefault();
+                return;
+              }
+              navigator.clipboard.writeText(session.id);
+              toast.success("Session ID copied to clipboard!");
+            }}
+            disabled={status !== "SCHEDULED"}
+          >
+            <Copy className="w-4 h-4" />
+          </Button>
+        </TooltipTrigger>
+        <TooltipContent>Copy Session ID</TooltipContent>
+      </Tooltip>
+
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <Button
+            variant="ghost"
+            size="icon"
+            className="h-8 w-8 text-muted-foreground hover:text-foreground"
+            onClick={() => onEdit(session)}
+            disabled={TERMINAL.has(status)}
+          >
+            <Pencil className="w-4 h-4" />
+          </Button>
+        </TooltipTrigger>
+        <TooltipContent>Edit</TooltipContent>
+      </Tooltip>
+
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <Button
+            variant="ghost"
+            size="icon"
+            className="h-8 w-8 text-muted-foreground hover:text-foreground"
+            onClick={() => onParticipants(session)}
+          >
+            <Users className="w-4 h-4" />
+          </Button>
+        </TooltipTrigger>
+        <TooltipContent>Participants</TooltipContent>
+      </Tooltip>
+
+      {status === "SCHEDULED" && (
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Button
+              variant="ghost"
+              size="icon"
+              className="h-8 w-8 text-emerald-600 hover:text-emerald-700 hover:bg-emerald-50 dark:text-emerald-400 dark:hover:bg-emerald-950/50"
+              onClick={() => onComplete(session)}
+            >
+              <CheckCircle className="w-4 h-4" />
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent>Mark Complete</TooltipContent>
+        </Tooltip>
+      )}
+
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <Button
+            variant="ghost"
+            size="icon"
+            className="h-8 w-8 text-destructive hover:text-destructive hover:bg-destructive/10"
+            onClick={() => onDelete(session.id)}
+          >
+            <Trash className="w-4 h-4" />
+          </Button>
+        </TooltipTrigger>
+        <TooltipContent>Delete</TooltipContent>
+      </Tooltip>
+
+      {isAdmin && status === "COMPLETED" && (
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Button
+              variant="ghost"
+              size="icon"
+              className="h-8 w-8 text-amber-500 hover:text-amber-600 hover:bg-amber-50"
+              onClick={() => onKarma(session)}
+            >
+              <Star className="w-4 h-4" />
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent>Award Karma</TooltipContent>
+        </Tooltip>
+      )}
+
+      {isAdmin && (
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button variant="outline" size="sm" className="ml-1">
+              Status
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent>
+            {status === "SCHEDULED" || status === "PENDING_APPROVAL" ? (
+              <>
+                <DropdownMenuItem onClick={() => onApprove(session, "approve")}>
+                  Approve / Complete
+                </DropdownMenuItem>
+                <DropdownMenuItem
+                  onClick={() => onApprove(session, "reject")}
+                  className="text-destructive"
                 >
-                  <span className="mr-1">🔄</span> Series Parent
-                </Badge>
-              ) : (
-                <Badge
-                  variant="outline"
-                  className="text-[10px] h-4 px-1 py-0 text-muted-foreground"
-                >
-                  ↳ Series Child
-                </Badge>
-              )}
-            </div>
-          )}
-        </div>
-      </TableCell>
-      <TableCell>
-        {(session.ig_name ?? session.entity_name) ? (
-          <Badge variant="outline">
-            {session.ig_name ?? session.entity_name}
-          </Badge>
-        ) : (
-          <Badge variant="outline">Global</Badge>
+                  Reject / Cancel
+                </DropdownMenuItem>
+              </>
+            ) : (
+              <DropdownMenuItem disabled>
+                No transitions available
+              </DropdownMenuItem>
+            )}
+          </DropdownMenuContent>
+        </DropdownMenu>
+      )}
+    </div>
+  );
+}
+
+const COLUMNS = [
+  { column: "title", Label: "Title", isSortable: false },
+  { column: "ig", Label: "IG", isSortable: false },
+  { column: "starts_at", Label: "Starts At", isSortable: false },
+  { column: "status", Label: "Status", isSortable: false },
+];
+
+function SessionCells({
+  session,
+  column,
+}: {
+  session: Session;
+  column: string;
+}) {
+  const status = session.status || "PENDING_APPROVAL";
+  if (column === "title") {
+    return (
+      <div className="flex flex-col gap-1 font-medium">
+        <span>{session.title}</span>
+        {session.is_recurring && (
+          <div className="flex items-center gap-1">
+            {!session.parent_session_id ? (
+              <Badge
+                variant="outline"
+                className="h-4 bg-blue-50 px-1 py-0 text-[10px] text-blue-700 hover:bg-blue-50"
+              >
+                <span className="mr-1">🔄</span> Series Parent
+              </Badge>
+            ) : (
+              <Badge
+                variant="outline"
+                className="h-4 px-1 py-0 text-[10px] text-muted-foreground"
+              >
+                ↳ Series Child
+              </Badge>
+            )}
+          </div>
         )}
-      </TableCell>
-      <TableCell className="text-sm text-muted-foreground">
+      </div>
+    );
+  }
+  if (column === "ig") {
+    return (
+      <Badge variant="outline">
+        {session.ig_name ?? session.entity_name ?? "Global"}
+      </Badge>
+    );
+  }
+  if (column === "starts_at") {
+    return (
+      <span className="text-sm text-muted-foreground">
         {session.starts_at
           ? new Date(session.starts_at).toLocaleString()
           : "Not scheduled"}
-      </TableCell>
-      <TableCell>
-        <Badge
-          variant="outline"
-          className={
-            STATUS_STYLES[status] ||
-            "bg-muted text-muted-foreground border-border hover:bg-muted"
-          }
-        >
-          {status.replace(/_/g, " ")}
-        </Badge>
-      </TableCell>
-      <TableCell className="text-right">
-        <div className="flex items-center justify-end gap-1">
-          {meetingUrl && (
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className="h-8 w-8 text-primary hover:text-primary"
-                  aria-label="Join meeting"
-                  onClick={() =>
-                    window.open(meetingUrl, "_blank", "noopener,noreferrer")
-                  }
-                >
-                  <Video className="w-4 h-4" />
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent>Join meeting</TooltipContent>
-            </Tooltip>
-          )}
-
-          {mapUrl && (
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className="h-8 w-8 text-primary hover:text-primary"
-                  aria-label="View location on map"
-                  onClick={() =>
-                    window.open(mapUrl, "_blank", "noopener,noreferrer")
-                  }
-                >
-                  <MapPin className="w-4 h-4" />
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent>View location</TooltipContent>
-            </Tooltip>
-          )}
-
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <Button
-                variant="ghost"
-                size="icon"
-                className="h-8 w-8 text-muted-foreground hover:text-foreground"
-                onClick={(e) => {
-                  if (status !== "SCHEDULED") {
-                    e.preventDefault();
-                    return;
-                  }
-                  navigator.clipboard.writeText(session.id);
-                  toast.success("Session ID copied to clipboard!");
-                }}
-                disabled={status !== "SCHEDULED"}
-              >
-                <Copy className="w-4 h-4" />
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent>Copy Session ID</TooltipContent>
-          </Tooltip>
-
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <Button
-                variant="ghost"
-                size="icon"
-                className="h-8 w-8 text-muted-foreground hover:text-foreground"
-                onClick={() => onEdit(session)}
-                disabled={TERMINAL.has(status)}
-              >
-                <Pencil className="w-4 h-4" />
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent>Edit</TooltipContent>
-          </Tooltip>
-
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <Button
-                variant="ghost"
-                size="icon"
-                className="h-8 w-8 text-muted-foreground hover:text-foreground"
-                onClick={() => onParticipants(session)}
-              >
-                <Users className="w-4 h-4" />
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent>Participants</TooltipContent>
-          </Tooltip>
-
-          {status === "SCHEDULED" && (
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className="h-8 w-8 text-emerald-600 hover:text-emerald-700 hover:bg-emerald-50 dark:text-emerald-400 dark:hover:bg-emerald-950/50"
-                  onClick={() => onComplete(session)}
-                >
-                  <CheckCircle className="w-4 h-4" />
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent>Mark Complete</TooltipContent>
-            </Tooltip>
-          )}
-
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <Button
-                variant="ghost"
-                size="icon"
-                className="h-8 w-8 text-destructive hover:text-destructive hover:bg-destructive/10"
-                onClick={() => onDelete(session.id)}
-              >
-                <Trash className="w-4 h-4" />
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent>Delete</TooltipContent>
-          </Tooltip>
-
-          {isAdmin && status === "COMPLETED" && (
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Button
-                  variant="ghost"
-                  size="icon"
-                  className="h-8 w-8 text-amber-500 hover:text-amber-600 hover:bg-amber-50"
-                  onClick={() => onKarma(session)}
-                >
-                  <Star className="w-4 h-4" />
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent>Award Karma</TooltipContent>
-            </Tooltip>
-          )}
-
-          {isAdmin && (
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button variant="outline" size="sm" className="ml-1">
-                  Status
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent>
-                {status === "SCHEDULED" || status === "PENDING_APPROVAL" ? (
-                  <>
-                    <DropdownMenuItem
-                      onClick={() => onApprove(session, "approve")}
-                    >
-                      Approve / Complete
-                    </DropdownMenuItem>
-                    <DropdownMenuItem
-                      onClick={() => onApprove(session, "reject")}
-                      className="text-destructive"
-                    >
-                      Reject / Cancel
-                    </DropdownMenuItem>
-                  </>
-                ) : (
-                  <DropdownMenuItem disabled>
-                    No transitions available
-                  </DropdownMenuItem>
-                )}
-              </DropdownMenuContent>
-            </DropdownMenu>
-          )}
-        </div>
-      </TableCell>
-    </TableRow>
-  );
+      </span>
+    );
+  }
+  if (column === "status") {
+    return (
+      <Badge
+        variant="outline"
+        className={
+          STATUS_STYLES[status] ||
+          "border-border bg-muted text-muted-foreground hover:bg-muted"
+        }
+      >
+        {status.replace(/_/g, " ")}
+      </Badge>
+    );
+  }
+  return null;
 }
 
 function SessionTable({
@@ -367,47 +379,48 @@ function SessionTable({
   }
 
   return (
-    <div className="space-y-4">
-      <Table>
-        <TableHeader>
-          <TableRow>
-            <TableHead>Title</TableHead>
-            <TableHead>IG</TableHead>
-            <TableHead>Starts At</TableHead>
-            <TableHead>Status</TableHead>
-            <TableHead className="text-right">Actions</TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {sessions.map((s) => (
-            <SessionRow
-              key={s.id}
-              session={s}
-              isAdmin={isAdmin}
-              onEdit={onEdit}
-              onParticipants={onParticipants}
-              onComplete={onComplete}
-              onApprove={onApprove}
-              onKarma={onKarma}
-              onDelete={onDelete}
-            />
-          ))}
-        </TableBody>
-      </Table>
-      {onPageChange &&
-        pageIndex !== undefined &&
-        totalPages !== undefined &&
-        totalPages > 1 && (
-          <Pagination
-            currentPage={pageIndex}
-            totalPages={totalPages}
-            handleNextClick={() => onPageChange(pageIndex + 1)}
-            handlePreviousClick={() => onPageChange(pageIndex - 1)}
-            perPage={10}
-            totalCount={totalCount}
+    <Table
+      rows={sessions.map((s) => ({ id: s.id }))}
+      page={pageIndex ?? 1}
+      perPage={10}
+      columnOrder={COLUMNS}
+      id={["id"]}
+      customCellRender={(column, row) => {
+        const s = sessions.find((x) => x.id === row.id);
+        return s ? <SessionCells session={s} column={column} /> : null;
+      }}
+      customActionRender={(row) => {
+        const s = sessions.find((x) => x.id === row.id);
+        if (!s) return null;
+        return (
+          <SessionActions
+            session={s}
+            isAdmin={isAdmin}
+            onEdit={onEdit}
+            onParticipants={onParticipants}
+            onComplete={onComplete}
+            onApprove={onApprove}
+            onKarma={onKarma}
+            onDelete={onDelete}
           />
-        )}
-    </div>
+        );
+      }}
+    >
+      <THead columnOrder={COLUMNS} onIconClick={() => {}} action />
+      {onPageChange &&
+      pageIndex !== undefined &&
+      totalPages !== undefined &&
+      totalPages > 1 ? (
+        <Pagination
+          currentPage={pageIndex}
+          totalPages={totalPages}
+          handleNextClick={() => onPageChange(pageIndex + 1)}
+          handlePreviousClick={() => onPageChange(pageIndex - 1)}
+          perPage={10}
+          totalCount={totalCount}
+        />
+      ) : null}
+    </Table>
   );
 }
 

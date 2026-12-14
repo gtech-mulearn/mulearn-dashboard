@@ -22,19 +22,20 @@ import {
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { useSubmitLeave } from "../hooks/use-intern";
+import { getISTDateString } from "../utils/intern-helpers";
 
 interface LeaveFormDialogProps {
   open: boolean;
   onOpenChange: (open: boolean) => void;
 }
 
-const getTodayDateString = () => {
-  const today = new Date();
-  const yyyy = today.getFullYear();
-  const mm = String(today.getMonth() + 1).padStart(2, "0");
-  const dd = String(today.getDate()).padStart(2, "0");
-  return `${yyyy}-${mm}-${dd}`;
-};
+// Backend limits: one request spans at most 30 days, ending at most 90 days ahead.
+const LEAVE_MAX_DAYS = 30;
+const LEAVE_MAX_AHEAD_DAYS = 90;
+
+// Intern dates are IST, not the browser's calendar.
+const getTodayDateString = () => getISTDateString();
+const getMaxEndDateString = () => getISTDateString(LEAVE_MAX_AHEAD_DAYS);
 
 export function LeaveFormDialog({ open, onOpenChange }: LeaveFormDialogProps) {
   const [leaveType, setLeaveType] = useState<"SICK" | "CASUAL" | "EMERGENCY">(
@@ -69,7 +70,7 @@ export function LeaveFormDialog({ open, onOpenChange }: LeaveFormDialogProps) {
     }
   }, [startDate, endDate]);
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = (e: React.SyntheticEvent) => {
     e.preventDefault();
 
     if (!startDate || !endDate) {
@@ -88,6 +89,18 @@ export function LeaveFormDialog({ open, onOpenChange }: LeaveFormDialogProps) {
       return;
     }
 
+    if (daysCount > LEAVE_MAX_DAYS) {
+      toast.error(`A leave request can cover at most ${LEAVE_MAX_DAYS} days`);
+      return;
+    }
+
+    if (endDate > getMaxEndDateString()) {
+      toast.error(
+        `End date cannot be more than ${LEAVE_MAX_AHEAD_DAYS} days ahead`,
+      );
+      return;
+    }
+
     if (!reason.trim()) {
       toast.error("Please provide a reason for the leave");
       return;
@@ -99,7 +112,6 @@ export function LeaveFormDialog({ open, onOpenChange }: LeaveFormDialogProps) {
         start_date: startDate,
         end_date: endDate,
         reason: reason,
-        duration_days: daysCount,
       },
       {
         onSuccess: () => {
@@ -118,7 +130,7 @@ export function LeaveFormDialog({ open, onOpenChange }: LeaveFormDialogProps) {
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="bg-card/95 backdrop-blur-xl border-border/60 w-full max-w-[calc(100%-2rem)] sm:max-w-md p-4 sm:p-6 rounded-2xl max-h-[calc(100vh-2rem)] flex flex-col">
         <DialogHeader className="pr-8">
-          <DialogTitle className="text-xl font-black uppercase tracking-wider text-foreground">
+          <DialogTitle className="text-xl font-semibold text-foreground">
             Apply for Leave
           </DialogTitle>
           <DialogDescription className="text-xs text-muted-foreground">
@@ -129,7 +141,7 @@ export function LeaveFormDialog({ open, onOpenChange }: LeaveFormDialogProps) {
         <form onSubmit={handleSubmit} className="flex flex-col min-h-0 w-full">
           <div className="space-y-5 pt-2 my-2 pr-1 overflow-y-auto w-full min-w-0 flex-1">
             <div className="space-y-2">
-              <Label className="text-[10px] font-black uppercase tracking-[0.2em] text-muted-foreground">
+              <Label className="text-xs font-medium text-muted-foreground">
                 Leave Type
               </Label>
               <Select
@@ -138,20 +150,20 @@ export function LeaveFormDialog({ open, onOpenChange }: LeaveFormDialogProps) {
                   setLeaveType(val as "SICK" | "CASUAL" | "EMERGENCY")
                 }
               >
-                <SelectTrigger className="w-full h-10 font-bold uppercase text-xs border-border/40 bg-background/50">
+                <SelectTrigger className="w-full h-10 font-medium text-xs border-border/40 bg-background/50">
                   <SelectValue placeholder="Select Type" />
                 </SelectTrigger>
                 <SelectContent
                   position="popper"
                   className="bg-card border-border/60 font-bold"
                 >
-                  <SelectItem value="CASUAL" className="uppercase text-xs">
+                  <SelectItem value="CASUAL" className="text-xs">
                     Casual Leave
                   </SelectItem>
-                  <SelectItem value="SICK" className="uppercase text-xs">
+                  <SelectItem value="SICK" className="text-xs">
                     Sick Leave
                   </SelectItem>
-                  <SelectItem value="EMERGENCY" className="uppercase text-xs">
+                  <SelectItem value="EMERGENCY" className="text-xs">
                     Emergency Leave
                   </SelectItem>
                 </SelectContent>
@@ -160,7 +172,7 @@ export function LeaveFormDialog({ open, onOpenChange }: LeaveFormDialogProps) {
 
             <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
               <div className="space-y-2">
-                <Label className="text-[10px] font-black uppercase tracking-[0.2em] text-muted-foreground">
+                <Label className="text-xs font-medium text-muted-foreground">
                   Start Date
                 </Label>
                 <Input
@@ -173,13 +185,14 @@ export function LeaveFormDialog({ open, onOpenChange }: LeaveFormDialogProps) {
                 />
               </div>
               <div className="space-y-2">
-                <Label className="text-[10px] font-black uppercase tracking-[0.2em] text-muted-foreground">
+                <Label className="text-xs font-medium text-muted-foreground">
                   End Date
                 </Label>
                 <Input
                   type="date"
                   required
                   min={startDate || getTodayDateString()}
+                  max={getMaxEndDateString()}
                   value={endDate}
                   onChange={(e) => setEndDate(e.target.value)}
                   className="h-10 bg-background/50 border-border/40 font-bold text-xs"
@@ -189,17 +202,17 @@ export function LeaveFormDialog({ open, onOpenChange }: LeaveFormDialogProps) {
 
             {daysCount > 0 && (
               <div className="p-3 bg-muted/30 border border-border/20 rounded-xl flex items-center justify-between text-xs gap-2">
-                <span className="font-bold text-muted-foreground uppercase">
+                <span className="font-medium text-muted-foreground">
                   Calculated Duration
                 </span>
-                <span className="font-black text-brand-blue font-mono">
+                <span className="font-semibold text-brand-blue font-mono">
                   {daysCount} {daysCount === 1 ? "Day" : "Days"}
                 </span>
               </div>
             )}
 
             <div className="space-y-2">
-              <Label className="text-[10px] font-black uppercase tracking-[0.2em] text-muted-foreground">
+              <Label className="text-xs font-medium text-muted-foreground">
                 Reason / Notes
               </Label>
               <Textarea
@@ -218,7 +231,7 @@ export function LeaveFormDialog({ open, onOpenChange }: LeaveFormDialogProps) {
               variant="outline"
               onClick={() => onOpenChange(false)}
               disabled={submitMutation.isPending}
-              className="gap-2 text-[10px] tracking-widest h-10 shadow-lg"
+              className="gap-2 text-xs h-10 shadow-lg"
             >
               Cancel
             </Button>
@@ -226,7 +239,7 @@ export function LeaveFormDialog({ open, onOpenChange }: LeaveFormDialogProps) {
               type="submit"
               variant="trusty"
               disabled={submitMutation.isPending}
-              className="gap-2 text-[10px] tracking-widest h-10 shadow-lg"
+              className="gap-2 text-xs h-10 shadow-lg"
             >
               {submitMutation.isPending ? "Submitting..." : "Apply Leave"}
             </Button>

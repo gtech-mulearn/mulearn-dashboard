@@ -39,12 +39,6 @@ export const authStore = {
 
   clearTokens: () => {
     clearClientSession();
-
-    // Wipe form drafts that are persisted to localStorage so they don't bleed
-    // over to the next user who logs in on the same browser.
-    if (typeof window !== "undefined") {
-      localStorage.removeItem("mentor-onboarding-draft");
-    }
   },
 
   clearTempToken: async () => {

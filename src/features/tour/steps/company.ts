@@ -46,6 +46,13 @@ export const companySteps: TourStep[] = [
     description: "Manage the mentors affiliated with your company.",
   },
   {
+    id: "company-problem-statements",
+    navId: "company-problem-statements",
+    title: "Problem Statements",
+    description:
+      "Post real problems for learners to solve and review the solutions they submit.",
+  },
+  {
     id: "company-ig-requests",
     navId: "company-ig-requests",
     title: "IG Requests",
@@ -57,6 +64,39 @@ export const companySteps: TourStep[] = [
     navId: "company-analytics",
     title: "Analytics & Performance",
     description: "Track hiring, task, and engagement metrics for your company.",
+  },
+  {
+    id: "company-admins",
+    navId: "company-admins",
+    title: "Co-Administrators",
+    description: "Invite teammates to help run your company's presence.",
+  },
+  {
+    id: "company-feedback",
+    navId: "company-feedback",
+    title: "Impact & Feedback",
+    description:
+      "See the impact of your programs and the feedback learners left.",
+  },
+  {
+    id: "company-collaborations",
+    navId: "company-collaborations",
+    title: "Collaborations",
+    description:
+      "Invite campuses and Interest Groups to co-host events and track those partnerships.",
+  },
+  {
+    id: "company-ig-sponsorship",
+    navId: "company-ig-sponsorship",
+    title: "IG Sponsorships",
+    description:
+      "Sponsor Interest Groups and follow what your support enables.",
+  },
+  {
+    id: "company-templates",
+    navId: "company-templates",
+    title: "Event Templates",
+    description: "Save reusable event setups so new events take seconds.",
   },
 
   manageEventsStep,

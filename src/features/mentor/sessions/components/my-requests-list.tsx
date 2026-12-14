@@ -3,16 +3,10 @@
 import { format } from "date-fns";
 import { useState } from "react";
 import Pagination from "@/components/dashboard/table/pagination";
+import Table from "@/components/dashboard/table/Table";
+import THead from "@/components/dashboard/table/Thead";
 import { Badge } from "@/components/ui/badge";
 import { Skeleton } from "@/components/ui/skeleton";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
 import { formatSessionType } from "@/lib/enum-casing";
 import { useMyRequests } from "../hooks/use-student-requests";
 
@@ -39,6 +33,14 @@ function formatMode(mode: string | null | undefined) {
 function sessionTypeLabel(type: string | undefined) {
   return type ? formatSessionType(type) : "Global";
 }
+
+const COLUMNS = [
+  { column: "title", Label: "Title", isSortable: false },
+  { column: "entity", Label: "Entity", isSortable: false },
+  { column: "mode", Label: "Mode", isSortable: false },
+  { column: "proposed_time", Label: "Proposed Time", isSortable: false },
+  { column: "status", Label: "Status", isSortable: false },
+];
 
 export function MyRequestsList() {
   const [page, setPage] = useState(1);
@@ -68,71 +70,78 @@ export function MyRequestsList() {
   }
 
   return (
-    <div className="space-y-4">
-      <div className="rounded-md border">
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>Title</TableHead>
-              <TableHead>Entity</TableHead>
-              <TableHead>Mode</TableHead>
-              <TableHead>Proposed Time</TableHead>
-              <TableHead>Status</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {requests.map((req) => (
-              <TableRow key={req.id}>
-                <TableCell className="font-medium">
-                  {req.title}
-                  {req.description && (
-                    <p className="text-xs text-muted-foreground truncate max-w-xs mt-1">
-                      {req.description}
-                    </p>
-                  )}
-                </TableCell>
-                <TableCell>
-                  {req.entity_name ? (
-                    req.entity_name
-                  ) : (
-                    <span className="text-muted-foreground">Global</span>
-                  )}
-                  <div className="text-xs text-muted-foreground mt-0.5">
-                    {sessionTypeLabel(req.session_type)}
-                  </div>
-                </TableCell>
-                <TableCell>
-                  <Badge variant="outline">{formatMode(req.mode)}</Badge>
-                </TableCell>
-                <TableCell>
-                  <div className="text-sm">
-                    {format(new Date(req.starts_at), "MMM d, yyyy h:mm a")}
-                  </div>
-                  <div className="text-xs text-muted-foreground">
-                    to {format(new Date(req.ends_at), "h:mm a")}
-                  </div>
-                </TableCell>
-                <TableCell>
-                  <Badge variant={getStatusColor(req.status ?? "Pending")}>
-                    {req.status}
-                  </Badge>
-                  {req.status === "REJECTED" && (
-                    <p className="mt-1 text-xs text-muted-foreground">
-                      Declined by the mentors.
-                    </p>
-                  )}
-                  {req.status === "SCHEDULED" && (
-                    <p className="mt-1 text-xs text-muted-foreground">
-                      Approved! your session is live.
-                    </p>
-                  )}
-                </TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      </div>
-
+    <Table
+      rows={requests.map((r) => ({ id: r.id }))}
+      page={page}
+      perPage={10}
+      columnOrder={COLUMNS}
+      customCellRender={(column, row) => {
+        const req = requests.find((r) => r.id === row.id);
+        if (!req) return null;
+        if (column === "title") {
+          return (
+            <div className="font-medium">
+              {req.title}
+              {req.description && (
+                <p className="mt-1 max-w-xs truncate text-xs font-normal text-muted-foreground">
+                  {req.description}
+                </p>
+              )}
+            </div>
+          );
+        }
+        if (column === "entity") {
+          return (
+            <div>
+              {req.entity_name ? (
+                req.entity_name
+              ) : (
+                <span className="text-muted-foreground">Global</span>
+              )}
+              <div className="mt-0.5 text-xs text-muted-foreground">
+                {sessionTypeLabel(req.session_type)}
+              </div>
+            </div>
+          );
+        }
+        if (column === "mode") {
+          return <Badge variant="outline">{formatMode(req.mode)}</Badge>;
+        }
+        if (column === "proposed_time") {
+          return (
+            <div>
+              <div className="text-sm">
+                {format(new Date(req.starts_at), "MMM d, yyyy h:mm a")}
+              </div>
+              <div className="text-xs text-muted-foreground">
+                to {format(new Date(req.ends_at), "h:mm a")}
+              </div>
+            </div>
+          );
+        }
+        if (column === "status") {
+          return (
+            <div>
+              <Badge variant={getStatusColor(req.status ?? "Pending")}>
+                {req.status}
+              </Badge>
+              {req.status === "REJECTED" && (
+                <p className="mt-1 text-xs text-muted-foreground">
+                  Declined by the mentors.
+                </p>
+              )}
+              {req.status === "SCHEDULED" && (
+                <p className="mt-1 text-xs text-muted-foreground">
+                  Approved! your session is live.
+                </p>
+              )}
+            </div>
+          );
+        }
+        return null;
+      }}
+    >
+      <THead columnOrder={COLUMNS} onIconClick={() => {}} action={false} />
       {totalPages > 1 && (
         <Pagination
           currentPage={page}
@@ -143,6 +152,6 @@ export function MyRequestsList() {
           totalCount={totalCount}
         />
       )}
-    </div>
+    </Table>
   );
 }

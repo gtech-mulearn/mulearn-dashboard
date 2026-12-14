@@ -21,7 +21,6 @@ import { SidebarTrigger } from "@/components/ui/sidebar";
 import { Skeleton } from "@/components/ui/skeleton";
 import { GameProgressBar } from "@/features/mujourney/components/GameProgressBar";
 import { NotificationPopover } from "@/features/notification";
-import { ReplayPageTourButton } from "@/features/tour/components/replay-page-tour-button";
 import { announceSignedOut, authStore, ROLES } from "@/lib/auth";
 import { useUserInfo } from "@/lib/auth/use-user-info";
 import { useUIStore } from "@/stores/ui-store";

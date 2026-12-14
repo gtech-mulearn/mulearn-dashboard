@@ -176,7 +176,7 @@ export function MentorProfileHeader({
         <div className="flex min-w-0 flex-1 items-end gap-3 sm:gap-4">
           {/* Avatar */}
           <div className="relative shrink-0">
-            <div className="h-16 w-16 overflow-hidden rounded-2xl border-2 border-white/90 bg-card shadow-lg sm:h-20 sm:w-20">
+            <div className="h-16 w-16 overflow-hidden rounded-full border-2 border-white/90 bg-card shadow-lg sm:h-20 sm:w-20">
               {userProfile.profile_pic && !imageError ? (
                 <Image
                   src={`${userProfile.profile_pic}?${Date.now()}`}

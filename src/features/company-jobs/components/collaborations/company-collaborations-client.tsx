@@ -3,6 +3,8 @@
 import { Plus, RefreshCw } from "lucide-react";
 import { type ReactNode, useState } from "react";
 import Pagination from "@/components/dashboard/table/pagination";
+import Table from "@/components/dashboard/table/Table";
+import THead from "@/components/dashboard/table/Thead";
 import { Badge, type BadgeProps } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -16,14 +18,6 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { PageHeader } from "@/components/ui/page-header";
 import { Skeleton } from "@/components/ui/skeleton";
 import { StateDisplay } from "@/components/ui/state-display";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { formatShortDate } from "@/lib/datetime";
 import {
@@ -43,6 +37,13 @@ import type {
 import { CreateCollaborationDialog } from "./create-collaboration-dialog";
 
 const PAGE_SIZE = 10;
+
+const COLLAB_COLUMNS = [
+  { column: "title", Label: "Collaboration", isSortable: false },
+  { column: "audience", Label: "Audience", isSortable: false },
+  { column: "status", Label: "Status", isSortable: false },
+  { column: "created_at", Label: "Posted", isSortable: false },
+];
 
 const STATUS_BADGE: Record<
   CollabStatus,
@@ -221,71 +222,72 @@ export function CompanyCollaborationsPageClient() {
                   />
                 }
               >
-                <div className="overflow-x-auto rounded-md border">
-                  <Table>
-                    <TableHeader>
-                      <TableRow>
-                        <TableHead>Collaboration</TableHead>
-                        <TableHead>Audience</TableHead>
-                        <TableHead>Status</TableHead>
-                        <TableHead>Posted</TableHead>
-                        <TableHead className="text-right">
-                          <span className="sr-only">Actions</span>
-                        </TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {myPosts.map((c) => {
-                        const badge = STATUS_BADGE[c.status];
-                        const detail = statusDetail(c);
-                        return (
-                          <TableRow key={c.id}>
-                            <TableCell className="max-w-xs">
-                              <div className="font-medium text-foreground">
-                                {c.title}
-                              </div>
-                              <div className="text-xs text-muted-foreground">
-                                {COLLAB_TYPE_LABELS[c.collab_type]}
-                              </div>
-                            </TableCell>
-                            <TableCell className="text-sm text-muted-foreground">
-                              {audienceLabel(c)}
-                            </TableCell>
-                            <TableCell>
-                              <Badge variant={badge.variant}>
-                                {badge.label}
-                              </Badge>
-                              {detail && (
-                                <div className="mt-1 max-w-56 text-xs text-muted-foreground">
-                                  {detail}
-                                </div>
-                              )}
-                            </TableCell>
-                            <TableCell className="text-sm text-muted-foreground">
-                              {formatShortDate(c.created_at)}
-                            </TableCell>
-                            <TableCell className="text-right">
-                              {canWithdraw(c) && (
-                                <Button
-                                  variant="destructive"
-                                  size="sm"
-                                  onClick={() => setWithdrawing(c)}
-                                >
-                                  Withdraw
-                                </Button>
-                              )}
-                            </TableCell>
-                          </TableRow>
-                        );
-                      })}
-                    </TableBody>
-                  </Table>
-                </div>
-                <PageControls
+                <Table
+                  rows={myPosts.map((c) => ({
+                    id: c.id,
+                    audience: audienceLabel(c),
+                    created_at: formatShortDate(c.created_at),
+                  }))}
                   page={minePage}
-                  data={mine.data}
-                  onPage={setMinePage}
-                />
+                  perPage={PAGE_SIZE}
+                  columnOrder={COLLAB_COLUMNS}
+                  id={["id"]}
+                  customCellRender={(column, row) => {
+                    const c = myPosts.find((p) => p.id === row.id);
+                    if (!c) return null;
+                    if (column === "title") {
+                      return (
+                        <div className="max-w-xs">
+                          <div className="font-medium text-foreground">
+                            {c.title}
+                          </div>
+                          <div className="text-xs text-muted-foreground">
+                            {COLLAB_TYPE_LABELS[c.collab_type]}
+                          </div>
+                        </div>
+                      );
+                    }
+                    if (column === "status") {
+                      const badge = STATUS_BADGE[c.status];
+                      const detail = statusDetail(c);
+                      return (
+                        <div>
+                          <Badge variant={badge.variant}>{badge.label}</Badge>
+                          {detail && (
+                            <div className="mt-1 max-w-56 text-xs text-muted-foreground">
+                              {detail}
+                            </div>
+                          )}
+                        </div>
+                      );
+                    }
+                    return null;
+                  }}
+                  customActionRender={(row) => {
+                    const c = myPosts.find((p) => p.id === row.id);
+                    if (!c || !canWithdraw(c)) return null;
+                    return (
+                      <Button
+                        variant="destructive"
+                        size="sm"
+                        onClick={() => setWithdrawing(c)}
+                      >
+                        Withdraw
+                      </Button>
+                    );
+                  }}
+                >
+                  <THead
+                    columnOrder={COLLAB_COLUMNS}
+                    onIconClick={() => {}}
+                    action
+                  />
+                  <PageControls
+                    page={minePage}
+                    data={mine.data}
+                    onPage={setMinePage}
+                  />
+                </Table>
               </ListState>
             </CardContent>
           </Card>

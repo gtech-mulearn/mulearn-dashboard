@@ -8,6 +8,8 @@
 
 // The user info lives in the shared auth layer (issue 0011); re-exported here.
 export {
+  type PreferredMentorTier,
+  PreferredMentorTierSchema,
   type UserInfo,
   type UserInfoResponse,
   UserInfoResponseSchema,

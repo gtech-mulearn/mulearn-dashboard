@@ -73,31 +73,3 @@ describe("manageInternsApi.getAllInterns", () => {
     ).toEqual(["1", "2", "3"]);
   });
 });
-
-describe("manageInternsApi.getAllWeeklyReviews", () => {
-  beforeEach(() => get.mockReset());
-
-  it("pages the weekly reviews 100 rows at a time and passes the search on", async () => {
-    const reviews = Array.from({ length: 330 }, (_, i) => ({
-      id: `review-${i + 1}`,
-      user_name: `User ${i + 1}`,
-      status: "PENDING",
-      team: i % 2 === 0 ? "DESIGN" : "BACKEND",
-    }));
-    get.mockImplementation(serve(reviews, ["user_name", "status", "team"]));
-
-    const rows = await manageInternsApi.getAllWeeklyReviews({
-      search: "design",
-    });
-
-    expect(rows).toHaveLength(165);
-    expect(rows.every((r) => r.team === "DESIGN")).toBe(true);
-    expect(get).toHaveBeenCalledTimes(2);
-    for (const [url] of get.mock.calls) {
-      expect(url).toMatch(/^\/api\/v1\/dashboard\/manage-interns\/reviews\/\?/);
-      expect(Number(paramsOf(url).get("perPage"))).toBe(100);
-      expect(paramsOf(url).get("search")).toBe("design");
-      expect(paramsOf(url).get("sortBy")).toBe("-created_at");
-    }
-  });
-});

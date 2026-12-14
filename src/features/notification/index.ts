@@ -5,6 +5,7 @@ export {
   deleteBroadcast,
   deleteNotification,
   dispatchAdminBroadcast,
+  getActivityLog,
   getAllBroadcasts,
   getNotificationFeed,
   getTargetCampusIGChapters,
@@ -18,17 +19,20 @@ export {
   updateBroadcast,
 } from "./api";
 export {
+  ActivityLogCard,
   AdminBroadcastDialog,
+  AnnouncementList,
+  AnnouncementSheet,
+  AnnouncementsPanel,
   BroadcastFormDialog,
-  BroadcastTable,
   NotificationItem,
   NotificationList,
-  NotificationManageCard,
   NotificationPopover,
   TargetSelector,
 } from "./components";
 export {
   notificationKeys,
+  useActivityLog,
   useAdminBroadcasts,
   useCreateBroadcast,
   useDeleteAllBroadcasts,
@@ -44,7 +48,17 @@ export {
   useUnreadCount,
   useUpdateBroadcast,
 } from "./hooks";
+export {
+  NOTIFICATION_MANAGE_TAB_LABELS,
+  type NotificationManageTab,
+  notificationManageTabHref,
+  notificationManageTabs,
+  parseNotificationManageTab,
+} from "./lib/manage-tabs";
 export type {
+  ActivityLogEntry,
+  ActivityLogPage,
+  ActivityLogQuery,
   AdminBroadcast,
   AdminBroadcastDispatchPayload,
   BroadcastCreatePayload,
@@ -58,6 +72,7 @@ export type {
   UnreadCountResponse,
 } from "./schemas";
 export {
+  ACTIVITY_ACTIONS,
   AdminBroadcastDispatchSchema,
   AdminBroadcastListResponseSchema,
   AdminBroadcastSchema,

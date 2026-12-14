@@ -10,7 +10,7 @@ import {
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { StatCard } from "@/components/ui/stat-card";
-import { useManageInternsStatus } from "@/features/intern";
+import { useManageInternsStatus } from "../hooks/use-manage-interns";
 
 export function InternsStats() {
   const { data: statusData, isLoading } = useManageManageInternsStatus();
@@ -60,14 +60,14 @@ export function InternsStats() {
       <StatCard
         title="Total Interns"
         value={totalInterns}
-        description="Registered Cohorts"
+        description="Registered Interns"
         accent="chart-1"
         icon={<Users className="size-5" />}
       />
       <StatCard
         title="Active"
         value={activeCount}
-        description="Actively submitting"
+        description="Actively contributing"
         accent="chart-2"
         icon={<CheckCircle2 className="size-5" />}
       />

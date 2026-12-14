@@ -12,6 +12,7 @@ import { mentorTaskKeys } from "@/features/mentor/tasks/hooks/use-mentor-tasks";
 import { getApiResponseError } from "@/hooks/use-get-error";
 import type { MentorProfilePatch } from "../../profile/lib/split-profile-edit";
 import {
+  getMentorApplicationById,
   getMentorApplicationStatus,
   getMentorProfile,
   submitMentorApplication,
@@ -24,6 +25,8 @@ const ONBOARDING_KEYS = {
   all: ["mentor-onboarding"] as const,
   status: () => [...ONBOARDING_KEYS.all, "status"] as const,
   profile: () => [...ONBOARDING_KEYS.all, "profile"] as const,
+  application: (id: string) =>
+    [...ONBOARDING_KEYS.all, "application", id] as const,
 };
 
 const no403Retry = (failureCount: number, error: unknown) => {
@@ -55,6 +58,17 @@ export function useMentorProfile(enabled = true) {
     retry: no403Retry,
     staleTime: 5 * 60 * 1000,
     enabled,
+  });
+}
+
+// ─── GET /register/?id= ───────────────────────────────────────────────────────
+export function useMentorApplicationById(id: string | null | undefined) {
+  return useQuery({
+    queryKey: ONBOARDING_KEYS.application(id ?? ""),
+    queryFn: () => getMentorApplicationById(id as string),
+    retry: no403Retry,
+    staleTime: 5 * 60 * 1000,
+    enabled: !!id,
   });
 }
 

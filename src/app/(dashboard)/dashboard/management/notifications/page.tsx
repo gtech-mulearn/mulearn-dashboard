@@ -1,26 +1,22 @@
 import type { Metadata } from "next";
-import { NotificationManageCard } from "@/features/notification/components/manage/notification-manage-card";
-import { PushAdminCard } from "@/features/push";
-import { ADMIN_ROLES } from "@/lib/auth/roles";
-import { requireRole } from "@/lib/auth/server";
+import { ADMIN_ROLES, CAPABILITIES, hasAnyRole } from "@/lib/auth";
+import { requireCapability } from "@/lib/auth/server";
+import { NotificationsManageClient } from "./notifications-client";
 
 export const metadata: Metadata = {
   title: "Notifications",
-  description: "Manage broadcast and mobile push notifications.",
+  description: "Manage announcements and mobile push notifications.",
 };
 
+/**
+ * Open to verified Admins and users granted the Push Notifications
+ * capability, matching the backend (`capability_required`). Everyone here
+ * gets announcements, pushes, delivery and the activity log; only Admins
+ * change engine settings or grant access.
+ */
 export default async function NotificationsManagePage() {
-  await requireRole(ADMIN_ROLES);
+  const user = await requireCapability(CAPABILITIES.PUSH_NOTIFICATIONS);
   return (
-    <div className="space-y-6">
-      <div>
-        <h1 className="text-2xl font-bold">Notifications</h1>
-        <p className="text-muted-foreground text-sm mt-1">
-          Announcements in the app, and pushes to learners' phones.
-        </p>
-      </div>
-      <NotificationManageCard />
-      <PushAdminCard />
-    </div>
+    <NotificationsManageClient isAdmin={hasAnyRole(user.roles, ADMIN_ROLES)} />
   );
 }

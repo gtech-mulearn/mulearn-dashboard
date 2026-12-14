@@ -22,6 +22,8 @@ import {
   buildCompanySignupPayload,
   type CompanyDetailsValues,
   CompanySignupRequestSchema,
+  type LearnerOrgType,
+  type PreferredMentorTier,
   RegisterForm,
   RegisterRoleDetails,
   RegisterRoleSelection,
@@ -31,6 +33,7 @@ import {
 } from "@/features/auth";
 import {
   useCollegeSearch,
+  useCommunities,
   useCompanies,
   useCreateOrganization,
   useDepartmentSearch,
@@ -111,6 +114,7 @@ export function RegisterClient({
   const colleges = useCollegeSearch(collegeSearch);
   const departments = useDepartmentSearch(departmentSearch);
   const companies = useCompanies();
+  const communities = useCommunities();
   const roles = useRoles(); // for resolving role title → DB UUID
 
   // ─── Step handlers ──────────────────────────────────────────
@@ -135,13 +139,14 @@ export function RegisterClient({
     // Student / Enabler
     college?: string;
     customCollege?: string;
-    // Student / Mentor (College type) / Student (Company type)
+    // Student / Mentor (College type)
     department?: string;
     graduationYear?: number;
-    // Mentor / Student (Company type)
+    // Mentor (company) / Student (School, Company or Community type)
     organization?: string;
     customOrganization?: string;
-    organizationType?: "College" | "Company";
+    organizationType?: LearnerOrgType;
+    isStudent?: boolean;
     role?: string;
     // Mentor-specific
     mentorType?: "ig" | "company";
@@ -228,12 +233,21 @@ export function RegisterClient({
     graduationYear?: number;
     organization?: string;
     customOrganization?: string;
-    organizationType?: "College" | "Company";
+    organizationType?: LearnerOrgType;
+    isStudent?: boolean;
     role?: string;
     mentorType?: "ig" | "company";
     isFreelancer?: boolean;
   }) {
     if (!basicData || !selectedRole) return;
+
+    // Learner who picked School / Company / Community (anything but College).
+    // These link through /dashboard/user/organization/ after signup — the
+    // register endpoint ignores org fields.
+    const learnerOrgType =
+      selectedRole === "student" && values.organizationType !== "College"
+        ? values.organizationType
+        : undefined;
 
     // 1. Resolve role title → DB UUID
     const roleTitle =
@@ -246,6 +260,15 @@ export function RegisterClient({
       );
     }
 
+    // Mentor's IG / Company choice — stored by the backend so the mentor
+    // application form can read it back from user info.
+    const mentorTier: PreferredMentorTier | undefined =
+      selectedRole === "mentor"
+        ? values.isFreelancer || values.mentorType === "ig"
+          ? "IG_MENTOR"
+          : "COMPANY_MENTOR"
+        : undefined;
+
     // 2. Register the user first — useRegister saves tokens after this resolves,
     //    so subsequent authenticated calls (org creation/selection) will have a valid token.
     const result = await register.mutateAsync({
@@ -254,6 +277,7 @@ export function RegisterClient({
         email: basicData.email,
         ...(isGoogleSignup ? {} : { password: basicData.password }),
         role: roleId,
+        ...(mentorTier ? { preferred_mentor_tier: mentorTier } : {}),
       },
       referral: referralId ? { muid: referralId } : undefined,
       ...(isGoogleSignup && tempToken ? { tempToken } : {}),
@@ -265,50 +289,49 @@ export function RegisterClient({
     // duplicate it for the custom-org/college submission paths.
     let orgSubmittedForReview = false;
 
-    if (selectedRole === "student" || selectedRole === "enabler") {
-      if (selectedRole === "student" && values.organizationType === "Company") {
-        if (values.organization === "others" && values.customOrganization) {
-          await createOrganization.mutateAsync({
-            title: values.customOrganization,
-            org_type: "Company",
-          });
-          toast.success("Organization submitted for review!");
-          orgSubmittedForReview = true;
-        } else if (values.organization) {
-          await selectOrganization.mutateAsync({
-            organization: values.organization,
-            department: null,
-            graduation_year: null,
-            is_student: true,
-          });
-        }
-      } else {
-        if (values.college === "others" && values.customCollege) {
-          // Submit unverified org for admin review
-          const payload: {
-            title: string;
-            org_type: "College" | "Company";
-            department?: string;
-            graduation_year?: string;
-          } = { title: values.customCollege, org_type: "College" };
+    if (learnerOrgType) {
+      if (values.organization === "others" && values.customOrganization) {
+        // Not in the list → submit an unverified org for admin review
+        await createOrganization.mutateAsync({
+          title: values.customOrganization,
+          org_type: learnerOrgType,
+        });
+        toast.success(`${learnerOrgType} submitted for review!`);
+        orgSubmittedForReview = true;
+      } else if (values.organization) {
+        await selectOrganization.mutateAsync({
+          organization: values.organization,
+          department: null,
+          graduation_year: null,
+          is_student: values.isStudent ?? true,
+        });
+      }
+    } else if (selectedRole === "student" || selectedRole === "enabler") {
+      if (values.college === "others" && values.customCollege) {
+        // Submit unverified org for admin review
+        const payload: {
+          title: string;
+          org_type: "College" | "Company";
+          department?: string;
+          graduation_year?: string;
+        } = { title: values.customCollege, org_type: "College" };
 
-          if (selectedRole === "student") {
-            if (values.department) payload.department = values.department;
-            if (values.graduationYear)
-              payload.graduation_year = values.graduationYear.toString();
-          }
-
-          await createOrganization.mutateAsync(payload);
-          toast.success("College submitted for review!");
-          orgSubmittedForReview = true;
-        } else if (values.college) {
-          await selectOrganization.mutateAsync({
-            organization: values.college,
-            department: values.department ?? null,
-            graduation_year: values.graduationYear ?? null,
-            is_student: selectedRole === "student",
-          });
+        if (selectedRole === "student") {
+          if (values.department) payload.department = values.department;
+          if (values.graduationYear)
+            payload.graduation_year = values.graduationYear.toString();
         }
+
+        await createOrganization.mutateAsync(payload);
+        toast.success("College submitted for review!");
+        orgSubmittedForReview = true;
+      } else if (values.college) {
+        await selectOrganization.mutateAsync({
+          organization: values.college,
+          department: values.department ?? null,
+          graduation_year: values.graduationYear ?? null,
+          is_student: selectedRole === "student",
+        });
       }
     }
 
@@ -316,13 +339,13 @@ export function RegisterClient({
     //    URL params replace the old localStorage approach so commits pass the
     //    Husky no-localStorage rule. The params are relayed through
     //    interests-client.tsx and consumed by MentorOnboardingForm.
-    let mentorTier = "";
     let mentorCompany = "";
     let mentorOrgId = "";
 
     if (selectedRole === "mentor") {
       if (values.organization === "others" && values.customOrganization) {
-        const orgType = values.organizationType || "Company";
+        const orgType =
+          values.organizationType === "College" ? "College" : "Company";
         const orgPayload: {
           title: string;
           org_type: "College" | "Company";
@@ -348,12 +371,7 @@ export function RegisterClient({
         });
       }
 
-      // Build URL prefill params — resolve tier, company name, and org UUID.
-      mentorTier =
-        values.isFreelancer || values.mentorType === "ig"
-          ? "IG_MENTOR"
-          : "COMPANY_MENTOR";
-
+      // Build URL prefill params — company name and org UUID.
       // Resolve company display name and org UUID:
       //  • custom entry → typed text (no UUID yet, pending admin review)
       //  • existing company selected → look up title + use the ID as the UUID
@@ -445,9 +463,11 @@ export function RegisterClient({
         colleges={colleges.data ?? []}
         departments={departments.data ?? []}
         companies={companies.data ?? []}
+        communities={communities.data ?? []}
         isLoadingColleges={colleges.isFetching}
         isLoadingDepartments={departments.isFetching}
         isLoadingCompanies={companies.isLoading}
+        isLoadingCommunities={communities.isLoading}
         onCollegeSearchChange={setCollegeSearch}
         onDepartmentSearchChange={setDepartmentSearch}
       />

@@ -15,11 +15,11 @@ import { flattenDynamicUsers } from "../schemas";
 import type { DynamicUserItem } from "../types";
 import { dynamicTypeKeys } from "./query-keys";
 
-/** Fetch all dynamic user-type mappings, flattened for table display. */
-export function useDynamicUsers() {
+/** Fetch dynamic user-type mappings, optionally filtered to a single type. */
+export function useDynamicUsers(type?: string) {
   return useQuery({
-    queryKey: dynamicTypeKeys.users(),
-    queryFn: fetchDynamicUsers,
+    queryKey: dynamicTypeKeys.users(type),
+    queryFn: () => fetchDynamicUsers(type),
     select: (groups): DynamicUserItem[] => flattenDynamicUsers(groups),
     staleTime: 2 * 60 * 1000, // 2 minutes
   });

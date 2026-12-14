@@ -4,7 +4,7 @@
  * 📍 src/features/profile/components/ig-selector.tsx
  *
  * Displays user's interest groups as chips with karma.
- * Has edit mode to add/remove groups (max 3).
+ * Has edit mode to add/remove groups (max `maxGroups`, from profile).
  * Matches the old codebase IGSelector component.
  */
 
@@ -22,12 +22,14 @@ interface IGSelectorProps {
   userInterestGroups: InterestGroup[];
   isOwnProfile: boolean;
   onSave: (groupIds: string[]) => Promise<void>;
+  maxGroups?: number;
 }
 
 export function IGSelector({
   userInterestGroups,
   isOwnProfile,
   onSave,
+  maxGroups = 3,
 }: IGSelectorProps) {
   const { data: allIgData, isLoading: isLoadingAllIg } =
     useInterestGroupsList();
@@ -74,8 +76,8 @@ export function IGSelector({
   };
 
   const handleAddIg = (ig: InterestGroupListItem) => {
-    if (localIgs.length >= 3) {
-      toast.error("Maximum 3 interest groups allowed");
+    if (localIgs.length >= maxGroups) {
+      toast.error(`Maximum ${maxGroups} interest groups allowed`);
       return;
     }
     setLocalIgs([
@@ -157,7 +159,7 @@ export function IGSelector({
                 variant="secondary"
                 size="icon"
                 onClick={handleSave}
-                disabled={isSaving}
+                disabled={isSaving || localIgs.length > maxGroups}
                 className="h-7 w-7 bg-success/10 text-success transition-colors hover:bg-success/20"
                 title="Save"
                 aria-label="Save"

@@ -34,7 +34,7 @@ export function SubmitDeliverableDialog({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className="w-full max-w-[calc(100%-2rem)] sm:max-w-md border-border/40 bg-card/95 backdrop-blur-2xl shadow-2xl">
         <DialogHeader className="pb-4 border-b border-border/20">
-          <DialogTitle className="text-xl font-black uppercase tracking-tight text-foreground">
+          <DialogTitle className="text-xl font-semibold text-foreground">
             Submit Task Deliverables
           </DialogTitle>
           <DialogDescription className="text-xs font-semibold text-muted-foreground mt-1">
@@ -47,7 +47,7 @@ export function SubmitDeliverableDialog({
           <div className="space-y-1.5">
             <label
               htmlFor="output-link-input"
-              className="text-[10px] font-black uppercase tracking-widest text-muted-foreground"
+              className="text-xs font-medium text-muted-foreground"
             >
               Submission URL / Output Link
             </label>
@@ -61,9 +61,9 @@ export function SubmitDeliverableDialog({
               onChange={(e) => onOutputLinkChange(e.target.value)}
               className="bg-background/50 border-border/50 font-medium focus-visible:ring-brand-blue"
             />
-            <p className="text-[10px] text-muted-foreground font-medium">
+            <p className="text-xs text-muted-foreground font-medium">
               Must be a valid URL starting with{" "}
-              <span className="font-black">https://</span>
+              <span className="font-semibold">https://</span>
             </p>
           </div>
         </div>
@@ -74,7 +74,7 @@ export function SubmitDeliverableDialog({
             variant="outline"
             size="default"
             onClick={onCancel}
-            className="text-xs uppercase tracking-widest"
+            className="text-xs"
           >
             Cancel
           </Button>
@@ -83,7 +83,7 @@ export function SubmitDeliverableDialog({
             size="default"
             onClick={onConfirm}
             disabled={isPending}
-            className="text-xs uppercase tracking-widest"
+            className="text-xs"
           >
             {isPending ? "Submitting..." : "Complete Task"}
           </Button>

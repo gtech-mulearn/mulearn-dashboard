@@ -19,6 +19,7 @@ interface EditInterestGroupsModalProps {
   onOpenChange: (open: boolean) => void;
   currentGroups: InterestGroup[];
   onSave: (groupIds: string[]) => Promise<void>;
+  maxGroups?: number;
 }
 
 const CATEGORY_TABS = [
@@ -29,13 +30,12 @@ const CATEGORY_TABS = [
   { id: "creative", label: "Creative" },
 ];
 
-const MAX_GROUPS = 3;
-
 export function EditInterestGroupsModal({
   open,
   onOpenChange,
   currentGroups,
   onSave,
+  maxGroups = 3,
 }: EditInterestGroupsModalProps) {
   const { data: igListData, isLoading } = useInterestGroupsList();
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
@@ -74,13 +74,13 @@ export function EditInterestGroupsModal({
     [selectedIds, allIgs],
   );
 
-  const atLimit = selectedIds.length >= MAX_GROUPS;
+  const atLimit = selectedIds.length >= maxGroups;
 
   const toggleGroup = (id: string) => {
     setSelectedIds((prev) => {
       if (prev.includes(id)) return prev.filter((i) => i !== id);
-      if (prev.length >= MAX_GROUPS) {
-        toast.error("You can only select 3 interest groups");
+      if (prev.length >= maxGroups) {
+        toast.error(`You can only select ${maxGroups} interest groups`);
         return prev;
       }
       return [...prev, id];
@@ -109,17 +109,17 @@ export function EditInterestGroupsModal({
             Your Interests
           </DialogTitle>
           <DialogDescription className="mt-0.5 text-sm text-muted-foreground">
-            Choose up to 3 groups that match your goals
+            Choose up to {maxGroups} groups that match your goals
           </DialogDescription>
 
           {/* Progress indicator */}
           {(() => {
-            const overLimit = selectedIds.length > MAX_GROUPS;
-            const excess = selectedIds.length - MAX_GROUPS;
+            const overLimit = selectedIds.length > maxGroups;
+            const excess = selectedIds.length - maxGroups;
             return (
               <div className="mt-4 flex items-center gap-2.5">
                 <div className="flex gap-1.5">
-                  {Array.from({ length: MAX_GROUPS }, (_, i) => i).map(
+                  {Array.from({ length: maxGroups }, (_, i) => i).map(
                     (dotIndex) => (
                       <div
                         key={`dot-${dotIndex}`}
@@ -140,7 +140,7 @@ export function EditInterestGroupsModal({
                   </span>
                 ) : (
                   <span className="text-xs text-muted-foreground">
-                    {selectedIds.length} of {MAX_GROUPS} chosen
+                    {selectedIds.length} of {maxGroups} chosen
                   </span>
                 )}
               </div>
@@ -151,7 +151,7 @@ export function EditInterestGroupsModal({
           {selectedIgs.length > 0 && (
             <div className="mt-3 flex flex-wrap gap-1.5">
               {selectedIgs.map((ig) => {
-                const overLimit = selectedIds.length > MAX_GROUPS;
+                const overLimit = selectedIds.length > maxGroups;
                 return (
                   <span
                     key={ig.id}
@@ -281,7 +281,7 @@ export function EditInterestGroupsModal({
               isSaving ||
               isLoading ||
               selectedIds.length === 0 ||
-              selectedIds.length > MAX_GROUPS
+              selectedIds.length > maxGroups
             }
             className="min-w-20"
           >

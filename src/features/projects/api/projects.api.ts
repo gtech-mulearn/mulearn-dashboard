@@ -42,6 +42,7 @@ interface PublicListParams {
   search?: string;
   page?: number;
   perPage?: number;
+  sortBy?: string;
 }
 
 export async function listProjects(params: PublicListParams = {}): Promise<{
@@ -53,6 +54,7 @@ export async function listProjects(params: PublicListParams = {}): Promise<{
     pageIndex: String(params.page ?? 1),
   });
   if (params.search) p.set("search", params.search);
+  if (params.sortBy) p.set("sortBy", params.sortBy);
   const res = await apiClient.get(
     `${endpoints.projects.list}?${p}`,
     ProjectsListResponseSchema,

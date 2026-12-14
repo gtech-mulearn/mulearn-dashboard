@@ -3,6 +3,7 @@ import { z } from "zod";
 import { ApiResponseSchema } from "@/lib/schemas/api-response";
 import {
   ApiError,
+  extractDjangoMessage,
   MAX_RETRY_AFTER_SECONDS,
   parseApiError,
   parseRetryAfter,
@@ -386,5 +387,17 @@ describe("parseRetryAfter", () => {
     expect(parseRetryAfter("", now)).toBe(30);
     expect(parseRetryAfter("-5", now)).toBe(30);
     expect(parseRetryAfter("later", now)).toBe(30);
+  });
+});
+
+describe("extractDjangoMessage", () => {
+  it("falls back to response field errors when message is empty", () => {
+    expect(
+      extractDjangoMessage({
+        hasError: true,
+        message: "",
+        response: { code: ["Team code already exists."] },
+      }),
+    ).toBe("code: Team code already exists.");
   });
 });

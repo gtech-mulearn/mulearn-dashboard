@@ -1,9 +1,12 @@
 "use client";
 
 import { AlertCircle } from "lucide-react";
+import { useCallback, useState } from "react";
+import Pagination from "@/components/dashboard/table/pagination";
+import { SearchBar } from "@/components/dashboard/table/SearchBar";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Skeleton } from "@/components/ui/skeleton";
-import { useLeaderboard } from "../hooks/use-leaderboard";
+import { LEADERBOARD_PER_PAGE, useLeaderboard } from "../hooks/use-leaderboard";
 import type { Category, TimeFrame } from "../types";
 import { LeaderboardCard } from "./leaderboard-card";
 import { LeaderboardControls } from "./leaderboard-controls";
@@ -15,12 +18,40 @@ interface LeaderboardViewProps {
 }
 
 export function LeaderboardView({ category, timeframe }: LeaderboardViewProps) {
-  const { data, isLoading, isError } = useLeaderboard(category, timeframe);
+  const [search, setSearch] = useState("");
+  const [pageIndex, setPageIndex] = useState(1);
+  const {
+    data: result,
+    isLoading,
+    isError,
+  } = useLeaderboard(category, timeframe, search, pageIndex);
+  const data = result?.entries;
+  const pagination = result?.pagination;
+
+  const handleSearch = useCallback((value: string) => {
+    setSearch(value);
+    setPageIndex(1);
+  }, []);
+
+  // Podium only on the unfiltered first page; elsewhere every row is a list row.
+  const showPodium = !search && pageIndex === 1 && (data?.length ?? 0) >= 3;
 
   return (
     <div className="space-y-6">
       {/* Controls */}
       <LeaderboardControls category={category} timeframe={timeframe} />
+
+      <SearchBar
+        onSearch={handleSearch}
+        placeholder={
+          category === "campus"
+            ? "Search by college name or code"
+            : "Search by name or MUID"
+        }
+        size="md"
+        showButton={false}
+        className="max-w-md"
+      />
 
       {isLoading ? (
         <div className="space-y-8">
@@ -54,9 +85,11 @@ export function LeaderboardView({ category, timeframe }: LeaderboardViewProps) {
       ) : data && data.length > 0 ? (
         <div className="space-y-8">
           {/* Podium (top 3 cards) */}
-          <div data-tour-id="page:leaderboard:podium">
-            <Podium entries={data} />
-          </div>
+          {showPodium && (
+            <div data-tour-id="page:leaderboard:podium">
+              <Podium entries={data} />
+            </div>
+          )}
 
           {/* All contributors section */}
           <div
@@ -82,18 +115,35 @@ export function LeaderboardView({ category, timeframe }: LeaderboardViewProps) {
               </div>
             </div>
 
-            {/* Rows (rank 4 and below) */}
+            {/* Rows (rank 4 and below when podium shown) */}
             <div className="bg-card">
-              {data.slice(3).map((entry) => (
+              {(showPodium ? data.slice(3) : data).map((entry) => (
                 <LeaderboardCard key={entry.id} entry={entry} />
               ))}
             </div>
           </div>
+
+          {pagination && (
+            <Pagination
+              currentPage={pageIndex}
+              totalPages={pagination.totalPages}
+              perPage={LEADERBOARD_PER_PAGE}
+              totalCount={pagination.count}
+              handlePreviousClick={() =>
+                setPageIndex((p) => Math.max(1, p - 1))
+              }
+              handleNextClick={() => setPageIndex((p) => p + 1)}
+            />
+          )}
         </div>
       ) : (
         <div className="min-h-[50vh] flex items-center justify-center">
           <p className="text-muted-foreground">
-            No leaderboard data available.
+            {!search
+              ? "No leaderboard data available."
+              : category === "students" && timeframe === "monthly"
+                ? "No karma yet this month."
+                : "No results found."}
           </p>
         </div>
       )}

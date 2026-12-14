@@ -20,6 +20,8 @@ export const mentorSteps: TourStep[] = [
   welcomeStep,
   ...baseNavSteps,
 
+  // Only shown to mentors who also act for a company (nav item is gated on
+  // company access; the nav-visibility filter in `useTour` drops it otherwise).
   {
     id: "talent-pool",
     navId: "talent-pool",

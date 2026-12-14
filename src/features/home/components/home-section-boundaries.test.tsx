@@ -66,9 +66,9 @@ vi.mock("@/features/mentor", () => ({
   useAvailabilitySlots: query([]),
   useCreateAvailabilitySlots: () => ({ mutate: vi.fn(), isPending: false }),
   useMentorApplication: query({ mentor_tier: "IG_MENTOR" }),
+  useMentorApplicationById: query(),
   useMentorOverview: query({ scopes: [{ metrics: {} }] }),
   useMentorPersonalAnalytics: query(),
-  useMentorProfile: query(),
   useMentorSessions: query([]),
 }));
 vi.mock("../hooks", () => ({

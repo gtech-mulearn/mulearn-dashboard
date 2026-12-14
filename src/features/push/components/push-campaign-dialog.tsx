@@ -23,7 +23,12 @@ import {
 import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
 import { useCreatePushCampaign, useSendTestPush } from "../hooks";
-import type { PushAudienceType } from "../types";
+import type {
+  PushAudienceOption,
+  PushAudienceType,
+  PushCampaign,
+} from "../types";
+import { PushAudienceSelect } from "./push-audience-select";
 
 /** App screens a campaign can open (mulearn-app route paths). */
 const LINKS = [
@@ -45,22 +50,22 @@ const AUDIENCES: { value: PushAudienceType; label: string; hint: string }[] = [
   {
     value: "roles",
     label: "People with a role",
-    hint: "Role titles, comma separated, e.g. Student, Mentor, Campus Lead",
+    hint: "Search and select one or more roles.",
   },
   {
     value: "igs",
     label: "Interest group members",
-    hint: "Interest group ids, comma separated",
+    hint: "Search and select one or more interest groups.",
   },
   {
     value: "colleges",
     label: "Members of a college",
-    hint: "College (organization) ids, comma separated",
+    hint: "Search and select one or more colleges.",
   },
   {
     value: "muids",
     label: "Specific people",
-    hint: "muids, comma separated (up to 5000), e.g. for a pilot group",
+    hint: "Search and select users (up to 5,000), e.g. for a pilot group.",
   },
 ];
 
@@ -70,16 +75,21 @@ const BODY_MAX = 240;
 export function PushCampaignDialog({
   open,
   onOpenChange,
+  onCreated,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  /** Called with the new campaign, so the caller can show it. */
+  onCreated?: (campaign: PushCampaign) => void;
 }) {
   const [title, setTitle] = useState("");
   const [body, setBody] = useState("");
   const [link, setLink] = useState<string>("none");
   const [customLink, setCustomLink] = useState("");
   const [audience, setAudience] = useState<PushAudienceType>("all");
-  const [ids, setIds] = useState("");
+  const [selectedOptions, setSelectedOptions] = useState<PushAudienceOption[]>(
+    [],
+  );
   const [schedule, setSchedule] = useState("");
   const [quiet, setQuiet] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -96,7 +106,7 @@ export function PushCampaignDialog({
     setLink("none");
     setCustomLink("");
     setAudience("all");
-    setIds("");
+    setSelectedOptions([]);
     setSchedule("");
     setQuiet(true);
     setError(null);
@@ -107,8 +117,8 @@ export function PushCampaignDialog({
     if (!body.trim()) return "Add a message.";
     if (route !== undefined && !route.startsWith("/"))
       return "An app path starts with /, e.g. /events.";
-    if (audience !== "all" && parseIds(ids).length === 0)
-      return "Add at least one value for this audience.";
+    if (audience !== "all" && selectedOptions.length === 0)
+      return "Select at least one option for this audience.";
     if (schedule && new Date(schedule).getTime() < Date.now())
       return "Pick a time in the future, or leave it empty to save a draft.";
     return null;
@@ -125,15 +135,16 @@ export function PushCampaignDialog({
         route,
         audience: {
           type: audience,
-          ids: audience === "all" ? [] : parseIds(ids),
+          ids: audience === "all" ? [] : selectedOptions.map((item) => item.id),
         },
         scheduled_at: schedule ? new Date(schedule).toISOString() : undefined,
         respect_quiet_hours: quiet,
       },
       {
-        onSuccess: () => {
+        onSuccess: (campaign) => {
           reset();
           onOpenChange(false);
+          onCreated?.(campaign);
         },
       },
     );
@@ -167,7 +178,7 @@ export function PushCampaignDialog({
           </DialogDescription>
         </DialogHeader>
 
-        <div className="space-y-4">
+        <div className="-mx-1 min-h-0 flex-1 space-y-4 overflow-y-auto px-1">
           <div className="space-y-1.5">
             <Label htmlFor="push-title">Title</Label>
             <Input
@@ -225,7 +236,11 @@ export function PushCampaignDialog({
             <Label htmlFor="push-audience">Send to</Label>
             <Select
               value={audience}
-              onValueChange={(v) => setAudience(v as PushAudienceType)}
+              onValueChange={(v) => {
+                setAudience(v as PushAudienceType);
+                setSelectedOptions([]);
+                setError(null);
+              }}
             >
               <SelectTrigger id="push-audience" className="w-full">
                 <SelectValue />
@@ -240,11 +255,13 @@ export function PushCampaignDialog({
             </Select>
             {audience !== "all" && (
               <>
-                <Textarea
-                  id="push-audience-ids"
-                  value={ids}
-                  rows={2}
-                  onChange={(e) => setIds(e.target.value)}
+                <PushAudienceSelect
+                  type={audience}
+                  selected={selectedOptions}
+                  onChange={(next) => {
+                    setSelectedOptions(next);
+                    setError(null);
+                  }}
                 />
                 <p className="text-xs text-muted-foreground">{hint}</p>
               </>
@@ -309,15 +326,4 @@ export function PushCampaignDialog({
       </DialogContent>
     </Dialog>
   );
-}
-
-function parseIds(raw: string): string[] {
-  return [
-    ...new Set(
-      raw
-        .split(/[,\n]/)
-        .map((s) => s.trim())
-        .filter(Boolean),
-    ),
-  ];
 }

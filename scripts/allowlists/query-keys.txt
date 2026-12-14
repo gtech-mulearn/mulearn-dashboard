@@ -9,7 +9,6 @@ src/features/company-jobs/hooks/use-job-mutations.ts | 6
 src/features/company-jobs/hooks/use-lead-targets.ts | 1
 src/features/events/components/manage-event-detail-view.tsx | 1
 src/features/events/hooks/events.hooks.ts | 1
-src/features/intern/hooks/use-intern.ts | 6
 src/features/manage-ig/components/ig-form-dialog.tsx | 2
 src/features/manage-ig/hooks/use-edit-interest-group.ts | 1
 src/features/manage-ig/hooks/use-ig-requests.ts | 3
@@ -24,7 +23,6 @@ src/features/mentor/admin/hooks/use-mentor-verify.ts | 1
 src/features/mentor/public/hooks/use-public-mentor.ts | 1
 src/features/organizations/hooks/use-transfer.ts | 1
 src/features/profile/hooks/use-profile-mutations.ts | 2
-src/features/profile/hooks/use-profile.ts | 1
 src/features/tasks/hooks/use-task-types.ts | 4
 src/features/tasks/hooks/use-tasks.ts | 8
 src/features/url-shortener/hooks/use-short-urls.ts | 1

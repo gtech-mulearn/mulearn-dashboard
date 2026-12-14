@@ -1,69 +1,15 @@
-import {
-  ChevronLeft,
-  ChevronRight,
-  ClipboardCheck,
-  FileSpreadsheet,
-  ListTodo,
-  type LucideIcon,
-  PlusSquare,
-  Type,
-} from "lucide-react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ADMIN_ROLES } from "@/lib/auth/roles";
 import { requireRole } from "@/lib/auth/server";
+import { TASK_ITEMS } from "@/lib/management-sections";
 
 export const metadata: Metadata = {
   title: "Task Hub | Management",
   description:
     "Configure task lists, creation, types, bulk imports, and verifications.",
 };
-
-interface TaskItem {
-  title: string;
-  description: string;
-  href: string;
-  icon: LucideIcon;
-  iconBg: string;
-}
-
-const TASK_ITEMS: TaskItem[] = [
-  {
-    title: "Tasks List",
-    description: "View, edit, and manage tasks.",
-    href: "/dashboard/management/tasks/list",
-    icon: ListTodo,
-    iconBg: "bg-warning/15 text-warning",
-  },
-  {
-    title: "Task Create",
-    description: "Verify and create tasks based on interest groups.",
-    href: "/dashboard/management/tasks/create",
-    icon: PlusSquare,
-    iconBg: "bg-success/15 text-success",
-  },
-  {
-    title: "Task Type",
-    description: "Manage Task Types.",
-    href: "/dashboard/management/tasks/task-type",
-    icon: Type,
-    iconBg: "bg-brand-blue/15 text-brand-blue",
-  },
-  {
-    title: "Tasks Bulk Import",
-    description: "Bulk-import tasks via CSV.",
-    href: "/dashboard/management/tasks/bulk-import",
-    icon: FileSpreadsheet,
-    iconBg: "bg-brand-purple/15 text-brand-purple",
-  },
-  {
-    title: "Task Verification",
-    description: "Review, approve, and verify pending tasks.",
-    href: "/dashboard/management/tasks/task-verification",
-    icon: ClipboardCheck,
-    iconBg: "bg-destructive/15 text-destructive",
-  },
-];
 
 export default async function TaskHubPage() {
   await requireRole(ADMIN_ROLES);
