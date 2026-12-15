@@ -11,6 +11,7 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
+import { isForbidden, queryRetry } from "@/api/query-retry";
 import { getApiResponseError } from "@/hooks/use-get-error";
 import {
   getPersonaCurrent,
@@ -20,16 +21,7 @@ import {
 } from "../api/mentor.api";
 import { mentorKeys } from "./query-keys";
 
-const no403Retry = (failureCount: number, error: unknown) => {
-  if (
-    error instanceof Error &&
-    "status" in error &&
-    (error as { status: number }).status === 403
-  ) {
-    return false;
-  }
-  return failureCount < 2;
-};
+const no403Retry = queryRetry(2, isForbidden);
 
 /** GET /mentor/persona/current/ — available to any authenticated user */
 export function usePersonaCurrent(enabled = true) {

@@ -4,7 +4,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import dynamic from "next/dynamic";
 import type { ReactNode } from "react";
 import { useEffect, useState } from "react";
-import { ApiError } from "@/api/errors";
+import { isClientError, queryRetry } from "@/api/query-retry";
 import { listenForSignOut } from "@/lib/auth";
 
 const ReactQueryDevtools =
@@ -22,21 +22,9 @@ export function makeQueryClient() {
       queries: {
         staleTime: 60 * 1000,
         refetchOnWindowFocus: false,
-        retry: (failureCount, error) => {
-          // A call that took too long is retried once, not three times: each try can take up to
-          // the client's limit (src/api/client.ts), 12 s or more (issue 0022).
-          if (error instanceof ApiError && error.kind === "timeout") {
-            return failureCount < 1;
-          }
-          const status =
-            error && typeof error === "object" && "status" in error
-              ? (error as { status: number }).status
-              : undefined;
-          if (status && status >= 400 && status < 500) {
-            return false;
-          }
-          return failureCount < 3;
-        },
+        // Up to three retries, none for a 4xx, and one for a call that took too long (issue 0022).
+        // A query that sets its own rule builds it with queryRetry too.
+        retry: queryRetry(3, isClientError),
       },
       // Mutations never retry on their own (TanStack's default), a timed-out one included.
       mutations: {},

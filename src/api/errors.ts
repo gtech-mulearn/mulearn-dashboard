@@ -53,14 +53,24 @@ export const MUTATION_TIMEOUT_MESSAGE =
   "This is taking longer than expected. It may still go through: check before trying again.";
 
 /**
- * Gateway statuses that mean the backend didn't answer in time. nginx cuts reads at 10 s on `/api/`
- * and 30 s on admin paths (backend ADR-006) and answers 504; a worker killed mid-request is a 502.
+ * Gateway statuses handled as a timeout (issue 0022). nginx answers 504 when the app doesn't answer
+ * in time (10 s on `/api/`, 30 s on admin paths, backend ADR-006), and 502 when it can't reach the app
+ * or the app drops the connection: during a restart, or when a worker dies. Either way the user can
+ * try again in a moment, so both are retried once and say it took too long. nginx's own pages carry
+ * the envelope, with codes `gateway_timeout` and `bad_gateway` (backend issue 0033).
  */
 const GATEWAY_TIMEOUT_STATUSES = new Set([502, 504]);
 
 /**
- * The wait for a 429 whose `Retry-After` can't be read. The browser sees the header only once
- * the backend exposes it to CORS, which it doesn't yet (no CORS_EXPOSE_HEADERS).
+ * The backend's code for a read it stopped at its deadline, a second before nginx would answer 504
+ * (its 503 from building_blocks/request_deadline.py, issue 0033). It stops only GET and HEAD requests
+ * that changed nothing, so this is a timeout like the gateway's, and is retried once, not three times.
+ */
+const DEADLINE_EXCEEDED_CODE = "platform.deadline_exceeded";
+
+/**
+ * The wait for a 429 whose `Retry-After` can't be read. The browser sees the header only when the
+ * backend exposes it to CORS (its CORS_EXPOSE_HEADERS).
  */
 export const DEFAULT_RETRY_AFTER_SECONDS = 30;
 
@@ -171,9 +181,9 @@ function flattenFields(
  * from the response's `headers` (issue 0043). Without a message of their own and without a
  * `fallback`, they say so instead of the generic message.
  *
- * A 502 or 504 gets `kind: "timeout"` and TIMEOUT_MESSAGE, whatever its body says (issue 0022). The
- * envelope's `code` and `requestId` are still read: `kind` is the client's view, `code` the
- * backend's.
+ * A 502 or 504 gets `kind: "timeout"` and TIMEOUT_MESSAGE, whatever its body says (issue 0022), and so
+ * does the backend's own deadline stop (code `platform.deadline_exceeded`). The envelope's `code` and
+ * `requestId` are still read: `kind` is the client's view, `code` the backend's.
  */
 export function parseApiError(
   status: number,
@@ -182,13 +192,16 @@ export function parseApiError(
   fallback?: string,
   headers?: Headers,
 ): ApiError {
-  const kind: ApiErrorKind | undefined = GATEWAY_TIMEOUT_STATUSES.has(status)
-    ? "timeout"
-    : status === 413
-      ? "upload_too_large"
-      : status === 429
-        ? "rate_limited"
-        : undefined;
+  const envelope = isRecord(data) ? data : null;
+  const kind: ApiErrorKind | undefined =
+    GATEWAY_TIMEOUT_STATUSES.has(status) ||
+    envelope?.code === DEADLINE_EXCEEDED_CODE
+      ? "timeout"
+      : status === 413
+        ? "upload_too_large"
+        : status === 429
+          ? "rate_limited"
+          : undefined;
   const retryAfter =
     kind === "rate_limited"
       ? parseRetryAfter(headers?.get("Retry-After"))
@@ -202,7 +215,6 @@ export function parseApiError(
       : retryAfter !== undefined
         ? rateLimitedMessage(retryAfter)
         : (fallback ?? DEFAULT_ERROR_MESSAGE);
-  const envelope = isRecord(data) ? data : null;
   const message =
     envelope && isRecord(envelope.message) ? envelope.message : null;
   const { fieldErrors, nonField } =
@@ -211,6 +223,7 @@ export function parseApiError(
       : { fieldErrors: {}, nonField: [] as string[] };
   const firstField = Object.values(fieldErrors)[0]?.[0];
   // A gateway's 502 or 504 says only that it gave up; the user needs to know it took too long.
+  // The backend's deadline stop gets the same words, so every timeout reads alike.
   const text =
     kind === "timeout"
       ? TIMEOUT_MESSAGE

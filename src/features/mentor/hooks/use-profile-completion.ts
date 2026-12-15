@@ -14,19 +14,11 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
+import { isForbidden, queryRetry } from "@/api/query-retry";
 import { getProfileCompletion } from "../api/mentor.api";
 import { mentorKeys } from "./query-keys";
 
-const no403Retry = (failureCount: number, error: unknown) => {
-  if (
-    error instanceof Error &&
-    "status" in error &&
-    (error as { status: number }).status === 403
-  ) {
-    return false;
-  }
-  return failureCount < 3;
-};
+const no403Retry = queryRetry(3, isForbidden);
 
 export function useProfileCompletion(enabled = true) {
   return useQuery({

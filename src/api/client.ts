@@ -62,18 +62,27 @@ function isTokenExpired(status: number, data: unknown): boolean {
 
 const MAX_REQUEST_BODY_BYTES = MAX_REQUEST_BODY_MB * 1024 * 1024;
 
-/**
- * Refuse a FormData whose files and blobs add up to more than the backend's body limit, before
- * it is sent (issue 0043): nginx would answer 413 only after the whole upload. Every value is
- * counted, not just the first file. Text fields are small and not counted.
- */
-function assertUploadWithinLimit(body: unknown, endpoint: string): void {
-  if (typeof FormData === "undefined" || !(body instanceof FormData)) return;
+function isFormData(body: unknown): body is FormData {
+  return typeof FormData !== "undefined" && body instanceof FormData;
+}
+
+/** The bytes of a FormData's files and blobs. Text fields are small and not counted. */
+function formDataBytes(body: FormData): number {
   let bytes = 0;
   for (const value of body.values()) {
     if (typeof value !== "string") bytes += value.size;
   }
-  if (bytes > MAX_REQUEST_BODY_BYTES) {
+  return bytes;
+}
+
+/**
+ * Refuse a FormData whose files and blobs add up to more than the backend's body limit, before
+ * it is sent (issue 0043): nginx would answer 413 only after the whole upload. Every value is
+ * counted, not just the first file.
+ */
+function assertUploadWithinLimit(body: unknown, endpoint: string): void {
+  if (!isFormData(body)) return;
+  if (formDataBytes(body) > MAX_REQUEST_BODY_BYTES) {
     throw new ApiError(413, UPLOAD_TOO_LARGE_MESSAGE, undefined, {
       kind: "upload_too_large",
       endpoint: endpoint.split("?")[0],
@@ -84,38 +93,68 @@ function assertUploadWithinLimit(body: unknown, endpoint: string): void {
 // ─── Timeouts (issue 0022) ───────────────────────────────────────────────────
 // nginx will cut reads at 10 s on `/api/` and at 30 s on admin paths (backend ADR-006, issue
 // 0033). The client's limits sit a little above those, so the backend answers first when it can.
+// Like nginx's, a limit is on silence: it starts again when the headers arrive and at every chunk
+// of the body, so a response that keeps arriving is never cut off.
+//
+// The limits are off unless NEXT_PUBLIC_CLIENT_TIMEOUTS is "on" (config/env.ts): until nginx serves
+// the API (backend issues 0045 and 0047), a read can take longer than 12 s and still work. A 502 or
+// 504 is a timeout either way (src/api/errors.ts).
 
-/** The limit for a GET outside `/api/v1/dashboard/`: a little more than nginx's 10 s on `/api/`. */
+const CLIENT_TIMEOUTS_ON = env.NEXT_PUBLIC_CLIENT_TIMEOUTS === "on";
+
+/** The limit for a GET outside the long paths: a little more than nginx's 10 s on `/api/`. */
 export const DEFAULT_TIMEOUT_MS = 12_000;
 
 /**
- * The limit a little more than nginx's 30 s on admin paths. The default for every call under
- * `/api/v1/dashboard/` (mirroring the nginx map) and for every JSON mutation, and passed as
- * `timeoutMs` by known long calls (blob downloads, exports, reports) to document them.
+ * The limit a little more than nginx's 30 s on admin paths. The default on every long path and for
+ * every JSON mutation, and passed as `timeoutMs` by known long calls (blob downloads, exports,
+ * reports) to document them.
  */
 export const LONG_CALL_TIMEOUT_MS = 32_000;
 
 /**
- * The limit for a FormData body (uploads and bulk imports) when the call sets none. Sending the body
- * can take a long time on a slow connection, and nginx's read limit only starts once the body has
- * arrived. 120 s allows a 10 MB upload at about 0.9 Mbps, or about 1.1 Mbps with the 30 s admin
- * limit on top.
+ * The least an upload (a FormData body) is allowed when the call sets no limit; a large one is
+ * allowed more (uploadTimeoutMs). nginx's read limit starts only once the body has arrived.
  */
 export const UPLOAD_TIMEOUT_MS = 120_000;
 
-/** Admin paths, where nginx allows 30 s (backend issue 0033's map). */
-const ADMIN_PATH_PREFIX = "/api/v1/dashboard/";
+/** The slowest upload allowed for: 32 KB/s, about 260 kbps. */
+const UPLOAD_MIN_BYTES_PER_SECOND = 32 * 1024;
+
+/** The longest delay setTimeout keeps; a longer one fires at once. */
+const MAX_TIMER_MS = 2 ** 31 - 1;
+
+/**
+ * The paths where nginx allows 30 s, by prefix (the admin map in the backend's
+ * deploy/nginx/mulearn.conf, issue 0033). The client allows 32 s on all of `/api/v1/dashboard/`, so it
+ * never gives up before nginx does there; on the other dashboard paths nginx answers 504 at 10 s.
+ * The public LC report CSVs are the map's only paths outside it.
+ */
+const LONG_PATH_PREFIXES = [
+  "/api/v1/dashboard/",
+  "/api/v1/public/lc-report/csv/",
+  "/api/v1/public/lc-enrollment/csv/",
+] as const;
 
 type Method = "GET" | "POST" | "PUT" | "PATCH" | "DELETE";
 
-/** The limit for a call that sets no `timeoutMs`. */
+/** An upload's limit: the time to send its files at the slowest speed allowed for, plus 32 s. */
+function uploadTimeoutMs(bytes: number): number {
+  const sending = Math.ceil((bytes / UPLOAD_MIN_BYTES_PER_SECOND) * 1000);
+  return Math.max(UPLOAD_TIMEOUT_MS, LONG_CALL_TIMEOUT_MS + sending);
+}
+
+/** The limit for a call that sets no `timeoutMs`; `uploadBytes` is null unless it sends a form. */
 function defaultTimeoutMs(
   endpoint: string,
   method: Method,
-  isFormData: boolean,
+  uploadBytes: number | null,
 ): number {
-  if (isFormData) return UPLOAD_TIMEOUT_MS;
-  if (method !== "GET" || endpoint.startsWith(ADMIN_PATH_PREFIX)) {
+  if (uploadBytes !== null) return uploadTimeoutMs(uploadBytes);
+  if (
+    method !== "GET" ||
+    LONG_PATH_PREFIXES.some((prefix) => endpoint.startsWith(prefix))
+  ) {
     return LONG_CALL_TIMEOUT_MS;
   }
   return DEFAULT_TIMEOUT_MS;
@@ -137,8 +176,9 @@ function timeoutError(endpoint: string, method: Method): ApiError {
 /**
  * Runs one attempt under its own limit, and clears the timer however the attempt settles. At the
  * limit the fetch is aborted, and the attempt fails with a timeout ApiError even if its body read
- * swallowed the abort or never settles. `restart` starts the limit again: a download calls it as
- * each chunk arrives, so only silence is limited, as nginx limits the time between reads.
+ * swallowed the abort or never settles. `restart` starts the limit again: the body readers call it
+ * when the headers arrive and as each chunk arrives, so only silence is limited, as nginx limits the
+ * time between reads. With the limits off (CLIENT_TIMEOUTS_ON), the attempt just runs.
  */
 async function withTimeout<R>(
   timeoutMs: number,
@@ -146,6 +186,10 @@ async function withTimeout<R>(
   attempt: (signal: AbortSignal, restart: () => void) => Promise<R>,
 ): Promise<R> {
   const controller = new AbortController();
+  if (!CLIENT_TIMEOUTS_ON) return attempt(controller.signal, () => {});
+  const limit = Number.isFinite(timeoutMs)
+    ? Math.min(Math.max(timeoutMs, 0), MAX_TIMER_MS)
+    : MAX_TIMER_MS;
   let timer: ReturnType<typeof setTimeout> | undefined;
   let fail: (error: ApiError) => void = () => {};
   const deadline = new Promise<never>((_resolve, reject) => {
@@ -157,7 +201,7 @@ async function withTimeout<R>(
       // Rejected before the abort, so the race settles with the timeout, not the AbortError.
       fail(onTimeout());
       controller.abort();
-    }, timeoutMs);
+    }, limit);
   };
   restart();
   try {
@@ -167,24 +211,52 @@ async function withTimeout<R>(
   }
 }
 
+/** Reads a body to its end, starting the limit again at every chunk. */
+async function readChunks(
+  body: ReadableStream<Uint8Array>,
+  restart: () => void,
+): Promise<Uint8Array[]> {
+  const reader = body.getReader();
+  const chunks: Uint8Array[] = [];
+  for (;;) {
+    const { done, value } = await reader.read();
+    if (done) return chunks;
+    chunks.push(value);
+    restart();
+  }
+}
+
 /**
- * Reads a download's body, starting the limit again at every chunk, so a large or slow download
- * that keeps arriving is never cut off.
+ * Reads a download's body. The limit starts again now that the headers are here, and at every
+ * chunk, so a large or slow download that keeps arriving is never cut off.
  */
 async function readBlob(res: Response, restart: () => void): Promise<Blob> {
   restart();
   if (!res.body) return res.blob();
-  const reader = res.body.getReader();
-  const chunks: Uint8Array[] = [];
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    chunks.push(value);
-    restart();
-  }
+  const chunks = await readChunks(res.body, restart);
   return new Blob(chunks as BlobPart[], {
     type: res.headers.get("Content-Type") ?? "",
   });
+}
+
+/**
+ * Reads a JSON body, or null when it isn't JSON or can't be read, as `res.json().catch(() => null)`
+ * would. The limit starts again now that the headers are here, and at every chunk, so a large
+ * answer on a slow connection is never cut off while it keeps arriving.
+ */
+async function readJson(res: Response, restart: () => void): Promise<unknown> {
+  restart();
+  if (!res.body) return res.json().catch(() => null);
+  try {
+    const decoder = new TextDecoder();
+    let text = "";
+    for (const chunk of await readChunks(res.body, restart)) {
+      text += decoder.decode(chunk, { stream: true });
+    }
+    return JSON.parse(text + decoder.decode());
+  } catch {
+    return null;
+  }
 }
 
 function redirectToLogin() {
@@ -206,11 +278,11 @@ interface RequestOptions<T> {
   /** When true, a Zod parse failure throws instead of returning raw. */
   strictSchema?: boolean;
   /**
-   * How long each attempt may take before it is aborted with a timeout ApiError; for a blob
-   * download, how long until its headers and then how long its body may stay silent. Defaults to
-   * UPLOAD_TIMEOUT_MS for a FormData body, LONG_CALL_TIMEOUT_MS under `/api/v1/dashboard/` and for
-   * any other mutation, and DEFAULT_TIMEOUT_MS otherwise. Known long calls pass
-   * LONG_CALL_TIMEOUT_MS.
+   * How long each attempt may wait for its headers, and then how long its body may stay silent,
+   * before it is aborted with a timeout ApiError. Defaults to uploadTimeoutMs for a FormData body
+   * (at least UPLOAD_TIMEOUT_MS), LONG_CALL_TIMEOUT_MS on the long paths and for any other mutation,
+   * and DEFAULT_TIMEOUT_MS otherwise. Known long calls pass LONG_CALL_TIMEOUT_MS. Ignored while the
+   * client's limits are off (NEXT_PUBLIC_CLIENT_TIMEOUTS).
    */
   timeoutMs?: number;
 }
@@ -228,6 +300,9 @@ type ClientOptions = {
 /**
  * Raw authenticated fetch with Bearer + one refresh-retry on 401.
  * Used by multipart callers that manage their own body/error parsing.
+ *
+ * Each attempt has the limit `request()` would give it (issue 0022), until its headers arrive: the
+ * caller reads the body itself, without one.
  */
 export async function authedFetch(
   endpoint: string,
@@ -235,27 +310,49 @@ export async function authedFetch(
 ): Promise<Response> {
   assertUploadWithinLimit(init.body, endpoint);
   const url = `${API_BASE}${endpoint}`;
-  const withAuth = (token: string | undefined): RequestInit => ({
+  const method = (init.method?.toUpperCase() ?? "GET") as Method;
+  const timeoutMs = defaultTimeoutMs(
+    endpoint,
+    method,
+    isFormData(init.body) ? formDataBytes(init.body) : null,
+  );
+  const withAuth = (
+    token: string | undefined,
+    signal: AbortSignal,
+  ): RequestInit => ({
     ...init,
     headers: {
       ...(init.headers ?? {}),
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
     },
     cache: "no-store",
+    signal,
   });
+  // One attempt, and for a failure a peek at its body (via clone(), so the caller can still read
+  // the original) to see whether the token expired.
+  const send = (token: string | undefined) =>
+    withTimeout(
+      timeoutMs,
+      () => timeoutError(endpoint, method),
+      async (signal) => {
+        const res = await fetch(url, withAuth(token, signal));
+        const peeked = res.ok
+          ? null
+          : await res
+              .clone()
+              .json()
+              .catch(() => null);
+        return { res, peeked };
+      },
+    );
 
   const sentToken = authStore.getAccessToken();
-  let res = await fetch(url, withAuth(sentToken));
+  let { res, peeked } = await send(sentToken);
   if (!res.ok) {
-    // Peek the body via clone() so the caller can still read the original.
-    const peeked = await res
-      .clone()
-      .json()
-      .catch(() => null);
     if (isTokenExpired(res.status, peeked)) {
       const newToken = await refreshAccessToken(sentToken);
       if (newToken) {
-        res = await fetch(url, withAuth(newToken));
+        ({ res } = await send(newToken));
       } else {
         await authStore.clearTokens();
         redirectToLogin();
@@ -270,14 +367,23 @@ async function request<T>(
   endpoint: string,
   options: RequestOptions<T> & { authenticated: boolean },
 ): Promise<T> {
-  const isFormData = options.isFormData === true;
-  if (isFormData) assertUploadWithinLimit(options.body, endpoint);
-  const requestHeaders: Record<string, string> = isFormData
+  const sendsForm = options.isFormData === true;
+  if (sendsForm) assertUploadWithinLimit(options.body, endpoint);
+  const requestHeaders: Record<string, string> = sendsForm
     ? {}
     : { ...BASE_HEADERS };
 
   const timeoutMs =
-    options.timeoutMs ?? defaultTimeoutMs(endpoint, options.method, isFormData);
+    options.timeoutMs ??
+    defaultTimeoutMs(
+      endpoint,
+      options.method,
+      sendsForm
+        ? isFormData(options.body)
+          ? formDataBytes(options.body)
+          : 0
+        : null,
+    );
   const wantsBlob = options.responseType === "blob";
 
   // The ApiError for a failed response. A gateway timeout on a mutation says it may still go
@@ -289,9 +395,9 @@ async function request<T>(
     return error;
   };
 
-  // One attempt: the fetch and its body read. A successful blob download is limited until its
-  // headers arrive and then while its body is silent; everything else reads JSON (or null when the
-  // body isn't JSON), with the fetch and the read under one limit.
+  // One attempt: the fetch and its body read, limited until the headers arrive and then while the
+  // body is silent. A successful blob download reads a Blob; everything else reads JSON (or null when
+  // the body isn't JSON).
   const send = (token: string | undefined) =>
     withTimeout(
       timeoutMs,
@@ -306,7 +412,7 @@ async function request<T>(
               : {}),
             ...options.headers,
           },
-          body: isFormData
+          body: sendsForm
             ? (options.body as FormData)
             : options.body
               ? JSON.stringify(options.body)
@@ -317,7 +423,7 @@ async function request<T>(
         if (wantsBlob && res.ok) {
           return { res, data: null, blob: await readBlob(res, restart) };
         }
-        const data: unknown = await res.json().catch(() => null);
+        const data = await readJson(res, restart);
         return { res, data, blob: undefined };
       },
     );

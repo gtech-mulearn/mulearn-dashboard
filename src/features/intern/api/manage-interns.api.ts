@@ -279,7 +279,7 @@ export const manageInternsApi = {
     return apiClient.get<Blob>(
       `${endpoints.manageInterns.missingTimesheetsExport}${buildQueryString(params)}`,
       undefined,
-      { responseType: "blob" },
+      { responseType: "blob", timeoutMs: LONG_CALL_TIMEOUT_MS },
     );
   },
 
@@ -299,7 +299,7 @@ export const manageInternsApi = {
     return apiClient.get<Blob>(
       `${endpoints.manageInterns.missingMonthlyReviewsExport}${buildQueryString(params)}`,
       undefined,
-      { responseType: "blob" },
+      { responseType: "blob", timeoutMs: LONG_CALL_TIMEOUT_MS },
     );
   },
 

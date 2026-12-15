@@ -2,6 +2,7 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
+import { isForbidden, queryRetry } from "@/api/query-retry";
 import { mentorKeys } from "@/features/mentor/hooks/query-keys";
 import type { SessionFeedbackInput } from "@/features/mentor/sessions/lib/session-feedback";
 import { getApiResponseError } from "@/hooks/use-get-error";
@@ -22,10 +23,7 @@ const menteeKeys = {
     [...menteeKeys.all, "session-participants", sessionId] as const,
 };
 
-const no403Retry = (failureCount: number, error: unknown) => {
-  if ((error as { status?: number })?.status === 403) return false;
-  return failureCount < 2;
-};
+const no403Retry = queryRetry(2, isForbidden);
 
 // Fetches mentees derived from participant history (deduplicates by user_id)
 export function useMentees() {

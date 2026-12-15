@@ -7,8 +7,14 @@ vi.mock("./refresh.client", () => ({
     refreshAccessToken(failedWith),
 }));
 
-const { apiClient, ApiError, authedFetch, LONG_CALL_TIMEOUT_MS, toApiError } =
-  await import("./client");
+const {
+  apiClient,
+  ApiError,
+  authedFetch,
+  LONG_CALL_TIMEOUT_MS,
+  publicApiClient,
+  toApiError,
+} = await import("./client");
 const { MUTATION_TIMEOUT_MESSAGE, TIMEOUT_MESSAGE } = await import("./errors");
 
 const RID = "req_0193a1b2c3d4e5f60718293a4b5c6d7e";
@@ -720,6 +726,43 @@ describe("timeouts", () => {
     expect(vi.getTimerCount()).toBe(0);
   });
 
+  it("starts a download's limit again when its headers arrive", async () => {
+    // Headers at 30 s, the whole body 20 s later: 50 s in all, never silent for 32 s.
+    fetchMock.mockImplementation(
+      () =>
+        new Promise<Response>((resolve) => {
+          setTimeout(
+            () =>
+              resolve(
+                new Response(
+                  new ReadableStream<Uint8Array>({
+                    start(controller) {
+                      setTimeout(() => {
+                        controller.enqueue(new TextEncoder().encode("a,b\n"));
+                        controller.close();
+                      }, 20_000);
+                    },
+                  }),
+                  { status: 200, headers: { "Content-Type": "text/csv" } },
+                ),
+              ),
+            30_000,
+          );
+        }),
+    );
+
+    const call = track(
+      apiClient.get<Blob>("/api/v1/dashboard/user/csv/", undefined, {
+        responseType: "blob",
+        timeoutMs: LONG_CALL_TIMEOUT_MS,
+      }),
+    );
+    await vi.advanceTimersByTimeAsync(60_000);
+
+    expect(call.error).toBeUndefined();
+    expect(await (call.value as Blob).text()).toBe("a,b\n");
+  });
+
   it("cuts a blob download whose headers never arrive at its limit", async () => {
     fetchMock.mockImplementation(hangUntilAborted);
 
@@ -955,6 +998,197 @@ describe("timeouts", () => {
     expect(internal.kind).toBeUndefined();
     expect(internal.message).toBe("Something went wrong. Please try again.");
     expect(unavailable.kind).toBeUndefined();
+  });
+
+  it("starts the limit again when the headers arrive, so a slow JSON body isn't cut", async () => {
+    // Headers at 11 s, then a chunk 9 s later and another 9 s after that: 29 s in all, never
+    // silent for 12 s. nginx limits only silence too.
+    const encoder = new TextEncoder();
+    fetchMock.mockImplementation(
+      () =>
+        new Promise<Response>((resolve) => {
+          setTimeout(
+            () =>
+              resolve(
+                new Response(
+                  new ReadableStream<Uint8Array>({
+                    start(controller) {
+                      setTimeout(
+                        () =>
+                          controller.enqueue(
+                            encoder.encode('{"response": {"ok": '),
+                          ),
+                        9_000,
+                      );
+                      setTimeout(() => {
+                        controller.enqueue(encoder.encode("true}}"));
+                        controller.close();
+                      }, 18_000);
+                    },
+                  }),
+                  {
+                    status: 200,
+                    headers: { "Content-Type": "application/json" },
+                  },
+                ),
+              ),
+            11_000,
+          );
+        }),
+    );
+
+    const call = track(apiClient.get("/api/v1/leaderboard/students/"));
+    await vi.advanceTimersByTimeAsync(40_000);
+
+    expect(call.error).toBeUndefined();
+    expect(call.value).toEqual({ ok: true });
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("reads a JSON body that isn't JSON as no body, as before", async () => {
+    fetchMock.mockResolvedValueOnce(
+      new Response("<html>Server Error</html>", { status: 500 }),
+    );
+
+    const error = (await apiClient
+      .get("/api/v1/leaderboard/students/")
+      .catch((caught: unknown) => caught)) as InstanceType<typeof ApiError>;
+
+    expect(error.status).toBe(500);
+    expect(error.data).toBeNull();
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("gives a large upload more time: its files at 32 KB/s, plus 32 s", async () => {
+    fetchMock.mockImplementation(hangUntilAborted);
+
+    // 9 MB takes 288 s at 32 KB/s; 320 s with the 32 s on top.
+    const call = track(
+      apiClient.post("/api/v1/dashboard/ig/create/", formWith(9), undefined, {
+        isFormData: true,
+      }),
+    );
+
+    await vi.advanceTimersByTimeAsync(319_999);
+    expect(call.settled).toBe(false);
+    await vi.advanceTimersByTimeAsync(1);
+
+    expect((call.error as InstanceType<typeof ApiError>).kind).toBe("timeout");
+  });
+
+  it.each([
+    "/api/v1/public/lc-report/csv/",
+    "/api/v1/public/lc-enrollment/csv/?year=2026",
+  ])("gives %s, a 30 s path in nginx outside /dashboard/, 32 s", async (path) => {
+    fetchMock.mockImplementation(hangUntilAborted);
+
+    const call = track(publicApiClient.get(path));
+
+    await vi.advanceTimersByTimeAsync(31_999);
+    expect(call.settled).toBe(false);
+    await vi.advanceTimersByTimeAsync(1);
+
+    expect((call.error as InstanceType<typeof ApiError>).kind).toBe("timeout");
+  });
+
+  it("never fires at once for a limit too long for setTimeout", async () => {
+    fetchMock.mockImplementation(hangUntilAborted);
+
+    const huge = track(
+      apiClient.get("/api/v1/leaderboard/students/", undefined, {
+        timeoutMs: 2 ** 31,
+      }),
+    );
+    const endless = track(
+      apiClient.get("/api/v1/leaderboard/students/", undefined, {
+        timeoutMs: Number.POSITIVE_INFINITY,
+      }),
+    );
+    await vi.advanceTimersByTimeAsync(600_000);
+
+    expect(huge.settled).toBe(false);
+    expect(endless.settled).toBe(false);
+  });
+
+  it("limits authedFetch until the headers arrive, with the mutation message", async () => {
+    fetchMock.mockImplementation(hangUntilAborted);
+
+    const call = track(
+      authedFetch("/api/v1/dashboard/profile/cover/", {
+        method: "POST",
+        body: formWith(1),
+      }),
+    );
+
+    await vi.advanceTimersByTimeAsync(119_999);
+    expect(call.settled).toBe(false);
+    await vi.advanceTimersByTimeAsync(1);
+
+    const error = call.error as InstanceType<typeof ApiError>;
+    expect(error.kind).toBe("timeout");
+    expect(error.status).toBe(504);
+    expect(error.message).toBe(MUTATION_TIMEOUT_MESSAGE);
+    expect((fetchMock.mock.calls[0][1] as RequestInit).signal?.aborted).toBe(
+      true,
+    );
+    expect(refreshAccessToken).not.toHaveBeenCalled();
+  });
+
+  it("leaves authedFetch's body to its caller, with no limit", async () => {
+    // Headers at once, the body 200 s later.
+    const encoder = new TextEncoder();
+    fetchMock.mockResolvedValueOnce(
+      new Response(
+        new ReadableStream<Uint8Array>({
+          start(controller) {
+            setTimeout(() => {
+              controller.enqueue(encoder.encode('{"ok": true}'));
+              controller.close();
+            }, 200_000);
+          },
+        }),
+        { status: 200 },
+      ),
+    );
+
+    const res = await authedFetch("/api/v1/dashboard/profile/cover/", {
+      method: "POST",
+      body: formWith(1),
+    });
+    // Only the body's own timer is left: the limit's was cleared with the headers.
+    expect(vi.getTimerCount()).toBe(1);
+    const body = track(res.json());
+    await vi.advanceTimersByTimeAsync(200_000);
+
+    expect(body.value).toEqual({ ok: true });
+  });
+
+  it("gives authedFetch's retry after a refresh its own limit", async () => {
+    refreshAccessToken.mockResolvedValue("fresh-token");
+    fetchMock
+      .mockResolvedValueOnce(
+        json(401, {
+          hasError: true,
+          message: { general: ["Token Expired or Invalid"] },
+          statusCode: 1000,
+        }),
+      )
+      .mockImplementationOnce(hangUntilAborted);
+
+    const call = track(
+      authedFetch("/api/v1/dashboard/profile/cover/", {
+        method: "PUT",
+        body: formWith(1),
+      }),
+    );
+    await vi.advanceTimersByTimeAsync(119_999);
+    expect(call.settled).toBe(false);
+    await vi.advanceTimersByTimeAsync(1);
+
+    expect(refreshAccessToken).toHaveBeenCalledTimes(1);
+    expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect((call.error as InstanceType<typeof ApiError>).kind).toBe("timeout");
+    expect(vi.getTimerCount()).toBe(0);
   });
 
   it("passes a network failure through unchanged", async () => {

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ApiError } from "@/api";
+import { parseApiError } from "@/api/errors";
 import { makeQueryClient } from "./providers";
 
 type Retry = (failureCount: number, error: unknown) => boolean;
@@ -25,6 +26,16 @@ describe("the query retry rule", () => {
 
     expect(retriesFor(clientTimeout)).toBe(1);
     expect(retriesFor(badGateway)).toBe(1);
+  });
+
+  it("retries the backend's deadline stop once, as a timeout", () => {
+    const stopped = parseApiError(503, {
+      hasError: true,
+      code: "platform.deadline_exceeded",
+      message: { general: ["This request took too long and was stopped."] },
+    });
+
+    expect(retriesFor(stopped)).toBe(1);
   });
 
   it("keeps up to three retries for other server errors", () => {

@@ -104,6 +104,43 @@ describe("parseApiError for gateway failures", () => {
     expect(error.message).toBe(TIMEOUT_MESSAGE);
   });
 
+  it("gives the backend's deadline stop kind timeout and keeps its code", () => {
+    const error = parseApiError(
+      503,
+      {
+        hasError: true,
+        statusCode: 503,
+        code: "platform.deadline_exceeded",
+        message: {
+          general: [
+            "This request took too long and was stopped. Try again in a moment.",
+          ],
+          fields: {},
+        },
+        response: {},
+        requestId: RID,
+      },
+      "/api/v1/dashboard/task/list/",
+    );
+
+    expect(error.kind).toBe("timeout");
+    expect(error.status).toBe(503);
+    expect(error.code).toBe("platform.deadline_exceeded");
+    expect(error.requestId).toBe(RID);
+    expect(error.message).toBe(TIMEOUT_MESSAGE);
+  });
+
+  it("leaves another 503 without a kind", () => {
+    const error = parseApiError(503, {
+      hasError: true,
+      code: "dependency_unavailable",
+      message: { general: ["Try again later."] },
+    });
+
+    expect(error.kind).toBeUndefined();
+    expect(error.message).toBe("Try again later.");
+  });
+
   it("leaves 500, 501 and 503 without a kind", () => {
     for (const status of [500, 501, 503]) {
       expect(parseApiError(status, null).kind).toBeUndefined();

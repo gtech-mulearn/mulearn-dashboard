@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { isForbidden, queryRetry } from "@/api/query-retry";
 import { fetchStudentLeaderboard } from "@/features/leaderboard/api/leaderboard.api";
 import {
   fetchDashboardCalendar,
@@ -44,16 +45,7 @@ export function useTopPerformers() {
   });
 }
 
-const no403Retry = (failureCount: number, error: unknown) => {
-  if (
-    error instanceof Error &&
-    "status" in error &&
-    (error as { status: number }).status === 403
-  ) {
-    return false;
-  }
-  return failureCount < 2;
-};
+const no403Retry = queryRetry(2, isForbidden);
 
 export function useMentorOverview(enabled = true) {
   return useQuery({

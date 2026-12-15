@@ -2,6 +2,7 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
+import { queryRetry } from "@/api/query-retry";
 import type { ChangeCompanyPayload } from "@/features/mentor/api/mentor.api";
 import {
   changeCompany,
@@ -29,15 +30,10 @@ const ONBOARDING_KEYS = {
     [...ONBOARDING_KEYS.all, "application", id] as const,
 };
 
-const no403Retry = (failureCount: number, error: unknown) => {
-  if (error instanceof Error && "status" in error) {
-    const status = (error as { status: number }).status;
-    if (status === 403 || status === 404 || status === 400) {
-      return false;
-    }
-  }
-  return failureCount < 2;
-};
+const no403Retry = queryRetry(
+  2,
+  (status) => status === 400 || status === 403 || status === 404,
+);
 
 // ─── GET /status/ ─────────────────────────────────────────────────────────────
 export function useMentorApplicationStatus(enabled = true) {
