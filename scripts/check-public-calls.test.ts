@@ -74,6 +74,8 @@ describe("pathShapeProblem", () => {
       "/api/v1/x//y/",
       "/api/v1/x/a b/",
       "/api/v1/x/%2e%2e/",
+      "/api/v1/",
+      "/api/v1",
     ]) {
       expect(pathShapeProblem(path), path).not.toBeNull();
     }
@@ -1170,6 +1172,55 @@ describe("findings", () => {
       "/api/v1/module-id/ | x",
     ]);
     expect(findings(root).problems.map((p) => p.split(":")[1])).toEqual(["12"]);
+  });
+
+  it("never follows a function or class expression's own name, a function whose name is assigned, or __proto__; and skips a `this` parameter", () => {
+    const root = tree({
+      ...BASE,
+      "src/features/x/api/y.ts": [
+        "export function mk2(id: string) { return `/api/v1/public/y/${id}/`; }",
+        "export function swap(f: typeof mk2) { mk2 = f; }",
+        "function mk3(id: string) { return `/api/v1/public/y3/${id}/`; }",
+        "export function swap3(f: typeof mk3) { mk3 = f; }",
+        "export { mk3 };",
+        "",
+      ].join("\n"),
+      "src/features/x/api/paths.ts": [
+        'import { definePaths } from "@/api/paths";',
+        'export const protoPaths = definePaths({ __proto__: { list: "/api/v1/secret/" } } as never);',
+        "",
+      ].join("\n"),
+      "src/features/x/api/x.api.ts": [
+        'import { publicApiClient } from "@/api/client";',
+        'import { endpoints } from "@/api/endpoints";',
+        'import { mk2, mk3 } from "./y";',
+        'import { protoPaths } from "./paths";',
+        "export const a = function endpoints() { return publicApiClient.get(endpoints.ig.list()); };",
+        "export const K = class endpoints { static load() { return publicApiClient.get(endpoints.ig.list()); } };",
+        "function mk(id: string) { return `/api/v1/public/mk/${id}/`; }",
+        "export function override(f: typeof mk) { mk = f; }",
+        "export const c = (id: string) => publicApiClient.get(mk(id));",
+        "export const d = (id: string) => publicApiClient.get(mk2(id));",
+        "const item = function (this: void, kind: string, id: string) { return `/api/v1/public/items/${kind}/${id}/`; };",
+        'export const e = () => publicApiClient.get(item("k", "n"));',
+        "function ok(id: string) { return `/api/v1/public/ok/${id}/`; }",
+        "export const f = (id: string) => publicApiClient.get(ok(id));",
+        "export const g = () => publicApiClient.get(protoPaths.__proto__.list);",
+        'export const h = () => publicApiClient.get(endpoints.ig.detail("1"));',
+        "export const i = (id: string) => publicApiClient.get(mk3(id));",
+        "",
+      ].join("\n"),
+    });
+    expect(keys(root)).toEqual([
+      "/api/v1/public/ig/1/ | x",
+      "/api/v1/public/items/k/n/ | x",
+      "/api/v1/public/ok/{id}/ | x",
+    ]);
+    expect(
+      findings(root)
+        .problems.map((p) => Number(p.split(":")[1]))
+        .sort((x, y) => x - y),
+    ).toEqual([5, 6, 9, 10, 15, 17]);
   });
 
   it("works out a long query string, many paths and a cycle of `export *` quickly", () => {

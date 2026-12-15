@@ -17,15 +17,18 @@
  *     name or a parameter that is assigned can't be followed;
  *   - in a function called from the call (a helper), each parameter takes the argument the caller
  *     passed, worked out where the call is, or its default when none is passed; a spread or a rest
- *     parameter can't be followed. An argument that is itself only a parameter keeps the helper's
- *     own `{name}`, so an endpoint has one name for it whoever calls;
+ *     parameter can't be followed, and a TypeScript `this` parameter takes no argument. An argument
+ *     that is itself only a parameter keeps the helper's own `{name}`, so an endpoint has one name
+ *     for it whoever calls, unless its own name says it holds a path. A function or class
+ *     expression's own name, and a function declaration whose name is assigned anywhere in its
+ *     file, can't be followed;
  *   - `endpoints.*` and a feature's own path objects, following imports, default and namespace
  *     imports, and re-exports (own and named exports before `export *`, which never passes on a
  *     default), with the functions in them called the same way. Only an object literal passed
  *     straight to definePaths (src/api/paths.ts) is followed, an object nested in it too: that
  *     freezes it before any other code can reach it, so a write through any name throws and the
  *     literal is what a call reads. A plain object, one frozen any other way, one passed to
- *     definePaths through a name, or a getter can't be followed. The last property with a key
+ *     definePaths through a name, a getter, or `__proto__` can't be followed. The last property with a key
  *     counts; it can't be followed when a spread or a computed key comes after it;
  *   - a conditional on the same condition as the client's takes the client's public branch. The
  *     same condition is the same text, with no call or assignment in it, and each name in it the
@@ -44,19 +47,26 @@
  * endpoint and is reported. More than 256 paths from one call is reported as one it can't work
  * out.
  *
+ * What a caller passes for a placeholder isn't checked (`show(window.location.pathname)` lists
+ * `{id}`). The gateways refuse at run time a path with a `.` or `..` segment, an empty segment, an
+ * encoded slash or a backslash (src/api/request-path.ts), so a value can't move a call to another
+ * endpoint; it can only add segments under the path's own prefix.
+ *
  * A client is reached only by its name. Reported: a client's file imported as a namespace and used
  * other than as `ns.client` or `ns["client"]`, exported again (`export * from`), or imported at run
  * time (`import()`, `require`, also with a built path that could name the file). In the files that
  * make the clients, each known client (publicApiClient, publicServerClient, apiClient,
  * serverApiClient) must be made by a call to a function declared, unexported, at the top of that
- * file, and that function's name used for nothing else but a type: any other use (an export of
- * any kind, an alias, another call) could make a client the script wouldn't check, and is
- * reported.
+ * file, and that function's name used for nothing else but a type (an export, an alias, another
+ * call). What that function calls isn't followed: src/api/client.test.ts and server.test.ts pin
+ * each file's exports, so a new way to send a request fails them until CLIENTS or SESSION_CLIENTS
+ * has it, and check that apiClient and serverApiClient send the session.
  *
  * The clients never let a call's options change its session: an Authorization header in
  * `options.headers` is dropped, and the client's own method and session always win.
  *
- * Not seen: a fetch() made without a client (list it by hand as "raw fetch").
+ * Not seen: a fetch() made without a client (list it by hand as "raw fetch"), and a client's file
+ * reached through a bundler feature (`require.context`, an import with a `?query`).
  *
  * The list has one line per endpoint and feature: `<endpoint path> | <feature> | <why it needs no
  * session>`. Lines whose reason starts with "signed-out apiClient" (apiClient calls made while the
@@ -281,12 +291,24 @@ function unwrap(node: ts.Expression): ts.Expression {
   return e;
 }
 
+/**
+ * Whether a function declaration's name is never assigned in its file (`mk = other`), which a .js
+ * file or a @ts-expect-error allows: one that is can't be followed. Any assignment to the name counts,
+ * a shadowing one too.
+ */
+function unchangedFunction(statement: ts.FunctionDeclaration): boolean {
+  const name = statement.name?.text;
+  return !name || !assignedIn(statement.getSourceFile(), name);
+}
+
 function constInitializer(
   statement: ts.Statement,
   name: string,
 ): ts.Expression | undefined {
   if (ts.isFunctionDeclaration(statement) && statement.name?.text === name) {
-    return statement as unknown as ts.Expression;
+    return unchangedFunction(statement)
+      ? (statement as unknown as ts.Expression)
+      : undefined;
   }
   if (!ts.isVariableStatement(statement)) return undefined;
   if (!(statement.declarationList.flags & ts.NodeFlags.Const)) return undefined;
@@ -342,7 +364,7 @@ function localExport(
     if (!isExported(statement)) return null;
     const exportedAs = isDefault(statement) ? "default" : statement.name?.text;
     if (exportedAs !== name) return null;
-    return ts.isFunctionDeclaration(statement)
+    return ts.isFunctionDeclaration(statement) && unchangedFunction(statement)
       ? (statement as unknown as ts.Expression)
       : "other";
   }
@@ -801,8 +823,10 @@ function declares(
     return null;
   }
   if (ts.isFunctionDeclaration(statement) && statement.name?.text === name) {
-    // Followed when called, like a const arrow function.
-    return statement as unknown as ts.Expression;
+    // Followed when called, like a const arrow function, unless its name is assigned.
+    return unchangedFunction(statement)
+      ? (statement as unknown as ts.Expression)
+      : "other";
   }
   if (
     (ts.isClassDeclaration(statement) || ts.isEnumDeclaration(statement)) &&
@@ -857,6 +881,13 @@ function lookup(
         if (!ts.isIdentifier(param.name) || assignedIn(node, name)) return null;
         return { kind: "param", name, arg: scope.args.get(param) };
       }
+    }
+    // Inside a named function or class expression, its own name is the function or class.
+    if (
+      (ts.isFunctionExpression(node) || ts.isClassExpression(node)) &&
+      node.name?.text === name
+    ) {
+      return null;
     }
   }
   return moduleBinding(ctx, scope.module, name, depth + 1);
@@ -1011,6 +1042,8 @@ function resolveNode(
     if (!ts.isObjectLiteralExpression(object)) return null;
     // Any other object may not hold what its literal says by the time the call is made.
     if (!frozenLiteral(ctx, owner.scope.module, object, depth + 1)) return null;
+    // `__proto__` reads the prototype, which definePaths doesn't freeze, not a property.
+    if (key === "__proto__") return null;
     // The last property with the key wins; a spread or a computed key after it may replace it.
     const properties = object.properties;
     let index = -1;
@@ -1169,7 +1202,11 @@ function evaluate(
     const args = new Map(callee.scope.args);
     const inner: Scope = { ...callee.scope, args };
     const spread = e.arguments.findIndex((a) => ts.isSpreadElement(a));
-    fn.parameters.forEach((parameter, i) => {
+    // A TypeScript `this` parameter takes no argument: the first argument fills the next one.
+    const parameters = fn.parameters.filter(
+      (p) => !(ts.isIdentifier(p.name) && p.name.text === "this"),
+    );
+    parameters.forEach((parameter, i) => {
       const given = e.arguments[i];
       if (parameter.dotDotDotToken || (spread !== -1 && i >= spread)) {
         args.delete(parameter);
@@ -1245,6 +1282,9 @@ export function pathShapeProblem(path: string): string | null {
   if (!version) return "it doesn't start with /api/v<n>/ and a written segment";
   const segments = path.slice(version[0].length).split("/");
   if (segments.at(-1) === "") segments.pop();
+  if (segments.length === 0) {
+    return "it doesn't start with /api/v<n>/ and a written segment";
+  }
   for (const [i, segment] of segments.entries()) {
     const placeholder = /^\{([^}]*)\}$/.exec(segment);
     if (placeholder) {

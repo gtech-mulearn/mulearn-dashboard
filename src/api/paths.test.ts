@@ -45,4 +45,21 @@ describe("definePaths", () => {
     expect(calls).toBe(0);
     expect(Object.isFrozen(withGetter)).toBe(true);
   });
+
+  it("freezes an object under a symbol key", () => {
+    const key = Symbol("k");
+    const paths = definePaths({ [key]: { a: "/api/v1/a/" } });
+    expect(Object.isFrozen(paths[key])).toBe(true);
+  });
+
+  it("throws for an object with another prototype, which it can't freeze", () => {
+    class Holder {
+      a = "/api/v1/a/";
+    }
+    expect(() => definePaths({ nested: new Holder() })).toThrow(TypeError);
+    expect(() =>
+      definePaths({ __proto__: { a: "/api/v1/a/" } } as object),
+    ).toThrow(TypeError);
+    expect(() => definePaths({ none: Object.create(null) })).not.toThrow();
+  });
 });
