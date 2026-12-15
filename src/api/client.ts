@@ -23,6 +23,7 @@ import {
   timeoutMessageFor,
   UPLOAD_TOO_LARGE_MESSAGE,
 } from "./errors";
+import { gatewayHeaders } from "./headers";
 import { refreshAccessToken } from "./refresh.client";
 
 // Re-export so existing `import { ApiError } from "@/api/client"` still works.
@@ -340,10 +341,7 @@ export async function authedFetch(
     signal: AbortSignal,
   ): RequestInit => ({
     ...init,
-    headers: {
-      ...(init.headers ?? {}),
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-    },
+    headers: gatewayHeaders({}, init.headers, token),
     cache: "no-store",
     // A caller's own signal still aborts the call.
     signal: init.signal ? eitherSignal(init.signal, signal) : signal,
@@ -426,13 +424,8 @@ async function request<T>(
       async (signal, restart) => {
         const res = await fetch(`${API_BASE}${endpoint}`, {
           method: options.method,
-          headers: {
-            ...requestHeaders,
-            ...(options.authenticated && token
-              ? { Authorization: `Bearer ${token}` }
-              : {}),
-            ...options.headers,
-          },
+          // `token` is undefined for a call without the session (sentToken below).
+          headers: gatewayHeaders(requestHeaders, options.headers, token),
           body: sendsForm
             ? (options.body as FormData)
             : options.body

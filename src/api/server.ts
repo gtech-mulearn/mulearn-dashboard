@@ -20,6 +20,7 @@ import {
   logSchemaMismatch,
   parseApiError,
 } from "./errors";
+import { gatewayHeaders } from "./headers";
 import { refreshAccessTokenServer } from "./refresh.server";
 
 // ─── URL + Headers ──────────────────────────────────────────────────────────
@@ -35,16 +36,10 @@ const BASE_HEADERS: Record<string, string> = {
   "Content-Type": "application/json",
 };
 
-async function getAuthHeaders(): Promise<Record<string, string>> {
-  const headers: Record<string, string> = { ...BASE_HEADERS };
-
+/** The access token in the request's cookies, if any. */
+async function cookieAccessToken(): Promise<string | undefined> {
   const cookieStore = await cookies();
-  const accessToken = cookieStore.get(ACCESS_TOKEN_COOKIE.name)?.value;
-  if (accessToken) {
-    headers.Authorization = `Bearer ${accessToken}`;
-  }
-
-  return headers;
+  return cookieStore.get(ACCESS_TOKEN_COOKIE.name)?.value || undefined;
 }
 
 /**
@@ -126,10 +121,11 @@ async function request<T>(
 ): Promise<T> {
   const res = await fetch(`${getBaseUrl()}${endpoint}`, {
     method: options.method,
-    headers: {
-      ...(options.authenticated ? await getAuthHeaders() : BASE_HEADERS),
-      ...options.headers,
-    },
+    headers: gatewayHeaders(
+      BASE_HEADERS,
+      options.headers,
+      options.authenticated ? await cookieAccessToken() : undefined,
+    ),
     body: options.body ? JSON.stringify(options.body) : undefined,
     next: options.next,
   });
@@ -143,11 +139,11 @@ async function request<T>(
       if (newAccessToken) {
         const retryRes = await fetch(`${getBaseUrl()}${endpoint}`, {
           method: options.method,
-          headers: {
-            ...(options.authenticated ? await getAuthHeaders() : BASE_HEADERS),
-            Authorization: `Bearer ${newAccessToken}`,
-            ...options.headers,
-          },
+          headers: gatewayHeaders(
+            BASE_HEADERS,
+            options.headers,
+            newAccessToken,
+          ),
           body: options.body ? JSON.stringify(options.body) : undefined,
           next: options.next,
         });

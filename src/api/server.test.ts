@@ -18,7 +18,7 @@ vi.mock("./refresh.server", () => ({
   refreshAccessTokenServer: (token: string) => refreshAccessTokenServer(token),
 }));
 
-const { serverApiClient } = await import("./server");
+const { publicServerClient, serverApiClient } = await import("./server");
 const {
   MUTATION_TIMEOUT_MESSAGE,
   MUTATION_UNAVAILABLE_MESSAGE,
@@ -259,5 +259,28 @@ describe("serverApiClient — the options can't change the session or the method
       "Bearer stale-access",
     );
     expect(sent.method).toBe("GET");
+  });
+
+  it("keeps the session when the options' headers try to replace it", async () => {
+    fetchMock.mockResolvedValueOnce(json(200, { response: {} }));
+    await serverApiClient.get("/api/v1/thing/", undefined, {
+      headers: { authorization: "Bearer from-options" },
+    });
+    const sent = fetchMock.mock.calls[0][1] as RequestInit;
+    expect(new Headers(sent.headers).get("Authorization")).toBe(
+      "Bearer stale-access",
+    );
+  });
+
+  it("publicServerClient never sends the session, whatever the options say", async () => {
+    fetchMock.mockResolvedValueOnce(json(200, { response: {} }));
+    await publicServerClient.post("/api/v1/auth/logout/", {}, undefined, {
+      authenticated: true,
+      method: "GET",
+      headers: { Authorization: "Bearer from-options" },
+    } as never);
+    const sent = fetchMock.mock.calls[0][1] as RequestInit;
+    expect(new Headers(sent.headers).has("Authorization")).toBe(false);
+    expect(sent.method).toBe("POST");
   });
 });

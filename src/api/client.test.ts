@@ -1374,4 +1374,49 @@ describe("gateways — the options can't change the session or the method", () =
     ).toBeUndefined();
     expect(sent.method).toBe("POST");
   });
+
+  it("publicApiClient drops an Authorization header passed in the options", async () => {
+    fetchMock.mockResolvedValueOnce(ok());
+    await publicApiClient.get("/api/v1/public/x/", undefined, {
+      headers: { Authorization: "Bearer from-options" },
+    });
+    const sent = fetchMock.mock.calls[0][1] as RequestInit;
+    expect(new Headers(sent.headers).has("Authorization")).toBe(false);
+  });
+
+  it("apiClient keeps the session when the options' headers try to clear it", async () => {
+    fetchMock.mockResolvedValueOnce(ok());
+    await apiClient.get("/api/v1/dashboard/user/info/", undefined, {
+      headers: { Authorization: "" },
+    });
+    const sent = fetchMock.mock.calls[0][1] as RequestInit;
+    expect(new Headers(sent.headers).get("Authorization")).toBe(
+      "Bearer stale-token",
+    );
+  });
+
+  it("authedFetch sends the session, not an Authorization header the caller passes", async () => {
+    fetchMock.mockResolvedValueOnce(ok());
+    await authedFetch("/api/v1/projects/", {
+      method: "POST",
+      headers: [["Authorization", "Bearer from-caller"]],
+    });
+    const sent = fetchMock.mock.calls[0][1] as RequestInit;
+    expect(new Headers(sent.headers).get("Authorization")).toBe(
+      "Bearer stale-token",
+    );
+  });
+
+  it("authedFetch sends one Authorization header whatever the case of the caller's", async () => {
+    fetchMock.mockResolvedValueOnce(ok());
+    await authedFetch("/api/v1/projects/", {
+      method: "POST",
+      headers: { authorization: "Bearer from-caller", "X-Trace": "1" },
+    });
+    const sent = new Headers(
+      (fetchMock.mock.calls[0][1] as RequestInit).headers,
+    );
+    expect(sent.get("Authorization")).toBe("Bearer stale-token");
+    expect(sent.get("X-Trace")).toBe("1");
+  });
 });
