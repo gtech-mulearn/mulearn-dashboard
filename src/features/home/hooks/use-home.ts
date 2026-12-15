@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query";
 import { isForbidden, queryRetry } from "@/api/query-retry";
-import { fetchStudentLeaderboard } from "@/features/leaderboard/api/leaderboard.api";
+import { fetchStudentLeaderboard } from "@/features/leaderboard";
 import {
   fetchDashboardCalendar,
   getCampusCircleHealth,
