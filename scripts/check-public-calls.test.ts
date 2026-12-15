@@ -1223,6 +1223,68 @@ describe("findings", () => {
     ).toEqual([5, 6, 9, 10, 15, 17]);
   });
 
+  it("counts the undefined a helper returns when it can reach its end", () => {
+    const root = tree({
+      ...BASE,
+      "src/features/x/api/x.api.ts": [
+        'import { publicApiClient } from "@/api/client";',
+        'function maybe(on: boolean) { if (on) return "public/events/"; }',
+        'function both(on: boolean) { if (on) { return "public/a/"; } else { return "public/b/"; } }',
+        'function picked(k: string) { switch (k) { case "a": case "c": return "public/c/"; default: throw new Error(k); } }',
+        'function broken(k: string) { switch (k) { case "a": break; default: return "public/d/"; } }',
+        'function tried() { try { return "public/t/"; } catch { return "public/u/"; } }',
+        'function caught() { try { return "public/v/"; } catch { console.log("x"); } }',
+        'function looped() { for (;;) { return "public/w/"; } }',
+        'function labelled(on: boolean) { out: { if (on) break out; return "public/l/"; } }',
+        'function inQuery(on: boolean) { if (on) return "1"; }',
+        'function noDefault(k: string) { switch (k) { case "a": return "public/n/"; } }',
+        'function fin() { try { console.log("x"); } finally { return "public/f/"; } }',
+        'function inner(k: string) { switch (k) { default: for (;;) { break; } return "public/i/"; } }',
+        'function halfIf(on: boolean) { if (on) { console.log("x"); } else { return "public/h/"; } }',
+        'function lastFalls(k: string) { switch (k) { case "a": return "public/s/"; default: console.log(k); } }',
+        "export const a = (on: boolean) => publicApiClient.get(`/api/v1/${maybe(on)}`);",
+        "export const b = (on: boolean) => publicApiClient.get(`/api/v1/${both(on)}`);",
+        "export const c = (k: string) => publicApiClient.get(`/api/v1/${picked(k)}`);",
+        "export const d = (k: string) => publicApiClient.get(`/api/v1/${broken(k)}`);",
+        "export const e = () => publicApiClient.get(`/api/v1/${tried()}`);",
+        "export const f = () => publicApiClient.get(`/api/v1/${caught()}`);",
+        "export const g = () => publicApiClient.get(`/api/v1/${looped()}`);",
+        "export const h = (on: boolean) => publicApiClient.get(`/api/v1/${labelled(on)}`);",
+        "export const i = (on: boolean) => publicApiClient.get(`/api/v1/public/q/?x=${inQuery(on)}`);",
+        "export const j = (k: string) => publicApiClient.get(`/api/v1/${noDefault(k)}`);",
+        "export const k = () => publicApiClient.get(`/api/v1/${fin()}`);",
+        "export const m = (k: string) => publicApiClient.get(`/api/v1/${inner(k)}`);",
+        "export const n = (on: boolean) => publicApiClient.get(`/api/v1/${halfIf(on)}`);",
+        "export const o = (k: string) => publicApiClient.get(`/api/v1/${lastFalls(k)}`);",
+        "",
+      ].join("\n"),
+    });
+    expect(keys(root)).toEqual([
+      "/api/v1/public/a/ | x",
+      "/api/v1/public/b/ | x",
+      "/api/v1/public/c/ | x",
+      "/api/v1/public/d/ | x",
+      "/api/v1/public/events/ | x",
+      "/api/v1/public/f/ | x",
+      "/api/v1/public/h/ | x",
+      "/api/v1/public/i/ | x",
+      "/api/v1/public/l/ | x",
+      "/api/v1/public/n/ | x",
+      "/api/v1/public/q/ | x",
+      "/api/v1/public/s/ | x",
+      "/api/v1/public/t/ | x",
+      "/api/v1/public/u/ | x",
+      "/api/v1/public/v/ | x",
+      "/api/v1/public/w/ | x",
+      "/api/v1/undefined | x",
+    ]);
+    const undefinedFrom = findings(root)
+      .found.filter((f) => f.key.startsWith("/api/v1/undefined"))
+      .map((f) => Number(f.at.split(":")[1]))
+      .sort((x, y) => x - y);
+    expect(undefinedFrom).toEqual([16, 19, 21, 22, 23, 25, 28, 29]);
+  });
+
   it("works out a long query string, many paths and a cycle of `export *` quickly", () => {
     const flags = Array.from({ length: 30 }, (_, i) => `f${i}`);
     const query = flags.map((f) => `\${${f} ? "&${f}=1" : ""}`).join("");

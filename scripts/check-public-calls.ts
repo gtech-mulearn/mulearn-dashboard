@@ -17,7 +17,10 @@
  *     name or a parameter that is assigned can't be followed;
  *   - in a function called from the call (a helper), each parameter takes the argument the caller
  *     passed, worked out where the call is, or its default when none is passed; a spread or a rest
- *     parameter can't be followed, and a TypeScript `this` parameter takes no argument. An argument
+ *     parameter can't be followed, and a TypeScript `this` parameter takes no argument. Every
+ *     value it can return counts, and "undefined" too when it may reach its end without a return
+ *     (only return, throw, blocks, if with else, try, and a switch with a default and no break of
+ *     its own are taken to leave; a loop or a label may reach the end). An argument
  *     that is itself only a parameter keeps the helper's own `{name}`, so an endpoint has one name
  *     for it whoever calls, unless its own name says it holds a path. A function or class
  *     expression's own name, and a function declaration whose name is assigned anywhere in its
@@ -1097,6 +1100,74 @@ function returnsOf(body: ts.Block): ts.ReturnStatement[] {
   return out;
 }
 
+/**
+ * Whether running these statements in order always returns or throws before their end. Only
+ * return, throw, blocks, if with else, try, and a switch with a default and no break of its own
+ * are understood; anything else (a loop, a label) may reach the end.
+ */
+function alwaysLeaves(statements: readonly ts.Statement[]): boolean {
+  return statements.some(leaves);
+}
+
+function leaves(statement: ts.Statement): boolean {
+  if (ts.isReturnStatement(statement) || ts.isThrowStatement(statement)) {
+    return true;
+  }
+  if (ts.isBlock(statement)) return alwaysLeaves(statement.statements);
+  if (ts.isIfStatement(statement)) {
+    return (
+      statement.elseStatement !== undefined &&
+      leaves(statement.thenStatement) &&
+      leaves(statement.elseStatement)
+    );
+  }
+  if (ts.isTryStatement(statement)) {
+    if (statement.finallyBlock && leaves(statement.finallyBlock)) return true;
+    return (
+      leaves(statement.tryBlock) &&
+      (!statement.catchClause || leaves(statement.catchClause.block))
+    );
+  }
+  if (ts.isSwitchStatement(statement)) {
+    // A clause may run on into the next; the last must leave, and nothing may break out.
+    const clauses = statement.caseBlock.clauses;
+    const last = clauses[clauses.length - 1];
+    return (
+      clauses.some((clause) => ts.isDefaultClause(clause)) &&
+      last !== undefined &&
+      alwaysLeaves(last.statements) &&
+      !breaksOut(statement.caseBlock)
+    );
+  }
+  return false;
+}
+
+/** Whether a break inside `node` ends the switch it belongs to (not a loop or switch inside). */
+function breaksOut(node: ts.Node): boolean {
+  let found = false;
+  const visit = (child: ts.Node): void => {
+    if (found) return;
+    if (ts.isBreakStatement(child)) {
+      found = true;
+      return;
+    }
+    // A break in a loop or switch inside ends that one. A labelled break there can't end this
+    // switch either: a label around it would make a labelled statement, which never counts as
+    // leaving. One outside them counts, whatever its label.
+    if (
+      ts.isIterationStatement(child, false) ||
+      ts.isSwitchStatement(child) ||
+      isFunctionLike(child) ||
+      ts.isClassLike(child)
+    ) {
+      return;
+    }
+    ts.forEachChild(child, visit);
+  };
+  ts.forEachChild(node, visit);
+  return found;
+}
+
 function product(a: string[], b: string[]): string[] {
   return a.flatMap((x) => b.map((y) => x + y));
 }
@@ -1224,16 +1295,18 @@ function evaluate(
     if (!body) throw new Unresolved();
     if (!ts.isBlock(body)) return evaluate(ctx, inner, body, depth + 1);
     // Every value it can return; one that can't be worked out is {*}. So a query-string builder
-    // (`return qs ? `?${qs}` : ""`) gives "?{*}" and "", which end at the query string.
+    // (`return qs ? `?${qs}` : ""`) gives "?{*}" and "", which end at the query string. A function
+    // that may reach its end returns undefined there, which a template or + spells "undefined".
     const returns = returnsOf(body);
     if (returns.length === 0) throw new Unresolved();
-    return few(
-      returns.flatMap((r) => {
+    return few([
+      ...returns.flatMap((r) => {
         const value = r.expression;
         if (!value) throw new Unresolved();
         return orUnknown(() => evaluate(ctx, inner, value, depth + 1));
       }),
-    );
+      ...(alwaysLeaves(body.statements) ? [] : ["undefined"]),
+    ]);
   }
   if (
     ts.isIdentifier(e) ||
