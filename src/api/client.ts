@@ -18,9 +18,8 @@ import { MAX_REQUEST_BODY_MB } from "../lib/constants/upload";
 import {
   ApiError,
   logSchemaMismatch,
-  MUTATION_TIMEOUT_MESSAGE,
   parseApiError,
-  TIMEOUT_MESSAGE,
+  timeoutMessageFor,
   UPLOAD_TOO_LARGE_MESSAGE,
 } from "./errors";
 import { refreshAccessToken } from "./refresh.client";
@@ -160,14 +159,10 @@ function defaultTimeoutMs(
   return DEFAULT_TIMEOUT_MS;
 }
 
-/** The timeout message for a method: a mutation may still go through. */
-function timeoutMessage(method: Method): string {
-  return method === "GET" ? TIMEOUT_MESSAGE : MUTATION_TIMEOUT_MESSAGE;
-}
-
 function timeoutError(endpoint: string, method: Method): ApiError {
   // 504, as the gateway would answer: status checks treat it as the server failure it stands for.
-  return new ApiError(504, timeoutMessage(method), undefined, {
+  // A mutation may still go through, and says so (timeoutMessageFor).
+  return new ApiError(504, timeoutMessageFor(method), undefined, {
     kind: "timeout",
     endpoint: endpoint.split("?")[0],
   });
@@ -285,6 +280,11 @@ interface RequestOptions<T> {
    * client's limits are off (NEXT_PUBLIC_CLIENT_TIMEOUTS).
    */
   timeoutMs?: number;
+  /**
+   * When true, this POST or PUT only reads (a lookup that sends its filters as a body): it gets a
+   * GET's limit, and its timeout says to try again rather than that it may still go through.
+   */
+  readsOnly?: boolean;
 }
 
 type ClientOptions = {
@@ -295,7 +295,25 @@ type ClientOptions = {
   strictSchema?: boolean;
   /** See RequestOptions.timeoutMs. */
   timeoutMs?: number;
+  /** See RequestOptions.readsOnly. */
+  readsOnly?: boolean;
 };
+
+/** A signal that aborts when either of two does, with that one's reason. */
+function eitherSignal(a: AbortSignal, b: AbortSignal): AbortSignal {
+  if (typeof AbortSignal.any === "function") return AbortSignal.any([a, b]);
+  const controller = new AbortController();
+  for (const signal of [a, b]) {
+    if (signal.aborted) {
+      controller.abort(signal.reason);
+      break;
+    }
+    signal.addEventListener("abort", () => controller.abort(signal.reason), {
+      once: true,
+    });
+  }
+  return controller.signal;
+}
 
 /**
  * Raw authenticated fetch with Bearer + one refresh-retry on 401.
@@ -326,7 +344,8 @@ export async function authedFetch(
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
     },
     cache: "no-store",
-    signal,
+    // A caller's own signal still aborts the call.
+    signal: init.signal ? eitherSignal(init.signal, signal) : signal,
   });
   // One attempt, and for a failure a peek at its body (via clone(), so the caller can still read
   // the original) to see whether the token expired.
@@ -373,11 +392,13 @@ async function request<T>(
     ? {}
     : { ...BASE_HEADERS };
 
+  // A lookup sent as a POST or PUT is limited and worded as the read it is.
+  const callKind: Method = options.readsOnly ? "GET" : options.method;
   const timeoutMs =
     options.timeoutMs ??
     defaultTimeoutMs(
       endpoint,
-      options.method,
+      callKind,
       sendsForm
         ? isFormData(options.body)
           ? formDataBytes(options.body)
@@ -387,11 +408,11 @@ async function request<T>(
   const wantsBlob = options.responseType === "blob";
 
   // The ApiError for a failed response. A gateway timeout on a mutation says it may still go
-  // through, like the client's own timeout.
+  // through, like the client's own timeout; the backend's deadline stop changed nothing, and doesn't.
   const failure = (res: Response, data: unknown, status = res.status) => {
     const error = parseApiError(status, data, endpoint, undefined, res.headers);
     if (error.kind === "timeout")
-      error.message = timeoutMessage(options.method);
+      error.message = timeoutMessageFor(callKind, error.code);
     return error;
   };
 
@@ -401,7 +422,7 @@ async function request<T>(
   const send = (token: string | undefined) =>
     withTimeout(
       timeoutMs,
-      () => timeoutError(endpoint, options.method),
+      () => timeoutError(endpoint, callKind),
       async (signal, restart) => {
         const res = await fetch(`${API_BASE}${endpoint}`, {
           method: options.method,

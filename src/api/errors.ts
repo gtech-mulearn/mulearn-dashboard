@@ -62,11 +62,29 @@ export const MUTATION_TIMEOUT_MESSAGE =
 const GATEWAY_TIMEOUT_STATUSES = new Set([502, 504]);
 
 /**
- * The backend's code for a read it stopped at its deadline, a second before nginx would answer 504
- * (its 503 from building_blocks/request_deadline.py, issue 0033). It stops only GET and HEAD requests
- * that changed nothing, so this is a timeout like the gateway's, and is retried once, not three times.
+ * The backend's code for a request it stopped at its deadline, a second before nginx would answer 504
+ * (its 503 from building_blocks/request_deadline.py, issue 0033). It is a timeout like the gateway's,
+ * and a query retries it once, not three times. Nothing was changed: the backend refuses a request of
+ * any method that waited past its deadline before it ran, and stops a running one only when it is a
+ * GET or HEAD that changed nothing (or a sign-in, which is safe to repeat). So even a mutation that
+ * gets it can be tried again.
  */
 const DEADLINE_EXCEEDED_CODE = "platform.deadline_exceeded";
+
+/**
+ * The message for a timeout of a call made with `method`. A GET or HEAD, and any call the backend
+ * stopped at its deadline (`code`), can be tried again. Anything else may still go through, so an
+ * unknown method gets that message too: it is the safe one.
+ */
+export function timeoutMessageFor(
+  method: string | undefined,
+  code?: string,
+): string {
+  const verb = method?.toUpperCase();
+  return verb === "GET" || verb === "HEAD" || code === DEADLINE_EXCEEDED_CODE
+    ? TIMEOUT_MESSAGE
+    : MUTATION_TIMEOUT_MESSAGE;
+}
 
 /**
  * The wait for a 429 whose `Retry-After` can't be read. The browser sees the header only when the
@@ -246,12 +264,20 @@ export function parseApiError(
 
 /**
  * The ApiError for a failed `authedFetch` response. Reads the body, unless the caller already
- * did and passes it as `data`. A caller with its own wording passes `message`, which wins.
+ * did and passes it as `data`. A caller with its own wording passes `message`, which wins, except
+ * over a timeout's: a timed-out mutation must say it may still go through (timeoutMessageFor), so
+ * the user doesn't send it twice. `method` is the call's; without it a timeout is taken for a
+ * mutation's.
  */
 export async function toApiError(
   response: Response,
   endpoint?: string,
-  options: { data?: unknown; message?: string; fallback?: string } = {},
+  options: {
+    data?: unknown;
+    message?: string;
+    fallback?: string;
+    method?: string;
+  } = {},
 ): Promise<ApiError> {
   const data =
     "data" in options ? options.data : await response.json().catch(() => null);
@@ -262,7 +288,11 @@ export async function toApiError(
     options.fallback,
     response.headers,
   );
-  if (options.message !== undefined) error.message = options.message;
+  if (error.kind === "timeout") {
+    error.message = timeoutMessageFor(options.method, error.code);
+  } else if (options.message !== undefined) {
+    error.message = options.message;
+  }
   return error;
 }
 

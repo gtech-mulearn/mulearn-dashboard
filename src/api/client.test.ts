@@ -505,9 +505,11 @@ describe("timeouts", () => {
   /** A fetch that never answers, and rejects as a real fetch does when its signal aborts. */
   function hangUntilAborted(_url: string, init: RequestInit) {
     return new Promise<Response>((_resolve, reject) => {
-      init.signal?.addEventListener("abort", () =>
-        reject(new DOMException("The operation was aborted.", "AbortError")),
-      );
+      const abort = () =>
+        reject(new DOMException("The operation was aborted.", "AbortError"));
+      // As a real fetch does, a signal aborted before the call rejects at once.
+      if (init.signal?.aborted) abort();
+      init.signal?.addEventListener("abort", abort);
     });
   }
 
@@ -660,8 +662,8 @@ describe("timeouts", () => {
       json(504, {
         hasError: true,
         statusCode: 504,
-        code: "upstream_timeout",
-        message: { general: ["Upstream timed out."] },
+        code: "gateway_timeout",
+        message: { general: ["The server took too long to answer."] },
         response: {},
       }),
     );
@@ -671,9 +673,72 @@ describe("timeouts", () => {
       .catch((caught: unknown) => caught)) as InstanceType<typeof ApiError>;
 
     expect(error.kind).toBe("timeout");
-    expect(error.code).toBe("upstream_timeout");
+    expect(error.code).toBe("gateway_timeout");
     expect(error.message).toBe(MUTATION_TIMEOUT_MESSAGE);
     expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("tells a mutation the backend stopped at its deadline to try again: nothing was changed", async () => {
+    fetchMock.mockResolvedValueOnce(
+      json(503, {
+        hasError: true,
+        statusCode: 503,
+        code: "platform.deadline_exceeded",
+        message: { general: ["The server is busy. Try again in a moment."] },
+        response: {},
+      }),
+    );
+
+    const error = (await apiClient
+      .post("/api/v1/register/", { name: "Asha" })
+      .catch((caught: unknown) => caught)) as InstanceType<typeof ApiError>;
+
+    expect(error.kind).toBe("timeout");
+    expect(error.code).toBe("platform.deadline_exceeded");
+    expect(error.message).toBe(TIMEOUT_MESSAGE);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("gives a lookup sent as a POST a read's 12 s limit and message", async () => {
+    fetchMock.mockImplementation(hangUntilAborted);
+
+    const call = track(
+      apiClient.post(
+        "/api/v1/register/state/list/",
+        { country: "c1" },
+        undefined,
+        { readsOnly: true },
+      ),
+    );
+
+    await vi.advanceTimersByTimeAsync(11_999);
+    expect(call.settled).toBe(false);
+    await vi.advanceTimersByTimeAsync(1);
+
+    const error = call.error as InstanceType<typeof ApiError>;
+    expect(error.kind).toBe("timeout");
+    expect(error.message).toBe(TIMEOUT_MESSAGE);
+  });
+
+  it("gives a lookup sent as a PUT the read's message for a gateway 504", async () => {
+    fetchMock.mockResolvedValueOnce(
+      json(504, {
+        hasError: true,
+        statusCode: 504,
+        code: "gateway_timeout",
+        message: { general: ["The server took too long to answer."] },
+        response: {},
+      }),
+    );
+
+    const error = (await apiClient
+      .put("/api/v1/dashboard/roles/bulk-assign/r1/", {}, undefined, {
+        readsOnly: true,
+      })
+      .catch((caught: unknown) => caught)) as InstanceType<typeof ApiError>;
+
+    expect(error.kind).toBe("timeout");
+    expect(error.message).toBe(TIMEOUT_MESSAGE);
   });
 
   it("gives a gateway 502 page on a mutation the mutation message", async () => {
@@ -935,7 +1000,7 @@ describe("timeouts", () => {
       json(504, {
         hasError: true,
         statusCode: 504,
-        code: "upstream_timeout",
+        code: "gateway_timeout",
         message: { general: ["The server took too long to respond."] },
         response: {},
         requestId: RID,
@@ -948,7 +1013,7 @@ describe("timeouts", () => {
 
     expect(error.status).toBe(504);
     expect(error.kind).toBe("timeout");
-    expect(error.code).toBe("upstream_timeout");
+    expect(error.code).toBe("gateway_timeout");
     expect(error.requestId).toBe(RID);
     expect(error.message).toBe("This is taking too long. Please try again.");
     expect(fetchMock).toHaveBeenCalledTimes(1);
@@ -1132,6 +1197,64 @@ describe("timeouts", () => {
       true,
     );
     expect(refreshAccessToken).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["AbortSignal.any", true, false],
+    ["its own linked signal", false, false],
+    ["AbortSignal.any, aborted before the call", true, true],
+    ["its own linked signal, aborted before the call", false, true],
+  ])("still lets authedFetch's caller abort the call (%s)", async (_name, hasAny, early) => {
+    const any = AbortSignal.any;
+    if (!hasAny) (AbortSignal as unknown as { any?: unknown }).any = undefined;
+    try {
+      fetchMock.mockImplementation(hangUntilAborted);
+      const caller = new AbortController();
+      if (early) caller.abort();
+
+      const call = track(
+        authedFetch("/api/v1/projects/", {
+          method: "POST",
+          body: formWith(1),
+          signal: caller.signal,
+        }),
+      );
+      await vi.advanceTimersByTimeAsync(0);
+      expect(call.settled).toBe(early);
+      caller.abort();
+      await vi.advanceTimersByTimeAsync(0);
+
+      expect(call.settled).toBe(true);
+      expect((call.error as Error).name).toBe("AbortError");
+      expect((fetchMock.mock.calls[0][1] as RequestInit).signal?.aborted).toBe(
+        true,
+      );
+    } finally {
+      AbortSignal.any = any;
+    }
+  });
+
+  it("still cuts authedFetch at its limit when the caller passes a signal", async () => {
+    fetchMock.mockImplementation(hangUntilAborted);
+    const caller = new AbortController();
+
+    const call = track(
+      authedFetch("/api/v1/projects/", {
+        method: "POST",
+        body: formWith(1),
+        signal: caller.signal,
+      }),
+    );
+    await vi.advanceTimersByTimeAsync(120_000);
+
+    const error = call.error as InstanceType<typeof ApiError>;
+    expect(error.kind).toBe("timeout");
+    expect(error.message).toBe(MUTATION_TIMEOUT_MESSAGE);
+    // The fetch itself is aborted, not left running; the caller's own signal is untouched.
+    expect((fetchMock.mock.calls[0][1] as RequestInit).signal?.aborted).toBe(
+      true,
+    );
+    expect(caller.signal.aborted).toBe(false);
   });
 
   it("leaves authedFetch's body to its caller, with no limit", async () => {

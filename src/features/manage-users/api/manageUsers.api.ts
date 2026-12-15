@@ -181,6 +181,7 @@ export async function fetchStates(countryId: string): Promise<UiOption[]> {
     endpoints.location.states,
     { country: countryId },
     StatesResponseSchema,
+    { readsOnly: true },
   );
 
   return sortOptions(
@@ -198,6 +199,7 @@ export async function fetchDistricts(stateId: string): Promise<UiOption[]> {
     endpoints.location.districts,
     { state: stateId },
     DistrictsResponseSchema,
+    { readsOnly: true },
   );
 
   return sortOptions(

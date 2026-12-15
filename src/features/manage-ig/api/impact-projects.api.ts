@@ -75,7 +75,11 @@ export async function uploadImpactProjectImage(
     throw await toApiError(
       res,
       endpoints.impactProjects.image(igId, projectId),
-      { data: raw, fallback: "Failed to upload image. Please try again." },
+      {
+        data: raw,
+        fallback: "Failed to upload image. Please try again.",
+        method: "POST",
+      },
     );
   }
   return ImpactProjectImageResponseSchema.parse(raw).response.image;

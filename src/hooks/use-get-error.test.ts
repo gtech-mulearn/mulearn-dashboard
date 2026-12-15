@@ -62,14 +62,14 @@ describe("getApiResponseError", () => {
   it("says a timed-out call is taking too long, whatever the body says", () => {
     const timedOut = new ApiError(
       504,
-      "Upstream timed out.",
+      "The server took too long to answer.",
       {
         hasError: true,
         statusCode: 504,
-        code: "upstream_timeout",
-        message: { general: ["Upstream timed out."] },
+        code: "gateway_timeout",
+        message: { general: ["The server took too long to answer."] },
       },
-      { kind: "timeout", code: "upstream_timeout", requestId: RID },
+      { kind: "timeout", code: "gateway_timeout", requestId: RID },
     );
 
     expect(getApiResponseError(timedOut, { fallback: "Failed to load" })).toBe(

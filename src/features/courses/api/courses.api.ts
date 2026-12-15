@@ -16,10 +16,12 @@ import {
 
 export const fetchWadhwaniToken =
   async (): Promise<IntegrationTokenResponse> => {
+    // Fetches a sign-in token: asking again only gets another one.
     return apiClient.post(
       endpoints.integrations.wadhwani.token,
       {},
       IntegrationTokenSchema,
+      { readsOnly: true },
     );
   };
 

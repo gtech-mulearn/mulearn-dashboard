@@ -183,10 +183,12 @@ export async function fetchBulkRoleUsers(
 export async function fetchUsersWithoutRole(
   roleId: string,
 ): Promise<RoleUser[]> {
+  // A PUT that only lists the users without the role.
   const response = await apiClient.put(
     endpoints.manageRoles.bulkAssign(roleId),
     {},
     RoleUserFlexibleResponseSchema,
+    { readsOnly: true },
   );
   return extractUserArray(response.response);
 }

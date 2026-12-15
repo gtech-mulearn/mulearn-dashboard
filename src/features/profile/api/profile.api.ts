@@ -226,10 +226,11 @@ export async function updateProfileImage(
       response,
       endpoints.user.updateProfileImage,
       backendMessage
-        ? { data: rawData, message: backendMessage }
+        ? { data: rawData, message: backendMessage, method: "POST" }
         : {
             data: rawData,
             fallback: "An error occurred while updating profile image.",
+            method: "POST",
           },
     );
     error.status = response.status || 400;
@@ -298,6 +299,7 @@ export async function uploadCoverPic(cover: File): Promise<string | null> {
     throw await toApiError(response, endpoints.user.coverPic, {
       data: rawData,
       message,
+      method: "POST",
     });
   }
 
