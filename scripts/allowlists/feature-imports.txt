@@ -2,7 +2,6 @@
 # A new finding fails CI, and so does a listed one that no longer exists.
 # Format: <target feature> | <importing file> | <import as written>, or <feature> | missing-index; sorted.
 # After a fix, remove its line with: bun scripts/check-feature-imports.ts --update
-campus | src/features/home/components/enabler-home.tsx | @/features/campus/components
 campus-manage | src/features/home/components/campus/top-students-card.tsx | @/features/campus-manage/types
 campus-manage | src/features/home/components/enabler-home.tsx | @/features/campus-manage/hooks
 channels | src/app/(dashboard)/dashboard/management/channels/page.tsx | @/features/channels/components/channel-page

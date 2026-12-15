@@ -98,7 +98,7 @@ vi.mock("./interest-groups-card", () => ({
 vi.mock("./karma-earners-card", () => ({
   KarmaEarnersCard: stub("karma-earners"),
 }));
-vi.mock("@/features/campus/components", () => ({
+vi.mock("@/features/campus", () => ({
   WeeklyKarmaCard: stub("weekly-karma"),
 }));
 vi.mock("./campus/campus-stat-cards", () => ({

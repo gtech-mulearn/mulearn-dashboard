@@ -3,7 +3,7 @@
 import { format } from "date-fns";
 import { useState } from "react";
 import { SectionErrorBoundary } from "@/components/layout/section-error-boundary";
-import { WeeklyKarmaCard } from "@/features/campus/components";
+import { WeeklyKarmaCard } from "@/features/campus";
 import {
   useCampusLeaderboard,
   useCampusOverview,
