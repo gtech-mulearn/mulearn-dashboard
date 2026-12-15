@@ -2,7 +2,6 @@
 # A new finding fails CI, and so does a listed one that no longer exists.
 # Format: <target feature> | <importing file> | <import as written>, or <feature> | missing-index; sorted.
 # After a fix, remove its line with: bun scripts/check-feature-imports.ts --update
-channels | src/app/(dashboard)/dashboard/management/channels/page.tsx | @/features/channels/components/channel-page
 company-tasks | src/app/(dashboard)/dashboard/company/tasks/page.tsx | @/features/company-tasks/components/tasks-page
 events | src/features/home/components/events-slider-card.tsx | @/features/events/hooks
 leaderboard | src/features/home/hooks/use-home.ts | @/features/leaderboard/api/leaderboard.api
