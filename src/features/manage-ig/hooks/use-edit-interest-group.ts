@@ -12,6 +12,7 @@ import {
 } from "@/features/manage-ig/api/manage-ig.api";
 import type { InterestGroupUpdate } from "@/features/manage-ig/schemas";
 import { getApiResponseError } from "@/hooks/use-get-error";
+import { manageIgKeys } from "./query-keys";
 
 export function useEditInterestGroup() {
   const queryClient = useQueryClient();
@@ -23,7 +24,7 @@ export function useEditInterestGroup() {
   const invalidateIg = () => {
     queryClient.invalidateQueries({ queryKey: igKeys.all });
     // Admin table reads its own query, keyed independently of igKeys.
-    queryClient.invalidateQueries({ queryKey: ["admin-interest-groups"] });
+    queryClient.invalidateQueries({ queryKey: manageIgKeys.adminGroups() });
   };
 
   const mutation = useMutation({

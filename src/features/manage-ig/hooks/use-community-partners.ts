@@ -13,10 +13,11 @@ import type {
   CommunityPartner,
   CommunityPartnerWrite,
 } from "../schemas/community-partner.schema";
+import { manageIgKeys } from "./query-keys";
 
 export function useCommunityPartners(igId: string) {
   const queryClient = useQueryClient();
-  const qKey = ["community-partners", igId];
+  const qKey = manageIgKeys.communityPartners(igId);
 
   const { data, isLoading, isError, refetch } = useQuery({
     queryKey: qKey,

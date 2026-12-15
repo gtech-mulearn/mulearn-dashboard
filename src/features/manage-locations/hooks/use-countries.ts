@@ -10,10 +10,11 @@ import {
 } from "../api/locations.api";
 import type { UpdateCountryInput } from "../schema";
 import type { LocationParams } from "../types";
+import { locationQueryKeys } from "./query-keys";
 
 export function useCountries(params: LocationParams) {
   return useQuery({
-    queryKey: ["countries", params],
+    queryKey: locationQueryKeys.countryList(params),
     queryFn: () => fetchLocation(params),
     placeholderData: (previousData) => previousData,
     enabled: params.enabled ?? true,
@@ -22,7 +23,7 @@ export function useCountries(params: LocationParams) {
 
 export const useCountryDropdown = (enabled = false) => {
   return useQuery({
-    queryKey: ["country-dropdown"],
+    queryKey: locationQueryKeys.countryDropdown(),
     queryFn: fetchCountryList,
     enabled,
     refetchOnWindowFocus: false,
@@ -35,9 +36,12 @@ export const useAddCountry = () => {
   return useMutation({
     mutationFn: addCountry,
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["countries"], exact: false });
       queryClient.invalidateQueries({
-        queryKey: ["country-dropdown"],
+        queryKey: locationQueryKeys.countries(),
+        exact: false,
+      });
+      queryClient.invalidateQueries({
+        queryKey: locationQueryKeys.countryDropdown(),
         exact: false,
       });
       toast.success("Country added successfully");
@@ -56,9 +60,12 @@ export const useUpdateCountry = () => {
   return useMutation({
     mutationFn: (data: UpdateCountryInput) => updateCountry(data),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["countries"], exact: false });
       queryClient.invalidateQueries({
-        queryKey: ["country-dropdown"],
+        queryKey: locationQueryKeys.countries(),
+        exact: false,
+      });
+      queryClient.invalidateQueries({
+        queryKey: locationQueryKeys.countryDropdown(),
         exact: false,
       });
       toast.success("Country updated successfully");
@@ -77,9 +84,12 @@ export const useDeleteCountry = () => {
   return useMutation({
     mutationFn: deleteCountry,
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["countries"], exact: false });
       queryClient.invalidateQueries({
-        queryKey: ["country-dropdown"],
+        queryKey: locationQueryKeys.countries(),
+        exact: false,
+      });
+      queryClient.invalidateQueries({
+        queryKey: locationQueryKeys.countryDropdown(),
         exact: false,
       });
       toast.success("Country deleted successfully");

@@ -9,6 +9,7 @@ import {
   getIgRequests,
   updateIgRequestStatus,
 } from "../api/manage-ig.api";
+import { manageIgKeys } from "./query-keys";
 
 export function useIGRequests() {
   const queryClient = useQueryClient();
@@ -19,10 +20,13 @@ export function useIGRequests() {
   const [sortBy, setSortBy] = useState("");
 
   const { data, isLoading, refetch } = useQuery({
-    queryKey: [
-      "ig-requests",
-      { pageIndex: page, perPage, search, status, sortBy },
-    ],
+    queryKey: manageIgKeys.igRequestList({
+      pageIndex: page,
+      perPage,
+      search,
+      status,
+      sortBy,
+    }),
     queryFn: () =>
       getIgRequests({
         pageIndex: page,
@@ -43,7 +47,7 @@ export function useIGRequests() {
     }) => updateIgRequestStatus(id, newStatus),
     onSuccess: (_data, variables) => {
       toast.success(`Request marked as ${variables.newStatus}`);
-      queryClient.invalidateQueries({ queryKey: ["ig-requests"] });
+      queryClient.invalidateQueries({ queryKey: manageIgKeys.igRequests() });
     },
     onError: (error) => {
       toast.error(
@@ -64,7 +68,7 @@ export function useIGRequests() {
     }) => apiSubmitRequest(data, images),
     onSuccess: () => {
       toast.success("IG request submitted successfully");
-      queryClient.invalidateQueries({ queryKey: ["ig-requests"] });
+      queryClient.invalidateQueries({ queryKey: manageIgKeys.igRequests() });
     },
     onError: (error) => {
       toast.error(

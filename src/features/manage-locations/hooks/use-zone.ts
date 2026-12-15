@@ -10,10 +10,11 @@ import {
 } from "../api/locations.api";
 import type { UpdateZoneInput } from "../schema";
 import type { LocationParams } from "../types";
+import { locationQueryKeys } from "./query-keys";
 
 export const useZones = (params: LocationParams) => {
   return useQuery({
-    queryKey: ["zones", params],
+    queryKey: locationQueryKeys.zoneList(params),
     queryFn: () => fetchZones(params),
     placeholderData: (previousData) => previousData,
     enabled: params.enabled ?? true,
@@ -22,7 +23,7 @@ export const useZones = (params: LocationParams) => {
 
 export const useZoneDropdown = (enabled = false) => {
   return useQuery({
-    queryKey: ["zone-dropdown"],
+    queryKey: locationQueryKeys.zoneDropdown(),
     queryFn: fetchZoneList,
     enabled,
     refetchOnWindowFocus: false,
@@ -35,8 +36,10 @@ export const useAddZone = () => {
   return useMutation({
     mutationFn: addZone,
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["zones"] });
-      queryClient.invalidateQueries({ queryKey: ["zone-dropdown"] });
+      queryClient.invalidateQueries({ queryKey: locationQueryKeys.zones() });
+      queryClient.invalidateQueries({
+        queryKey: locationQueryKeys.zoneDropdown(),
+      });
       toast.success("Zone added successfully");
     },
     onError: (error) => {
@@ -53,8 +56,10 @@ export const useUpdateZone = () => {
   return useMutation({
     mutationFn: (data: UpdateZoneInput) => updateZone(data),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["zones"] });
-      queryClient.invalidateQueries({ queryKey: ["zone-dropdown"] });
+      queryClient.invalidateQueries({ queryKey: locationQueryKeys.zones() });
+      queryClient.invalidateQueries({
+        queryKey: locationQueryKeys.zoneDropdown(),
+      });
       toast.success("Zone updated successfully");
     },
     onError: (error) => {
@@ -71,8 +76,10 @@ export const useDeleteZone = () => {
   return useMutation({
     mutationFn: deleteZone,
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["zones"] });
-      queryClient.invalidateQueries({ queryKey: ["zone-dropdown"] });
+      queryClient.invalidateQueries({ queryKey: locationQueryKeys.zones() });
+      queryClient.invalidateQueries({
+        queryKey: locationQueryKeys.zoneDropdown(),
+      });
       toast.success("Zone deleted successfully");
     },
     onError: (error) => {

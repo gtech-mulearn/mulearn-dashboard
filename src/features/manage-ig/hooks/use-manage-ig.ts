@@ -20,6 +20,7 @@ import {
   getAdminInterestGroups,
 } from "../api/manage-ig.api";
 import type { InterestGroupUpdate } from "../schemas";
+import { manageIgKeys } from "./query-keys";
 
 type IgImagesInput = { coverImage?: File | null; iconImage?: File | null };
 
@@ -31,7 +32,7 @@ export function useInterestGroupsAdmin() {
   const [sortBy, setSortBy] = useState("");
 
   const { data, isLoading, refetch } = useQuery({
-    queryKey: ["admin-interest-groups", { page, perPage, search, sortBy }],
+    queryKey: manageIgKeys.adminGroupList({ page, perPage, search, sortBy }),
     queryFn: () =>
       getAdminInterestGroups({
         pageIndex: page,
@@ -51,7 +52,7 @@ export function useInterestGroupsAdmin() {
     }) => apiCreateIG(data, images),
     onSuccess: () => {
       toast.success("Interest Group created successfully");
-      queryClient.invalidateQueries({ queryKey: ["admin-interest-groups"] });
+      queryClient.invalidateQueries({ queryKey: manageIgKeys.adminGroups() });
     },
     onError: (error) => {
       toast.error(
@@ -67,7 +68,7 @@ export function useInterestGroupsAdmin() {
       apiUpdateIG(id, data),
     onSuccess: (_, variables) => {
       toast.success("Interest Group updated successfully");
-      queryClient.invalidateQueries({ queryKey: ["admin-interest-groups"] });
+      queryClient.invalidateQueries({ queryKey: manageIgKeys.adminGroups() });
       queryClient.invalidateQueries({ queryKey: igKeys.detail(variables.id) });
     },
     onError: (error) => {
@@ -89,7 +90,7 @@ export function useInterestGroupsAdmin() {
     }) => apiPartialUpdateIG(id, data),
     onSuccess: (_, variables) => {
       toast.success("Interest Group partially updated");
-      queryClient.invalidateQueries({ queryKey: ["admin-interest-groups"] });
+      queryClient.invalidateQueries({ queryKey: manageIgKeys.adminGroups() });
       queryClient.invalidateQueries({ queryKey: igKeys.detail(variables.id) });
     },
     onError: (error) => {
@@ -105,7 +106,7 @@ export function useInterestGroupsAdmin() {
     mutationFn: (id: string) => apiDeleteIG(id),
     onSuccess: () => {
       toast.success("Interest Group deleted successfully");
-      queryClient.invalidateQueries({ queryKey: ["admin-interest-groups"] });
+      queryClient.invalidateQueries({ queryKey: manageIgKeys.adminGroups() });
     },
     onError: (error) => {
       toast.error(
@@ -121,7 +122,7 @@ export function useInterestGroupsAdmin() {
       apiUploadIgCoverImage(id, file),
     onSuccess: (_, variables) => {
       if (!variables.silent) toast.success("Cover image updated");
-      queryClient.invalidateQueries({ queryKey: ["admin-interest-groups"] });
+      queryClient.invalidateQueries({ queryKey: manageIgKeys.adminGroups() });
       queryClient.invalidateQueries({ queryKey: igKeys.detail(variables.id) });
     },
     onError: (error) => {
@@ -138,7 +139,7 @@ export function useInterestGroupsAdmin() {
       apiRemoveIgCoverImage(id),
     onSuccess: (_, variables) => {
       if (!variables.silent) toast.success("Cover image removed");
-      queryClient.invalidateQueries({ queryKey: ["admin-interest-groups"] });
+      queryClient.invalidateQueries({ queryKey: manageIgKeys.adminGroups() });
       queryClient.invalidateQueries({ queryKey: igKeys.detail(variables.id) });
     },
     onError: (error) => {
@@ -155,7 +156,7 @@ export function useInterestGroupsAdmin() {
       apiUploadIgIconImage(id, file),
     onSuccess: (_, variables) => {
       if (!variables.silent) toast.success("Icon image updated");
-      queryClient.invalidateQueries({ queryKey: ["admin-interest-groups"] });
+      queryClient.invalidateQueries({ queryKey: manageIgKeys.adminGroups() });
       queryClient.invalidateQueries({ queryKey: igKeys.detail(variables.id) });
     },
     onError: (error) => {
@@ -170,7 +171,7 @@ export function useInterestGroupsAdmin() {
       apiRemoveIgIconImage(id),
     onSuccess: (_, variables) => {
       if (!variables.silent) toast.success("Icon image removed");
-      queryClient.invalidateQueries({ queryKey: ["admin-interest-groups"] });
+      queryClient.invalidateQueries({ queryKey: manageIgKeys.adminGroups() });
       queryClient.invalidateQueries({ queryKey: igKeys.detail(variables.id) });
     },
     onError: (error) => {
@@ -184,7 +185,7 @@ export function useInterestGroupsAdmin() {
     mutationFn: (id: string) => apiActivateIG(id),
     onSuccess: (_, id) => {
       toast.success("Interest Group activated");
-      queryClient.invalidateQueries({ queryKey: ["admin-interest-groups"] });
+      queryClient.invalidateQueries({ queryKey: manageIgKeys.adminGroups() });
       queryClient.invalidateQueries({ queryKey: igKeys.detail(id) });
       queryClient.invalidateQueries({ queryKey: igKeys.all });
     },
@@ -201,7 +202,7 @@ export function useInterestGroupsAdmin() {
     mutationFn: (id: string) => apiDeactivateIG(id),
     onSuccess: (_, id) => {
       toast.success("Interest Group deactivated");
-      queryClient.invalidateQueries({ queryKey: ["admin-interest-groups"] });
+      queryClient.invalidateQueries({ queryKey: manageIgKeys.adminGroups() });
       queryClient.invalidateQueries({ queryKey: igKeys.detail(id) });
       queryClient.invalidateQueries({ queryKey: igKeys.all });
     },
