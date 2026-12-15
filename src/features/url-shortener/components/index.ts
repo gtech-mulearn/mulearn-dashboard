@@ -11,3 +11,4 @@ export { RegionBreakdown } from "./region-breakdown";
 export { SourceBreakdown } from "./source-breakdown";
 export { TimelineChart } from "./timeline-chart";
 export { UrlShortenerFormModal } from "./url-shortener-form-modal";
+export { default as UrlShortenerView } from "./url-shortener-view";

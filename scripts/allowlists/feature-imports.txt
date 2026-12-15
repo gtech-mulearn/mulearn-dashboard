@@ -6,4 +6,3 @@ mujourney | src/components/dashboard/app-topbar.tsx | @/features/mujourney/compo
 notification | src/components/dashboard/app-topbar.tsx | @/features/notification
 tour | src/components/dashboard/app-sidebar.tsx | @/features/tour
 tour | src/components/dashboard/dashboard-overlays.tsx | @/features/tour
-url-shortener | src/app/(dashboard)/dashboard/url-shortener/page.tsx | @/features/url-shortener/components/url-shortener-view
