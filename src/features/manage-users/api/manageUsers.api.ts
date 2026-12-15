@@ -219,11 +219,13 @@ export async function fetchCollegesAndDepartments(districtId: string): Promise<{
       endpoints.manageUsers.collegesByDistrict,
       { district: districtId || "" },
       CollegesByDistrictResponseSchema,
+      { readsOnly: true },
     ),
     apiClient.post(
       endpoints.manageUsers.schoolsByDistrict,
       { district: districtId || "" },
       SchoolsByDistrictResponseSchema,
+      { readsOnly: true },
     ),
   ]);
 

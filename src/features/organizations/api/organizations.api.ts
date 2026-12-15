@@ -152,9 +152,12 @@ export async function fetchDistrictsDropdown(
   stateId?: string,
 ): Promise<{ value: string; label: string }[]> {
   if (!stateId) return [];
-  const data = (await apiClient.post(endpoints.location.districts, {
-    state: stateId,
-  })) as { districts: unknown };
+  const data = (await apiClient.post(
+    endpoints.location.districts,
+    { state: stateId },
+    undefined,
+    { readsOnly: true },
+  )) as { districts: unknown };
   return mapToOptions(data.districts || data);
 }
 

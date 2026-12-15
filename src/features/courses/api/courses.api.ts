@@ -30,6 +30,7 @@ export const fetchWadhwaniCourses = async (token: string) => {
     endpoints.integrations.wadhwani.courses,
     { "Client-Auth-Token": token },
     WadhwaniCoursesResponseSchema,
+    { readsOnly: true },
   );
 };
 
@@ -62,6 +63,7 @@ export const fetchOpenGradToken =
       endpoints.integrations.openGrad.token,
       {},
       IntegrationTokenSchema,
+      { readsOnly: true },
     );
   };
 
@@ -70,6 +72,7 @@ export const fetchOpenGradCourses = async (token: string) => {
     endpoints.integrations.openGrad.courses,
     { token },
     OpenGradCoursesResponseSchema,
+    { readsOnly: true },
   );
 };
 

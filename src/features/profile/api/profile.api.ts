@@ -360,6 +360,7 @@ export async function getStates(countryId: string): Promise<LocationOption[]> {
     endpoints.location.states,
     { country: countryId },
     StatesResponseSchema,
+    { readsOnly: true },
   );
   return sortOptions(
     response.response.states.map((state) => ({
@@ -376,6 +377,7 @@ export async function getDistricts(stateId: string): Promise<LocationOption[]> {
     endpoints.location.districts,
     { state: stateId },
     DistrictsResponseSchema,
+    { readsOnly: true },
   );
   return sortOptions(
     response.response.districts.map((district) => ({
@@ -398,11 +400,13 @@ export async function getOrganizationsAndDepartments(
       endpoints.manageUsers.collegesByDistrict,
       { district: districtId },
       CollegesByDistrictResponseSchema,
+      { readsOnly: true },
     ),
     apiClient.post(
       endpoints.manageUsers.schoolsByDistrict,
       { district: districtId },
       SchoolsByDistrictResponseSchema,
+      { readsOnly: true },
     ),
   ]);
 
