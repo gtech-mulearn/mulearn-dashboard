@@ -501,7 +501,8 @@ export function AdminTasksPageClient() {
     const payload: TUpdateTaskPayload = {
       // karma_awarded is set only by the verify endpoint.
       status: reviewForm.status || undefined,
-      remark: reviewForm.remark || undefined,
+      // Send "" so clearing the remark actually removes it.
+      remark: reviewForm.remark,
     };
     reviewMutation.mutate(payload, {
       onSuccess: () => {
@@ -536,10 +537,7 @@ export function AdminTasksPageClient() {
     if (reviewForm.status && reviewForm.status !== reviewCurrent.status) {
       patch.status = reviewForm.status;
     }
-    if (
-      reviewForm.remark.trim() &&
-      reviewForm.remark !== (reviewCurrent.remark ?? "")
-    ) {
+    if (reviewForm.remark !== (reviewCurrent.remark ?? "")) {
       patch.remark = reviewForm.remark;
     }
     try {
