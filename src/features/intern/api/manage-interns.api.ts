@@ -1,4 +1,4 @@
-import { apiClient, endpoints } from "@/api";
+import { apiClient, endpoints, LONG_CALL_TIMEOUT_MS } from "@/api";
 import { fetchAllPages } from "@/lib/fetch-all-pages";
 import {
   AdminMonthlyReviewListResponseSchema,
@@ -167,7 +167,7 @@ export const manageInternsApi = {
     return apiClient.get<Blob>(
       `${endpoints.manageInterns.export}${buildQueryString(params)}`,
       undefined,
-      { responseType: "blob" },
+      { responseType: "blob", timeoutMs: LONG_CALL_TIMEOUT_MS },
     );
   },
 
@@ -279,7 +279,7 @@ export const manageInternsApi = {
     return apiClient.get<Blob>(
       `${endpoints.manageInterns.missingTimesheetsExport}${buildQueryString(params)}`,
       undefined,
-      { responseType: "blob" },
+      { responseType: "blob", timeoutMs: LONG_CALL_TIMEOUT_MS },
     );
   },
 
@@ -299,7 +299,7 @@ export const manageInternsApi = {
     return apiClient.get<Blob>(
       `${endpoints.manageInterns.missingMonthlyReviewsExport}${buildQueryString(params)}`,
       undefined,
-      { responseType: "blob" },
+      { responseType: "blob", timeoutMs: LONG_CALL_TIMEOUT_MS },
     );
   },
 
@@ -332,7 +332,7 @@ export const manageInternsApi = {
     return apiClient.get<Blob>(
       endpoints.manageInterns.importTemplate,
       undefined,
-      { responseType: "blob" },
+      { responseType: "blob", timeoutMs: LONG_CALL_TIMEOUT_MS },
     );
   },
 

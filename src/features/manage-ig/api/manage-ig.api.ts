@@ -1,4 +1,4 @@
-import { ApiError, apiClient } from "@/api/client";
+import { ApiError, apiClient, LONG_CALL_TIMEOUT_MS } from "@/api/client";
 import { endpoints } from "@/api/endpoints";
 import { IG_IMAGE_MAX_MB } from "../constants/ig-images.constants";
 import type {
@@ -130,6 +130,7 @@ export async function deactivateInterestGroup(id: string): Promise<void> {
 export async function exportIgCSV(): Promise<Blob> {
   return apiClient.get(endpoints.admin.interestGroups.csv, undefined, {
     responseType: "blob",
+    timeoutMs: LONG_CALL_TIMEOUT_MS,
   });
 }
 

@@ -11,12 +11,12 @@ import {
 } from "@/components/ui/select";
 import { Spinner } from "@/components/ui/spinner";
 import { StateDisplay } from "@/components/ui/state-display";
-import { useZoneDropdown } from "@/features/manage-locations/hooks";
+import { useZoneDropdown } from "@/features/manage-locations";
 import {
   useAffiliations,
   useCountriesDropdown,
   useStatesDropdown,
-} from "@/features/organizations/hooks";
+} from "@/features/organizations";
 import { useInfiniteScroll, useSearchCampuses } from "../hooks";
 import type { CampusSortBy, SearchType } from "../schemas";
 import { CampusSearchCard } from "./CampusSearchCard";

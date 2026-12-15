@@ -48,7 +48,7 @@ vi.mock("@/hooks/use-permissions", () => ({
 vi.mock("@/features/interest-groups", () => ({
   useDashboardInterestGroups: query([]),
 }));
-vi.mock("@/features/campus-manage/hooks", () => ({
+vi.mock("@/features/campus-manage", () => ({
   useCampusOverview: query(),
   useCampusLeaderboard: query(),
 }));
@@ -98,7 +98,7 @@ vi.mock("./interest-groups-card", () => ({
 vi.mock("./karma-earners-card", () => ({
   KarmaEarnersCard: stub("karma-earners"),
 }));
-vi.mock("@/features/campus/components", () => ({
+vi.mock("@/features/campus", () => ({
   WeeklyKarmaCard: stub("weekly-karma"),
 }));
 vi.mock("./campus/campus-stat-cards", () => ({

@@ -1,4 +1,4 @@
-import { apiClient } from "@/api/client";
+import { apiClient, LONG_CALL_TIMEOUT_MS } from "@/api/client";
 import { endpoints } from "@/api/endpoints";
 import {
   BulkImportResponseSchema,
@@ -71,6 +71,7 @@ export async function deleteRole(id: string): Promise<void> {
 export async function downloadRolesCsvBlob(): Promise<void> {
   const blob = await apiClient.get<Blob>(endpoints.manageRoles.csv, undefined, {
     responseType: "blob",
+    timeoutMs: LONG_CALL_TIMEOUT_MS,
   });
 
   const url = window.URL.createObjectURL(blob);
@@ -182,10 +183,12 @@ export async function fetchBulkRoleUsers(
 export async function fetchUsersWithoutRole(
   roleId: string,
 ): Promise<RoleUser[]> {
+  // A PUT that only lists the users without the role.
   const response = await apiClient.put(
     endpoints.manageRoles.bulkAssign(roleId),
     {},
     RoleUserFlexibleResponseSchema,
+    { readsOnly: true },
   );
   return extractUserArray(response.response);
 }
@@ -238,7 +241,7 @@ export async function downloadBaseTemplate(): Promise<void> {
   const blob = await apiClient.get<Blob>(
     endpoints.manageRoles.baseTemplate,
     undefined,
-    { responseType: "blob" },
+    { responseType: "blob", timeoutMs: LONG_CALL_TIMEOUT_MS },
   );
 
   const url = window.URL.createObjectURL(blob);

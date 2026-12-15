@@ -6,9 +6,11 @@
  * Moved here from the `admin.tasks` group of src/api/endpoints.ts. Paths that code outside the
  * feature also uses stay in src/api/endpoints.ts and are referenced from there.
  */
-import { endpoints } from "@/api";
 
-export const taskPaths = {
+import { endpoints } from "@/api";
+import { definePaths } from "@/api/paths";
+
+export const taskPaths = definePaths({
   /** GET/POST - List tasks or Create task */
   base: "/api/v1/dashboard/task/",
   /** GET - List tasks pre-filtered to active: true (server-side, paginated correctly) */
@@ -41,4 +43,4 @@ export const taskPaths = {
   events: "/api/v1/dashboard/events/meta/linkable-events/",
   /** GET - Skills dropdown. company-jobs uses it too, so it stays in endpoints.ts. */
   skills: endpoints.admin.tasks.skills,
-} as const;
+} as const);

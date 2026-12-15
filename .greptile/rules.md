@@ -96,11 +96,16 @@ features/<feature>/
 
 The API layer is centralized and opinionated. Treat deviations as bugs.
 
-- **CRITICAL — All backend URLs live in `src/api/endpoints.ts`.** No hardcoded
-  `/api/v1/...` paths anywhere else. New endpoints are added to the `endpoints` object
-  and referenced by name. (Social-link builders, asset URLs, and external services like
-  QuickChart/opensheet are not backend endpoints and are exempt — but anything hitting
-  the Django API must come from `endpoints`.)
+- **CRITICAL — All backend URLs live in a path object:** `src/api/endpoints.ts`, or a
+  feature's `api/paths.ts` once its group has moved there. No hardcoded `/api/v1/...`
+  paths anywhere else. New endpoints are added to one of them and referenced by name.
+  (Social-link builders, asset URLs, and external services like QuickChart/opensheet are
+  not backend endpoints and are exempt — but anything hitting the Django API must come
+  from a path object.)
+- **CRITICAL — Every path object is wrapped in `definePaths`** from `@/api/paths`:
+  `export const fooPaths = definePaths({ ... } as const)`, with the literal passed
+  straight in. It freezes the object, and `scripts/check-public-calls.ts` follows no
+  other path object. Flag a plain path object, `Object.freeze`, or a write to one.
 - **CRITICAL — Use the gateways, never raw `fetch` to the backend.**
   - `apiClient` — authenticated calls (attaches Bearer token, refreshes on expiry,
     redirects to `/login` on hard auth failure).
@@ -324,7 +329,7 @@ policy/logic/utils and `proxy`).
 ## 13. Repository-Specific Anti-Patterns (flag on sight)
 
 1. Raw `fetch` to the Django API instead of `apiClient`/`publicApiClient`/`authedFetch`.
-2. A hardcoded `/api/v1/...` URL outside `src/api/endpoints.ts`.
+2. A hardcoded `/api/v1/...` URL outside `src/api/endpoints.ts` and the features' `api/paths.ts`.
 3. Calling `apiClient` directly from a component instead of a feature hook.
 4. Server data copied into `useState`/Zustand and manually kept in sync.
 5. A mutation that doesn't invalidate (or invalidates the wrong/nonexistent) query keys.
@@ -364,8 +369,8 @@ high-value comments over many small ones.
 - [ ] Schema/type changes were propagated everywhere the type is consumed.
 
 **API & data**
-- [ ] New endpoints added to `endpoints.ts`; calls go through the gateways with a Zod
-      schema.
+- [ ] New endpoints added to `endpoints.ts` or the feature's `api/paths.ts` (wrapped in
+      `definePaths`); calls go through the gateways with a Zod schema.
 - [ ] Mutations invalidate the correct query keys; queries use the key factory and
       `enabled` for dependencies.
 - [ ] Errors surface via `toast.error(getApiResponseError(error, { fallback }))`; loading

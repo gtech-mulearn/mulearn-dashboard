@@ -8,6 +8,7 @@
 
 "use client";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { queryRetry } from "@/api/query-retry";
 import {
   fetchCampusLeaderboardPage,
   fetchStudentLeaderboardPage,
@@ -96,7 +97,7 @@ export function useLeaderboard(
         pagination: page.pagination,
       };
     },
-    retry: 2,
+    retry: queryRetry(2),
     retryDelay: (attemptIndex) => Math.min(1000 * 2 ** attemptIndex, 30000),
   });
 }

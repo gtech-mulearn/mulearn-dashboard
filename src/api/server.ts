@@ -14,8 +14,15 @@ import {
   setServerAccessToken,
 } from "@/lib/auth/token-cookies";
 import { getBaseUrl } from "./base-url.server";
-import { ApiError, logSchemaMismatch, parseApiError } from "./errors";
+import {
+  ApiError,
+  gatewayMessageFor,
+  logSchemaMismatch,
+  parseApiError,
+} from "./errors";
+import { gatewayHeaders } from "./headers";
 import { refreshAccessTokenServer } from "./refresh.server";
+import { assertRequestPath } from "./request-path";
 
 // ─── URL + Headers ──────────────────────────────────────────────────────────
 
@@ -30,16 +37,10 @@ const BASE_HEADERS: Record<string, string> = {
   "Content-Type": "application/json",
 };
 
-async function getAuthHeaders(): Promise<Record<string, string>> {
-  const headers: Record<string, string> = { ...BASE_HEADERS };
-
+/** The access token in the request's cookies, if any. */
+async function cookieAccessToken(): Promise<string | undefined> {
   const cookieStore = await cookies();
-  const accessToken = cookieStore.get(ACCESS_TOKEN_COOKIE.name)?.value;
-  if (accessToken) {
-    headers.Authorization = `Bearer ${accessToken}`;
-  }
-
-  return headers;
+  return cookieStore.get(ACCESS_TOKEN_COOKIE.name)?.value || undefined;
 }
 
 /**
@@ -94,16 +95,39 @@ type ServerOptions = {
 
 // ─── Core request fn ────────────────────────────────────────────────────────
 
+/**
+ * The error for a failed response. A 504 or 502 gets the gateway's message for the method, as in
+ * the browser client: a write that timed out may still go through, so it isn't "try again".
+ */
+function failure(
+  res: Response,
+  data: unknown,
+  endpoint: string,
+  method: string,
+): ApiError {
+  const error = parseApiError(
+    res.status,
+    data,
+    endpoint,
+    undefined,
+    res.headers,
+  );
+  error.message = gatewayMessageFor(error, method) ?? error.message;
+  return error;
+}
+
 async function request<T>(
   endpoint: string,
   options: RequestOptions<T> & { authenticated: boolean },
 ): Promise<T> {
+  assertRequestPath(endpoint);
   const res = await fetch(`${getBaseUrl()}${endpoint}`, {
     method: options.method,
-    headers: {
-      ...(options.authenticated ? await getAuthHeaders() : BASE_HEADERS),
-      ...options.headers,
-    },
+    headers: gatewayHeaders(
+      BASE_HEADERS,
+      options.headers,
+      options.authenticated ? await cookieAccessToken() : undefined,
+    ),
     body: options.body ? JSON.stringify(options.body) : undefined,
     next: options.next,
   });
@@ -117,11 +141,11 @@ async function request<T>(
       if (newAccessToken) {
         const retryRes = await fetch(`${getBaseUrl()}${endpoint}`, {
           method: options.method,
-          headers: {
-            ...(options.authenticated ? await getAuthHeaders() : BASE_HEADERS),
-            Authorization: `Bearer ${newAccessToken}`,
-            ...options.headers,
-          },
+          headers: gatewayHeaders(
+            BASE_HEADERS,
+            options.headers,
+            newAccessToken,
+          ),
           body: options.body ? JSON.stringify(options.body) : undefined,
           next: options.next,
         });
@@ -156,17 +180,11 @@ async function request<T>(
         }
 
         // The retry is the request that failed: its status, code and request id, not the 401's.
-        throw parseApiError(
-          retryRes.status,
-          retryData,
-          endpoint,
-          undefined,
-          retryRes.headers,
-        );
+        throw failure(retryRes, retryData, endpoint, options.method);
       }
     }
 
-    throw parseApiError(res.status, rawData, endpoint, undefined, res.headers);
+    throw failure(res, rawData, endpoint, options.method);
   }
 
   if (options.schema) {
@@ -197,6 +215,10 @@ async function request<T>(
 
 // ─── Gateway factory ────────────────────────────────────────────────────────
 
+/**
+ * The five methods, sending the session or not. The options come first, so no value passed as
+ * options (one typed wider than ServerOptions) can change the method or whether the session is sent.
+ */
 function createServerGateway(authenticated: boolean) {
   return {
     get: <T>(
@@ -205,10 +227,10 @@ function createServerGateway(authenticated: boolean) {
       options?: ServerOptions,
     ) =>
       request<T>(endpoint, {
+        ...options,
         method: "GET",
         schema,
         authenticated,
-        ...options,
       }),
 
     post: <T>(
@@ -218,11 +240,11 @@ function createServerGateway(authenticated: boolean) {
       options?: ServerOptions,
     ) =>
       request<T>(endpoint, {
+        ...options,
         method: "POST",
         body,
         schema,
         authenticated,
-        ...options,
       }),
 
     put: <T>(
@@ -232,11 +254,11 @@ function createServerGateway(authenticated: boolean) {
       options?: ServerOptions,
     ) =>
       request<T>(endpoint, {
+        ...options,
         method: "PUT",
         body,
         schema,
         authenticated,
-        ...options,
       }),
 
     patch: <T>(
@@ -246,11 +268,11 @@ function createServerGateway(authenticated: boolean) {
       options?: ServerOptions,
     ) =>
       request<T>(endpoint, {
+        ...options,
         method: "PATCH",
         body,
         schema,
         authenticated,
-        ...options,
       }),
 
     delete: <T>(
@@ -259,10 +281,10 @@ function createServerGateway(authenticated: boolean) {
       options?: ServerOptions,
     ) =>
       request<T>(endpoint, {
+        ...options,
         method: "DELETE",
         schema,
         authenticated,
-        ...options,
       }),
   };
 }

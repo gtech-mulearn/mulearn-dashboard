@@ -6,9 +6,11 @@
  * Moved here from src/api/endpoints.ts. Paths that code outside the feature also
  * uses stay in src/api/endpoints.ts and are referenced from there.
  */
-import { endpoints } from "@/api";
 
-export const eventPaths = {
+import { endpoints } from "@/api";
+import { definePaths } from "@/api/paths";
+
+export const eventPaths = definePaths({
   base: "/api/v1/dashboard/events/",
   featured: "/api/v1/dashboard/events/featured/",
   public: {
@@ -33,4 +35,4 @@ export const eventPaths = {
       "/api/v1/dashboard/events/meta/collaboration-targets/",
     categories: "/api/v1/dashboard/events/meta/categories/",
   },
-} as const;
+} as const);

@@ -1,0 +1,49 @@
+# Backend calls the dashboard makes without a session (issue 0033). A new one fails CI until it is
+# listed here with its reason, and so does a listed one that is no longer called.
+# Format: <endpoint path> | <feature> | <why it needs no session>; sorted (plain code-unit order).
+# Lines whose reason starts with "signed-out apiClient" (apiClient calls made while signed out) or
+# "raw fetch" (a fetch() without a token) are added by hand; the script doesn't check them. A
+# listed endpoint must be safe for anyone to call: public content, or the sign-in flow itself.
+# Anything else belongs behind a session.
+# After removing a call: bun scripts/check-public-calls.ts --update
+/api/v1/auth/get-access-token/ | api | raw fetch: renews the session from the refresh token (auth server) once the access token has expired (src/api/refresh.client.ts, src/api/refresh.server.ts)
+/api/v1/auth/google/login/callback/ | auth | Google sign-in callback (auth server): exchanges the code for the session
+/api/v1/auth/logout/ | app | Sign-out (auth server): revokes the refresh token, whether or not the access token has expired
+/api/v1/auth/request-otp/ | auth | signed-out apiClient: asks for a login OTP (auth server)
+/api/v1/auth/signin-with-google/ | auth | Google sign-in (auth server): asks for the redirect URL before a session exists
+/api/v1/auth/user-authentication/ | auth | signed-out apiClient: sign-in itself (auth server)
+/api/v1/dashboard/company/profile/public/{slug}/ | company-jobs | Public company profile page
+/api/v1/dashboard/company/profile/public/{slug}/jobs/ | company-jobs | Open jobs on the public company profile page
+/api/v1/dashboard/events/meta/event-type-scope/ | events | signed-out apiClient: the fixed event type and scope lists on the events page
+/api/v1/dashboard/ig/list/ | interest-groups | Public interest group directory
+/api/v1/dashboard/location/countries/list/ | organizations | signed-out apiClient: country filter on the campuses search page
+/api/v1/dashboard/location/states/list/ | organizations | signed-out apiClient: state filter on the campuses search page
+/api/v1/dashboard/location/zones/list/ | manage-locations | signed-out apiClient: zone filter on the campuses search page
+/api/v1/dashboard/mentor/opportunities/public/ | mentor | Public board of open mentor opportunities
+/api/v1/dashboard/organisation/institutes/college/ | onboarding | signed-out apiClient: college picker on the sign-up form
+/api/v1/dashboard/organisation/institutes/college/ | search | signed-out apiClient: the campuses search page lists colleges
+/api/v1/dashboard/organisation/institutes/school/ | onboarding | signed-out apiClient: school picker on the sign-up form
+/api/v1/dashboard/organisation/institutes/school/ | search | signed-out apiClient: the campuses search page lists schools
+/api/v1/dashboard/problem-statements/ | problem-statements | Public list of problem statements (OptionalAuthentication)
+/api/v1/dashboard/problem-statements/{id}/ | problem-statements | A public problem statement (OptionalAuthentication)
+/api/v1/dashboard/profile/get-user-levels/{muid}/ | mujourney | Levels on a public profile; the backend refuses a private one
+/api/v1/dashboard/profile/get-user-levels/{muid}/ | profile | Levels on a public profile; the backend refuses a private one
+/api/v1/dashboard/profile/socials/{muid}/ | profile | signed-out apiClient: social links on a public profile; the backend refuses a private one
+/api/v1/dashboard/profile/user-log/{muid}/ | profile | Karma log on a public profile; the backend refuses a private one
+/api/v1/dashboard/profile/user-profile/{muid}/ | profile | A public profile page; the backend refuses a private one
+/api/v1/dashboard/task/list/ | mujourney | Public task catalogue (TaskPublicListAPI)
+/api/v1/dashboard/user/forgot-password/ | auth | signed-out apiClient: the forgot-password form
+/api/v1/dashboard/user/reset-password/verify-token/{token}/ | auth | signed-out apiClient: the emailed reset token is the credential
+/api/v1/dashboard/user/reset-password/{token}/ | auth | signed-out apiClient: the emailed reset token is the credential
+/api/v1/public/events/ | events | Public events listing
+/api/v1/public/events/featured/ | events | Featured events on the public events page
+/api/v1/public/events/{id}/ | events | A public event page
+/api/v1/public/ig/{id}/ | interest-groups | A public interest group page
+/api/v1/register/ | auth | signed-out apiClient: sign-up itself
+/api/v1/register/community/list/ | onboarding | signed-out apiClient: community picker on the sign-up form
+/api/v1/register/company/list/ | onboarding | signed-out apiClient: company picker on the sign-up form
+/api/v1/register/country/list/ | onboarding | signed-out apiClient: country picker on the sign-up form
+/api/v1/register/department/list/ | onboarding | signed-out apiClient: department picker on the sign-up form
+/api/v1/register/district/list/ | onboarding | signed-out apiClient: district picker on the sign-up form
+/api/v1/register/role/list/ | onboarding | signed-out apiClient: role choice on the sign-up form
+/api/v1/register/state/list/ | onboarding | signed-out apiClient: state picker on the sign-up form

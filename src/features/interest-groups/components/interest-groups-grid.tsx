@@ -10,7 +10,7 @@
 
 import { useMemo, useState } from "react";
 import { StateDisplay } from "@/components/ui/state-display";
-import { SearchInput } from "@/features/search/components/SearchInput";
+import { SearchInput } from "@/features/search";
 import { pickCardGradient } from "@/lib/card-gradients";
 import type { InterestGroup } from "../schemas/interest-groups.schema";
 import { InterestGroupCard } from "./interest-group-card";

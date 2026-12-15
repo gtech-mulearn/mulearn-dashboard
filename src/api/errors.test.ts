@@ -5,10 +5,15 @@ import {
   ApiError,
   extractDjangoMessage,
   MAX_RETRY_AFTER_SECONDS,
+  MUTATION_TIMEOUT_MESSAGE,
+  MUTATION_UNAVAILABLE_MESSAGE,
   parseApiError,
   parseRetryAfter,
   rateLimitedMessage,
+  TIMEOUT_MESSAGE,
+  timeoutMessageFor,
   toApiError,
+  UNAVAILABLE_MESSAGE,
   UPLOAD_TOO_LARGE_MESSAGE,
 } from "./errors";
 
@@ -49,10 +54,10 @@ describe("parseApiError against today's envelopes", () => {
     expect(parseApiError(404, { detail: "Not found." }).message).toBe(
       "Not found.",
     );
-    expect(parseApiError(502, null).message).toBe(
+    expect(parseApiError(500, null).message).toBe(
       "Something went wrong. Please try again.",
     );
-    expect(parseApiError(502, null, undefined, "Upload failed").message).toBe(
+    expect(parseApiError(500, null, undefined, "Upload failed").message).toBe(
       "Upload failed",
     );
   });
@@ -69,6 +74,100 @@ describe("parseApiError against today's envelopes", () => {
     expect(error.status).toBe(403);
     expect(error.statusCode).toBe(1000);
     expect(error.message).toBe("Token Expired or Invalid");
+  });
+});
+
+describe("parseApiError for gateway failures", () => {
+  it("gives a 504 envelope kind timeout and keeps its code and request id", () => {
+    const error = parseApiError(
+      504,
+      {
+        hasError: true,
+        statusCode: 504,
+        code: "gateway_timeout",
+        message: { general: ["The server took too long to answer."] },
+        response: {},
+        requestId: RID,
+      },
+      "/api/v1/dashboard/user/info/?page=2",
+    );
+
+    expect(error.kind).toBe("timeout");
+    expect(error.code).toBe("gateway_timeout");
+    expect(error.requestId).toBe(RID);
+    expect(error.statusCode).toBe(504);
+    expect(error.endpoint).toBe("/api/v1/dashboard/user/info/");
+    expect(error.message).toBe(TIMEOUT_MESSAGE);
+  });
+
+  it("gives a 502 kind unavailable, not timeout: it comes at once", () => {
+    const error = parseApiError(502, null);
+
+    expect(error.kind).toBe("unavailable");
+    expect(error.code).toBeUndefined();
+    expect(error.message).toBe(UNAVAILABLE_MESSAGE);
+  });
+
+  it("gives nginx's 502 page kind unavailable and keeps its code", () => {
+    const error = parseApiError(502, {
+      hasError: true,
+      statusCode: 502,
+      code: "bad_gateway",
+      message: {
+        general: ["The server is unavailable. Try again in a moment."],
+        fields: {},
+      },
+      response: {},
+      requestId: RID,
+    });
+
+    expect(error.kind).toBe("unavailable");
+    expect(error.code).toBe("bad_gateway");
+    expect(error.requestId).toBe(RID);
+    expect(error.message).toBe(UNAVAILABLE_MESSAGE);
+  });
+
+  it("gives the backend's deadline stop kind timeout and keeps its code", () => {
+    const error = parseApiError(
+      503,
+      {
+        hasError: true,
+        statusCode: 503,
+        code: "platform.deadline_exceeded",
+        message: {
+          general: [
+            "This request took too long and was stopped. Try again in a moment.",
+          ],
+          fields: {},
+        },
+        response: {},
+        requestId: RID,
+      },
+      "/api/v1/dashboard/task/list/",
+    );
+
+    expect(error.kind).toBe("timeout");
+    expect(error.status).toBe(503);
+    expect(error.code).toBe("platform.deadline_exceeded");
+    expect(error.requestId).toBe(RID);
+    expect(error.message).toBe(TIMEOUT_MESSAGE);
+  });
+
+  it("leaves another 503 without a kind", () => {
+    const error = parseApiError(503, {
+      hasError: true,
+      code: "dependency_unavailable",
+      message: { general: ["Try again later."] },
+    });
+
+    expect(error.kind).toBeUndefined();
+    expect(error.message).toBe("Try again later.");
+  });
+
+  it("leaves 500, 501 and 503 without a kind", () => {
+    for (const status of [500, 501, 503]) {
+      expect(parseApiError(status, null).kind).toBeUndefined();
+    }
   });
 });
 
@@ -174,6 +273,23 @@ describe("ApiError", () => {
   });
 });
 
+describe("timeoutMessageFor", () => {
+  it.each([
+    ["GET", undefined, TIMEOUT_MESSAGE],
+    ["get", undefined, TIMEOUT_MESSAGE],
+    ["HEAD", undefined, TIMEOUT_MESSAGE],
+    ["POST", undefined, MUTATION_TIMEOUT_MESSAGE],
+    ["PUT", undefined, MUTATION_TIMEOUT_MESSAGE],
+    ["PATCH", undefined, MUTATION_TIMEOUT_MESSAGE],
+    ["DELETE", undefined, MUTATION_TIMEOUT_MESSAGE],
+    [undefined, undefined, MUTATION_TIMEOUT_MESSAGE],
+    ["POST", "platform.deadline_exceeded", TIMEOUT_MESSAGE],
+    ["POST", "gateway_timeout", MUTATION_TIMEOUT_MESSAGE],
+  ])("%s with code %s", (method, code, expected) => {
+    expect(timeoutMessageFor(method, code)).toBe(expected);
+  });
+});
+
 describe("toApiError", () => {
   it("reads the response body", async () => {
     const response = new Response(
@@ -198,14 +314,92 @@ describe("toApiError", () => {
     ]);
   });
 
-  it("falls back when the body isn't JSON, such as a proxy's 502 page", async () => {
+  it("falls back when the body isn't JSON, such as a proxy's 500 page", async () => {
+    const error = await toApiError(
+      new Response("<html>Internal error</html>", { status: 500 }),
+    );
+
+    expect(error.status).toBe(500);
+    expect(error.message).toBe("Something went wrong. Please try again.");
+    expect(error.kind).toBeUndefined();
+  });
+
+  it("names a proxy's 504 page a timeout and its 502 page unavailable, over a caller's message, worded for its method", async () => {
+    const badGatewayPost = await toApiError(
+      new Response("<html>Bad gateway</html>", { status: 502 }),
+      "/api/v1/projects/",
+      { fallback: "Upload failed.", message: "Couldn't save", method: "POST" },
+    );
+    const badGatewayGet = await toApiError(
+      new Response("<html>Bad gateway</html>", { status: 502 }),
+      "/api/v1/projects/",
+      { message: "Couldn't load", method: "GET" },
+    );
+    const gatewayTimeout = await toApiError(
+      new Response("<html>Gateway timeout</html>", { status: 504 }),
+      "/api/v1/projects/",
+      { method: "GET" },
+    );
+
+    expect(badGatewayPost.status).toBe(502);
+    expect(badGatewayPost.kind).toBe("unavailable");
+    expect(badGatewayPost.message).toBe(MUTATION_UNAVAILABLE_MESSAGE);
+    expect(badGatewayGet.message).toBe(UNAVAILABLE_MESSAGE);
+    expect(gatewayTimeout.kind).toBe("timeout");
+    expect(gatewayTimeout.message).toBe(TIMEOUT_MESSAGE);
+  });
+
+  it("takes a 502 without a method for a mutation's: it may still have gone through", async () => {
     const error = await toApiError(
       new Response("<html>Bad gateway</html>", { status: 502 }),
     );
 
-    expect(error.status).toBe(502);
-    expect(error.message).toBe("Something went wrong. Please try again.");
-    expect(error.kind).toBeUndefined();
+    expect(error.message).toBe(MUTATION_UNAVAILABLE_MESSAGE);
+  });
+
+  it("takes a timeout without a method for a mutation's: it may still go through", async () => {
+    const error = await toApiError(
+      new Response("<html>Gateway timeout</html>", { status: 504 }),
+    );
+
+    expect(error.message).toBe(MUTATION_TIMEOUT_MESSAGE);
+  });
+
+  it("gives a timed-out upload the mutation message over a caller's own, so it isn't sent twice", async () => {
+    // nginx's real 504 page: the caller would show its general message.
+    const body = {
+      hasError: true,
+      statusCode: 504,
+      code: "gateway_timeout",
+      message: { general: ["The server took too long to answer."], fields: {} },
+      response: {},
+      requestId: RID,
+    };
+    const error = await toApiError(new Response("", { status: 504 }), "", {
+      data: body,
+      message: "The server took too long to answer.",
+      method: "POST",
+    });
+
+    expect(error.message).toBe(MUTATION_TIMEOUT_MESSAGE);
+    expect(error.kind).toBe("timeout");
+    expect(error.code).toBe("gateway_timeout");
+  });
+
+  it("tells a mutation the backend stopped at its deadline to try again", async () => {
+    const error = await toApiError(new Response("", { status: 503 }), "", {
+      data: {
+        hasError: true,
+        statusCode: 503,
+        code: "platform.deadline_exceeded",
+        message: { general: ["Busy."], fields: {} },
+        response: {},
+      },
+      method: "POST",
+    });
+
+    expect(error.kind).toBe("timeout");
+    expect(error.message).toBe(TIMEOUT_MESSAGE);
   });
 
   it("names a proxy's 413 page as an upload over the limit", async () => {

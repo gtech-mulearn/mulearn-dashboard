@@ -226,10 +226,11 @@ export async function updateProfileImage(
       response,
       endpoints.user.updateProfileImage,
       backendMessage
-        ? { data: rawData, message: backendMessage }
+        ? { data: rawData, message: backendMessage, method: "POST" }
         : {
             data: rawData,
             fallback: "An error occurred while updating profile image.",
+            method: "POST",
           },
     );
     error.status = response.status || 400;
@@ -298,6 +299,7 @@ export async function uploadCoverPic(cover: File): Promise<string | null> {
     throw await toApiError(response, endpoints.user.coverPic, {
       data: rawData,
       message,
+      method: "POST",
     });
   }
 
@@ -358,6 +360,7 @@ export async function getStates(countryId: string): Promise<LocationOption[]> {
     endpoints.location.states,
     { country: countryId },
     StatesResponseSchema,
+    { readsOnly: true },
   );
   return sortOptions(
     response.response.states.map((state) => ({
@@ -374,6 +377,7 @@ export async function getDistricts(stateId: string): Promise<LocationOption[]> {
     endpoints.location.districts,
     { state: stateId },
     DistrictsResponseSchema,
+    { readsOnly: true },
   );
   return sortOptions(
     response.response.districts.map((district) => ({
@@ -396,11 +400,13 @@ export async function getOrganizationsAndDepartments(
       endpoints.manageUsers.collegesByDistrict,
       { district: districtId },
       CollegesByDistrictResponseSchema,
+      { readsOnly: true },
     ),
     apiClient.post(
       endpoints.manageUsers.schoolsByDistrict,
       { district: districtId },
       SchoolsByDistrictResponseSchema,
+      { readsOnly: true },
     ),
   ]);
 

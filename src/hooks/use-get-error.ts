@@ -1,6 +1,12 @@
 import { toast } from "sonner";
 import { ApiError } from "@/api";
-import { extractDjangoMessage } from "@/api/errors";
+import {
+  extractDjangoMessage,
+  MUTATION_TIMEOUT_MESSAGE,
+  MUTATION_UNAVAILABLE_MESSAGE,
+  TIMEOUT_MESSAGE,
+  UNAVAILABLE_MESSAGE,
+} from "@/api/errors";
 
 export type ApiResponseErrorOptions = {
   fallback?: string;
@@ -128,6 +134,20 @@ const messageFor = (
   const { fallback = "An unexpected error occurred" } = options;
 
   if (error instanceof ApiError) {
+    // 0. A call cut off by the client or a gateway (issue 0022): the body, if any, is the gateway's.
+    //    A mutation's timeout says it may still go through (the API client sets that message).
+    if (error.kind === "timeout") {
+      return error.message === MUTATION_TIMEOUT_MESSAGE
+        ? MUTATION_TIMEOUT_MESSAGE
+        : TIMEOUT_MESSAGE;
+    }
+    // A gateway's 502 likewise: the server is unavailable, and a mutation may still have gone through.
+    if (error.kind === "unavailable" && error.status === 502) {
+      return error.message === MUTATION_UNAVAILABLE_MESSAGE
+        ? MUTATION_UNAVAILABLE_MESSAGE
+        : UNAVAILABLE_MESSAGE;
+    }
+
     // 1. Django-style message extraction
     const djangoMessage = extractDjangoMessage(error.data);
     if (djangoMessage) return djangoMessage;

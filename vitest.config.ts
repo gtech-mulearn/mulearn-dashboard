@@ -13,6 +13,8 @@ export default defineConfig({
     env: {
       NEXT_PUBLIC_DJANGO_API_URL: "http://localhost:8000",
       NEXT_PUBLIC_DISCORD_AUTH_URL: "http://localhost:3000",
+      // The client's time limits are tested on; src/api/client-timeouts-off.test.ts checks them off.
+      NEXT_PUBLIC_CLIENT_TIMEOUTS: "on",
     },
   },
   resolve: {

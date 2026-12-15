@@ -3,11 +3,11 @@
 import { format } from "date-fns";
 import { useState } from "react";
 import { SectionErrorBoundary } from "@/components/layout/section-error-boundary";
-import { WeeklyKarmaCard } from "@/features/campus/components";
+import { WeeklyKarmaCard } from "@/features/campus";
 import {
   useCampusLeaderboard,
   useCampusOverview,
-} from "@/features/campus-manage/hooks";
+} from "@/features/campus-manage";
 import { useCampusHomeSummary, useDashboardCalendar } from "../hooks";
 import { flattenDashboardCalendar } from "../utils";
 import { CampusStatCards } from "./campus/campus-stat-cards";

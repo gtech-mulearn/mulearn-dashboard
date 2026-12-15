@@ -18,7 +18,13 @@ vi.mock("./refresh.server", () => ({
   refreshAccessTokenServer: (token: string) => refreshAccessTokenServer(token),
 }));
 
-const { serverApiClient } = await import("./server");
+const { publicServerClient, serverApiClient } = await import("./server");
+const {
+  MUTATION_TIMEOUT_MESSAGE,
+  MUTATION_UNAVAILABLE_MESSAGE,
+  TIMEOUT_MESSAGE,
+  UNAVAILABLE_MESSAGE,
+} = await import("./errors");
 
 const NOW = new Date("2026-11-29T10:00:00.000Z");
 
@@ -186,5 +192,120 @@ describe("serverApiClient — refresh after a 401", () => {
       kind: "rate_limited",
       retryAfter: 7,
     });
+  });
+});
+
+describe("serverApiClient — gateway errors", () => {
+  // nginx's own pages, as backend issue 0033 makes them.
+  const gateway = (status: 502 | 504) =>
+    json(status, {
+      hasError: true,
+      statusCode: status,
+      code: status === 504 ? "gateway_timeout" : "bad_gateway",
+      message: { general: ["The server took too long to respond."] },
+    });
+
+  it.each([
+    ["get", 504, "timeout", TIMEOUT_MESSAGE],
+    ["post", 504, "timeout", MUTATION_TIMEOUT_MESSAGE],
+    ["delete", 504, "timeout", MUTATION_TIMEOUT_MESSAGE],
+    ["get", 502, "unavailable", UNAVAILABLE_MESSAGE],
+    ["patch", 502, "unavailable", MUTATION_UNAVAILABLE_MESSAGE],
+  ] as const)("a %s answered %i says what the method means", async (method, status, kind, message) => {
+    fetchMock.mockResolvedValueOnce(gateway(status));
+    const call =
+      method === "get" || method === "delete"
+        ? serverApiClient[method]("/api/v1/thing/")
+        : serverApiClient[method]("/api/v1/thing/", {});
+    await expect(call).rejects.toMatchObject({ status, kind, message });
+  });
+
+  it("words the retried request's 504 by its method too", async () => {
+    fetchMock
+      .mockResolvedValueOnce(json(401, {}))
+      .mockResolvedValueOnce(gateway(504));
+    refreshAccessTokenServer.mockResolvedValue({
+      status: "ok",
+      accessToken: "fresh-access",
+    });
+    await expect(
+      serverApiClient.put("/api/v1/thing/", {}),
+    ).rejects.toMatchObject({ status: 504, message: MUTATION_TIMEOUT_MESSAGE });
+  });
+
+  it("keeps the backend's own message on any other error", async () => {
+    fetchMock.mockResolvedValueOnce(
+      json(400, {
+        hasError: true,
+        statusCode: 400,
+        message: { general: ["Title is required"] },
+      }),
+    );
+    await expect(
+      serverApiClient.post("/api/v1/thing/", {}),
+    ).rejects.toMatchObject({ status: 400, message: "Title is required" });
+  });
+});
+
+describe("serverApiClient — the options can't change the session or the method", () => {
+  it("sends the session even when the options say otherwise", async () => {
+    fetchMock.mockResolvedValueOnce(json(200, { response: {} }));
+    await serverApiClient.get("/api/v1/thing/", undefined, {
+      authenticated: false,
+      method: "DELETE",
+    } as never);
+    const sent = fetchMock.mock.calls[0][1] as RequestInit;
+    expect(new Headers(sent.headers).get("Authorization")).toBe(
+      "Bearer stale-access",
+    );
+    expect(sent.method).toBe("GET");
+  });
+
+  it("keeps the session when the options' headers try to replace it", async () => {
+    fetchMock.mockResolvedValueOnce(json(200, { response: {} }));
+    await serverApiClient.get("/api/v1/thing/", undefined, {
+      headers: { authorization: "Bearer from-options" },
+    });
+    const sent = fetchMock.mock.calls[0][1] as RequestInit;
+    expect(new Headers(sent.headers).get("Authorization")).toBe(
+      "Bearer stale-access",
+    );
+  });
+
+  it("publicServerClient never sends the session, whatever the options say", async () => {
+    fetchMock.mockResolvedValueOnce(json(200, { response: {} }));
+    await publicServerClient.post("/api/v1/auth/logout/", {}, undefined, {
+      authenticated: true,
+      method: "GET",
+      headers: { Authorization: "Bearer from-options" },
+    } as never);
+    const sent = fetchMock.mock.calls[0][1] as RequestInit;
+    expect(new Headers(sent.headers).has("Authorization")).toBe(false);
+    expect(sent.method).toBe("POST");
+  });
+});
+
+describe("server gateways — a path that would reach another endpoint", () => {
+  it.each([
+    "/api/v1/x/../admin/",
+    "/api/v1/x/%2F/",
+    "//evil.example/x/",
+  ])("refuses %s before sending anything", async (path) => {
+    for (const client of [serverApiClient, publicServerClient]) {
+      const error = await client.get(path).catch((e: unknown) => e);
+      expect((error as { kind?: string }).kind).toBe("unsafe_path");
+    }
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+});
+
+describe("the module's exports", () => {
+  it("are the gateways scripts/check-public-calls.ts knows", async () => {
+    // A new export that sends a request without the session must be in
+    // scripts/check-public-calls.ts's CLIENTS before it is added here (issue 0033).
+    expect(Object.keys(await import("./server")).sort()).toEqual([
+      "publicServerClient",
+      "serverApiClient",
+    ]);
   });
 });

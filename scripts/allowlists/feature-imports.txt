@@ -2,29 +2,7 @@
 # A new finding fails CI, and so does a listed one that no longer exists.
 # Format: <target feature> | <importing file> | <import as written>, or <feature> | missing-index; sorted.
 # After a fix, remove its line with: bun scripts/check-feature-imports.ts --update
-campus | src/features/home/components/enabler-home.tsx | @/features/campus/components
-campus-manage | src/features/home/components/campus/top-students-card.tsx | @/features/campus-manage/types
-campus-manage | src/features/home/components/enabler-home.tsx | @/features/campus-manage/hooks
-channels | src/app/(dashboard)/dashboard/management/channels/page.tsx | @/features/channels/components/channel-page
-company-tasks | src/app/(dashboard)/dashboard/company/tasks/page.tsx | @/features/company-tasks/components/tasks-page
-events | src/features/home/components/events-slider-card.tsx | @/features/events/hooks
-leaderboard | src/features/home/hooks/use-home.ts | @/features/leaderboard/api/leaderboard.api
-learning-circle | src/features/home/components/learning-circles-card.tsx | @/features/learning-circle/schemas/circle.schema
-manage-locations | src/features/search/components/CampusesSearchClient.tsx | @/features/manage-locations/hooks
-manage-roles | src/app/(dashboard)/dashboard/management/manage-roles/page.tsx | @/features/manage-roles/components/roles-table
-manage-users | src/app/(dashboard)/dashboard/management/manage-users/page.tsx | @/features/manage-users/components/manage-user-page
-manage-users | src/features/profile/components/edit-profile-modal.tsx | @/features/manage-users/components
-mujourney | src/app/(dashboard)/dashboard/mujourney/[muid]/mujourney-client.tsx | @/features/mujourney/hooks
-mujourney | src/app/(dashboard)/dashboard/mujourney/[muid]/mujourney-client.tsx | @/features/mujourney/schemas
-mujourney | src/app/(dashboard)/dashboard/profile/profile-client.tsx | @/features/mujourney/hooks/query-keys
 mujourney | src/components/dashboard/app-topbar.tsx | @/features/mujourney/components/GameProgressBar
 notification | src/components/dashboard/app-topbar.tsx | @/features/notification
-onboarding | src/features/auth/components/register-role-details.tsx | @/features/onboarding/hooks
-onboarding | src/features/auth/components/register-role-details.tsx | @/features/onboarding/schemas
-onboarding | src/features/mentor/opportunities/components/opportunity-form-dialog.tsx | @/features/onboarding/hooks
-organizations | src/features/search/components/CampusesSearchClient.tsx | @/features/organizations/hooks
-search | src/features/interest-groups/components/interest-groups-grid.tsx | @/features/search/components/SearchInput
-search | src/features/manage-ig/components/ig-grid.tsx | @/features/search/components/SearchInput
 tour | src/components/dashboard/app-sidebar.tsx | @/features/tour
 tour | src/components/dashboard/dashboard-overlays.tsx | @/features/tour
-url-shortener | src/app/(dashboard)/dashboard/url-shortener/page.tsx | @/features/url-shortener/components/url-shortener-view

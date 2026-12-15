@@ -1,4 +1,4 @@
-import { ApiError, apiClient } from "@/api/client";
+import { ApiError, apiClient, LONG_CALL_TIMEOUT_MS } from "@/api/client";
 import { endpoints } from "@/api/endpoints";
 import {
   ApiResponseSchema,
@@ -136,7 +136,7 @@ export async function exportVouchersCsv(): Promise<Blob> {
   return apiClient.get<Blob>(
     endpoints.admin.karmaVoucher.exportCSV,
     undefined,
-    { responseType: "blob" },
+    { responseType: "blob", timeoutMs: LONG_CALL_TIMEOUT_MS },
   );
 }
 
@@ -145,5 +145,6 @@ export async function exportVouchersCsv(): Promise<Blob> {
 export async function downloadTemplate(): Promise<Blob> {
   return apiClient.get<Blob>(endpoints.admin.karmaVoucher.template, undefined, {
     responseType: "blob",
+    timeoutMs: LONG_CALL_TIMEOUT_MS,
   });
 }

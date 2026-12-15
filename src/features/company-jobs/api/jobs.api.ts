@@ -1,5 +1,5 @@
 import type { z } from "zod";
-import { apiClient, publicApiClient } from "@/api/client";
+import { apiClient, LONG_CALL_TIMEOUT_MS, publicApiClient } from "@/api/client";
 import { endpoints } from "@/api/endpoints";
 import { ApiError } from "@/api/errors";
 import { fetchCompanyOnboardingStatus } from "@/features/auth";
@@ -926,7 +926,7 @@ export async function downloadTalentPoolInsightsCSV(params?: {
   const blob = (await apiClient.get(
     `${endpoints.company.talentPoolInsights}?${query.toString()}`,
     undefined,
-    { responseType: "blob" },
+    { responseType: "blob", timeoutMs: LONG_CALL_TIMEOUT_MS },
   )) as unknown as Blob;
 
   const url = window.URL.createObjectURL(blob);
@@ -979,9 +979,11 @@ export async function fetchCompanyFeedbackList(
 }
 
 export async function fetchCompanyImpactReport(): Promise<ImpactReport> {
+  // A report aggregated on request: allowed the long-call limit (issue 0022).
   const res = await apiClient.get(
     endpoints.company.impactReport,
     ImpactReportResponseSchema,
+    { timeoutMs: LONG_CALL_TIMEOUT_MS },
   );
   return res.response;
 }

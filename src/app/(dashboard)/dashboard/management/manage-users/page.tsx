@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import ManageUsers from "@/features/manage-users/components/manage-user-page";
+import { ManageUsers } from "@/features/manage-users";
 import { ADMIN_ROLES } from "@/lib/auth/roles";
 import { requireRole } from "@/lib/auth/server";
 

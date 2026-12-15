@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { isForbidden, queryRetry } from "@/api/query-retry";
 import { getMentorOverview } from "../api/mentor.api";
 import type { MentorOverview } from "../types";
 import { mentorKeys } from "./query-keys";
@@ -11,16 +12,7 @@ export function useMentorOverview(enabled = true) {
       return response as MentorOverview;
     },
     enabled,
-    retry: (failureCount, error: unknown) => {
-      if (
-        error instanceof Error &&
-        "status" in error &&
-        (error as { status: number }).status === 403
-      ) {
-        return false;
-      }
-      return failureCount < 3;
-    },
+    retry: queryRetry(3, isForbidden),
     // Useful because it contains stats that might change, but maybe not constantly
     staleTime: 1000 * 60 * 5,
   });

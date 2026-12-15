@@ -17,7 +17,7 @@ For each feature, in order:
 1. **Give it an `index.ts`** if it has none, exporting what other code uses.
 2. **Route every outside import through `index.ts`.** Move shared parts down to `src/components`, `src/lib` or `src/hooks` where they belong to no feature. Remove the feature's entries from the feature-import allowlist.
 3. **Use its query-key factory everywhere** (`hooks/query-keys.ts`; add one if the feature has none), and replace its inline keys. Remove its entries from the inline-key list.
-4. **Move its endpoint paths** from `src/api/endpoints.ts` into the feature's `api/paths.ts`, keeping in `src/api/endpoints.ts` the paths other features also use.
+4. **Move its endpoint paths** from `src/api/endpoints.ts` into the feature's `api/paths.ts`, wrapped in `definePaths` from `@/api/paths`, keeping in `src/api/endpoints.ts` the paths other features also use.
 5. **Add contract tests** for its main responses.
 
 Steps 1–2 come first for every feature. Step 3 starts with the features that have the most inline keys (`manage-locations` and `manage-ig`, 4 files each). Step 4 is piloted on `events`, then `tasks` and learning circles. After that, each feature finishes the steps when it is next changed.

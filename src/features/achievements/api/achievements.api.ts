@@ -1,4 +1,4 @@
-import { apiClient } from "@/api/client";
+import { apiClient, LONG_CALL_TIMEOUT_MS } from "@/api/client";
 import { endpoints } from "@/api/endpoints";
 import type {
   Achievement,
@@ -237,7 +237,7 @@ export async function downloadBulkTemplate(): Promise<Blob> {
   return apiClient.get<Blob>(
     endpoints.achievements.bulkIssueTemplate,
     undefined,
-    { responseType: "blob" },
+    { responseType: "blob", timeoutMs: LONG_CALL_TIMEOUT_MS },
   );
 }
 

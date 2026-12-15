@@ -11,6 +11,7 @@ export {
   updateCompanyTask,
   updateTaskType,
 } from "./api/tasks.api";
+export { CompanyTasksPage } from "./components/tasks-page";
 export {
   COMPANY_TASKS_KEYS,
   useCompanyTaskDetail,

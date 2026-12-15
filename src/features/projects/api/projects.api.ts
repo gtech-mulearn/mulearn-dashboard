@@ -124,6 +124,7 @@ async function postMultipart(
       data: raw,
       fallback:
         "Something went wrong while saving the project. Please try again.",
+      method,
     });
   }
   return ProjectDetailResponseSchema.parse(raw).response.Project;

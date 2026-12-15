@@ -1,18 +1,11 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
+import { isForbidden, queryRetry } from "@/api/query-retry";
 import { fetchTaskLevels } from "../api/task-levels.api";
 import { taskLevelKeys } from "./query-keys";
 
-const no403Retry = (failureCount: number, error: unknown) => {
-  if (
-    error instanceof Error &&
-    "status" in error &&
-    (error as { status: number }).status === 403
-  )
-    return false;
-  return failureCount < 2;
-};
+const no403Retry = queryRetry(2, isForbidden);
 
 export function useTaskLevels() {
   return useQuery({

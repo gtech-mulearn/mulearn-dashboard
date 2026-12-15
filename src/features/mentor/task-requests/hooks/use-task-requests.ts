@@ -2,6 +2,7 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
+import { isForbidden, queryRetry } from "@/api/query-retry";
 import { getApiResponseError } from "@/hooks/use-get-error";
 import {
   createTaskRequest,
@@ -22,10 +23,7 @@ const taskRequestKeys = {
   detail: (id: string) => [...taskRequestKeys.all, "detail", id] as const,
 };
 
-const no403Retry = (failureCount: number, error: unknown) => {
-  if ((error as { status?: number })?.status === 403) return false;
-  return failureCount < 2;
-};
+const no403Retry = queryRetry(2, isForbidden);
 
 interface UseTaskRequestsParams {
   status?: string;

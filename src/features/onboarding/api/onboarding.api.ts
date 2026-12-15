@@ -156,6 +156,7 @@ export function fetchStates(countryId: string) {
     endpoints.location.states,
     { country: countryId },
     StatesResponseSchema,
+    { readsOnly: true },
   );
 }
 
@@ -168,6 +169,7 @@ export function fetchDistricts(stateId: string) {
     endpoints.location.districts,
     { state: stateId },
     DistrictsResponseSchema,
+    { readsOnly: true },
   );
 }
 

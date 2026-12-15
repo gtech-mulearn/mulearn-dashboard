@@ -181,6 +181,7 @@ export async function fetchStates(countryId: string): Promise<UiOption[]> {
     endpoints.location.states,
     { country: countryId },
     StatesResponseSchema,
+    { readsOnly: true },
   );
 
   return sortOptions(
@@ -198,6 +199,7 @@ export async function fetchDistricts(stateId: string): Promise<UiOption[]> {
     endpoints.location.districts,
     { state: stateId },
     DistrictsResponseSchema,
+    { readsOnly: true },
   );
 
   return sortOptions(
@@ -217,11 +219,13 @@ export async function fetchCollegesAndDepartments(districtId: string): Promise<{
       endpoints.manageUsers.collegesByDistrict,
       { district: districtId || "" },
       CollegesByDistrictResponseSchema,
+      { readsOnly: true },
     ),
     apiClient.post(
       endpoints.manageUsers.schoolsByDistrict,
       { district: districtId || "" },
       SchoolsByDistrictResponseSchema,
+      { readsOnly: true },
     ),
   ]);
 

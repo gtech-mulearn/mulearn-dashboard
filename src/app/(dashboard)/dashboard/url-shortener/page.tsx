@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import UrlShortenerView from "@/features/url-shortener/components/url-shortener-view";
+import { UrlShortenerView } from "@/features/url-shortener";
 
 export const metadata: Metadata = {
   title: "URL Shortener",

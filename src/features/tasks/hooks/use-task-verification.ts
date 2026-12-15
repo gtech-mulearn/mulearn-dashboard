@@ -2,6 +2,7 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
+import { isForbidden, queryRetry } from "@/api/query-retry";
 import { getApiResponseError } from "@/hooks/use-get-error";
 import { fetchPendingTasks, reviewTask } from "../api/task-verification.api";
 import type {
@@ -31,15 +32,7 @@ export function usePendingTasks(params: UsePendingTasksParams = {}) {
   const query = useQuery({
     queryKey: taskVerificationKeys.list(params as Record<string, unknown>),
     queryFn: () => fetchPendingTasks(params),
-    retry: (failureCount, error) => {
-      if (
-        error instanceof Error &&
-        "status" in error &&
-        (error as { status: number }).status === 403
-      )
-        return false;
-      return failureCount < 2;
-    },
+    retry: queryRetry(2, isForbidden),
     staleTime: 2 * 60 * 1000,
   });
 

@@ -3,11 +3,12 @@
 import { ChevronDown, Search, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Checkbox } from "@/components/ui/checkbox";
-import type { UiOption } from "../schemas";
+/** One choice: the text shown, and the value it stands for. */
+export type MultiSelectDropdownOption = { label: string; value: string };
 
 interface MultiSelectDropdownProps {
   label?: string;
-  options: UiOption[];
+  options: MultiSelectDropdownOption[];
   selectedValues: string[];
   onToggle: (value: string, checked: boolean) => void;
 }

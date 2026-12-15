@@ -3,6 +3,7 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { isValid, parseISO } from "date-fns";
 import { toast } from "sonner";
+import { isForbidden, queryRetry } from "@/api/query-retry";
 import { getApiResponseError } from "@/hooks/use-get-error";
 import type { CampusSessionListParams } from "../api/campus.api";
 import {
@@ -55,15 +56,7 @@ export const campusMentorKeys = {
 };
 
 // ─── Retry helper: skip retrying on 403 ──────────────────────────────────────
-const no403Retry = (failureCount: number, error: unknown) => {
-  if (
-    error instanceof Error &&
-    "status" in error &&
-    (error as { status: number }).status === 403
-  )
-    return false;
-  return failureCount < 2;
-};
+const no403Retry = queryRetry(2, isForbidden);
 
 // ─── #3 GET sessions/list/ ────────────────────────────────────────────────────
 export function useCampusSessions(params: CampusSessionListParams = {}) {

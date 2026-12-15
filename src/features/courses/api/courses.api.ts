@@ -16,10 +16,12 @@ import {
 
 export const fetchWadhwaniToken =
   async (): Promise<IntegrationTokenResponse> => {
+    // Fetches a sign-in token: asking again only gets another one.
     return apiClient.post(
       endpoints.integrations.wadhwani.token,
       {},
       IntegrationTokenSchema,
+      { readsOnly: true },
     );
   };
 
@@ -28,6 +30,7 @@ export const fetchWadhwaniCourses = async (token: string) => {
     endpoints.integrations.wadhwani.courses,
     { "Client-Auth-Token": token },
     WadhwaniCoursesResponseSchema,
+    { readsOnly: true },
   );
 };
 
@@ -60,6 +63,7 @@ export const fetchOpenGradToken =
       endpoints.integrations.openGrad.token,
       {},
       IntegrationTokenSchema,
+      { readsOnly: true },
     );
   };
 
@@ -68,6 +72,7 @@ export const fetchOpenGradCourses = async (token: string) => {
     endpoints.integrations.openGrad.courses,
     { token },
     OpenGradCoursesResponseSchema,
+    { readsOnly: true },
   );
 };
 

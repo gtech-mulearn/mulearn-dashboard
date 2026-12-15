@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import ChannelsPage from "@/features/channels/components/channel-page";
+import { ChannelsPage } from "@/features/channels";
 import { MANAGEMENT_ROLES } from "@/lib/auth/roles";
 import { requireRole } from "@/lib/auth/server";
 

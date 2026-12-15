@@ -8,7 +8,9 @@
  * No hardcoded URLs anywhere else.
  */
 
-export const endpoints = {
+import { definePaths } from "./paths";
+
+export const endpoints = definePaths({
   // ============================================
   // Auth Endpoints
   // ============================================
@@ -1659,7 +1661,7 @@ export const endpoints = {
     adminDeleteInteraction: (id: string, userId: string) =>
       `/api/v1/dashboard/problem-statements/admin/${id}/interactions/${userId}/`,
   },
-} as const;
+} as const);
 
 // Type for type-safe endpoint access
 export type Endpoints = typeof endpoints;

@@ -7,13 +7,15 @@ import { MAX_REQUEST_BODY_MB } from "../lib/constants/upload";
 
 /**
  * What kind of failure an ApiError is, when the client can say more than its status. Shared by
- * issues 0022 (`timeout`), 0042 (`unavailable`) and 0043 (`upload_too_large`, `rate_limited`).
+ * issues 0022 (`timeout`), 0042 (`unavailable`), 0043 (`upload_too_large`, `rate_limited`) and
+ * 0033 (`unsafe_path`: a path the gateways refuse to send, src/api/request-path.ts).
  */
 export type ApiErrorKind =
   | "timeout"
   | "unavailable"
   | "upload_too_large"
-  | "rate_limited";
+  | "rate_limited"
+  | "unsafe_path";
 
 /** What the backend's envelope adds to an error (backend issue 0019). All optional. */
 export interface ApiErrorDetails {
@@ -35,12 +37,103 @@ export interface ApiErrorDetails {
 
 export const DEFAULT_ERROR_MESSAGE = "Something went wrong. Please try again.";
 
+/** The message for a request the gateways refuse to send (`kind: "unsafe_path"`): a retry can't help. */
+export const UNSAFE_PATH_MESSAGE =
+  "This request can't be sent: the address it was built from isn't valid.";
+
 /** The message for a request body over the backend's limit, refused here or by nginx (413). */
 export const UPLOAD_TOO_LARGE_MESSAGE = `This upload is too large (${MAX_REQUEST_BODY_MB} MB maximum)`;
 
 /**
- * The wait for a 429 whose `Retry-After` can't be read. The browser sees the header only once
- * the backend exposes it to CORS, which it doesn't yet (no CORS_EXPOSE_HEADERS).
+ * The message for a call that took too long: cut off by the client's own limit (src/api/client.ts),
+ * or answered by the gateway with a 504 (issue 0022).
+ */
+export const TIMEOUT_MESSAGE = "This is taking too long. Please try again.";
+
+/**
+ * The message for a POST, PUT, PATCH or DELETE that took too long. Nothing stops the backend's
+ * request when the client gives up, so the change may still be made: trying again blindly could
+ * make it twice.
+ */
+export const MUTATION_TIMEOUT_MESSAGE =
+  "This is taking longer than expected. It may still go through: check before trying again.";
+
+/**
+ * The message for a 502: nginx couldn't reach the app, or the app dropped the connection, during a
+ * restart or when a worker died. It comes at once, so a query retries it as often as any other error.
+ * nginx's own page says the same (code `bad_gateway`, backend issue 0033).
+ */
+export const UNAVAILABLE_MESSAGE =
+  "The server is unavailable. Try again in a moment.";
+
+/**
+ * The message for a 502 to a POST, PUT, PATCH or DELETE: a worker that died part-way through may
+ * already have made the change.
+ */
+export const MUTATION_UNAVAILABLE_MESSAGE =
+  "The server stopped answering. It may still have gone through: check before trying again.";
+
+/**
+ * The gateway status handled as a timeout (issue 0022): nginx answers 504 when the app doesn't answer
+ * in time (10 s on `/api/`, 30 s on admin paths, backend ADR-006). Each try can take that long, so a
+ * query retries it once. nginx's own page carries the envelope, code `gateway_timeout`.
+ */
+const GATEWAY_TIMEOUT_STATUS = 504;
+
+/** The gateway status handled as `unavailable`: see UNAVAILABLE_MESSAGE. */
+const BAD_GATEWAY_STATUS = 502;
+
+/**
+ * The backend's code for a request it stopped at its deadline, a second before nginx would answer 504
+ * (its 503 from building_blocks/request_deadline.py, issue 0033). It is a timeout like the gateway's,
+ * and a query retries it once, not three times. Nothing was changed: the backend refuses a request of
+ * any method that waited past its deadline before it ran, and stops a running one only when it is a
+ * GET or HEAD that changed nothing (or a sign-in, which is safe to repeat). So even a mutation that
+ * gets it can be tried again.
+ */
+const DEADLINE_EXCEEDED_CODE = "platform.deadline_exceeded";
+
+/**
+ * The message for a timeout of a call made with `method`. A GET or HEAD, and any call the backend
+ * stopped at its deadline (`code`), can be tried again. Anything else may still go through, so an
+ * unknown method gets that message too: it is the safe one.
+ */
+export function timeoutMessageFor(
+  method: string | undefined,
+  code?: string,
+): string {
+  return isRead(method) || code === DEADLINE_EXCEEDED_CODE
+    ? TIMEOUT_MESSAGE
+    : MUTATION_TIMEOUT_MESSAGE;
+}
+
+/** The message for a 502 to a call made with `method`; an unknown method gets the careful one. */
+export function unavailableMessageFor(method: string | undefined): string {
+  return isRead(method) ? UNAVAILABLE_MESSAGE : MUTATION_UNAVAILABLE_MESSAGE;
+}
+
+/**
+ * The message a timeout or a 502 gets for a call made with `method`, whatever its body or a caller
+ * says; undefined for any other error.
+ */
+export function gatewayMessageFor(
+  error: ApiError,
+  method: string | undefined,
+): string | undefined {
+  if (error.kind === "timeout") return timeoutMessageFor(method, error.code);
+  if (error.kind === "unavailable" && error.status === BAD_GATEWAY_STATUS)
+    return unavailableMessageFor(method);
+  return undefined;
+}
+
+function isRead(method: string | undefined): boolean {
+  const verb = method?.toUpperCase();
+  return verb === "GET" || verb === "HEAD";
+}
+
+/**
+ * The wait for a 429 whose `Retry-After` can't be read. The browser sees the header only when the
+ * backend exposes it to CORS (its CORS_EXPOSE_HEADERS).
  */
 export const DEFAULT_RETRY_AFTER_SECONDS = 30;
 
@@ -150,6 +243,11 @@ function flattenFields(
  * A 413 gets `kind: "upload_too_large"`, and a 429 `kind: "rate_limited"` with `retryAfter` read
  * from the response's `headers` (issue 0043). Without a message of their own and without a
  * `fallback`, they say so instead of the generic message.
+ *
+ * A 504 gets `kind: "timeout"` and TIMEOUT_MESSAGE, whatever its body says (issue 0022), and so does
+ * the backend's own deadline stop (code `platform.deadline_exceeded`). A 502 gets `kind: "unavailable"`
+ * and UNAVAILABLE_MESSAGE. The envelope's `code` and `requestId` are still read: `kind` is the
+ * client's view, `code` the backend's.
  */
 export function parseApiError(
   status: number,
@@ -158,12 +256,18 @@ export function parseApiError(
   fallback?: string,
   headers?: Headers,
 ): ApiError {
+  const envelope = isRecord(data) ? data : null;
   const kind: ApiErrorKind | undefined =
-    status === 413
-      ? "upload_too_large"
-      : status === 429
-        ? "rate_limited"
-        : undefined;
+    status === GATEWAY_TIMEOUT_STATUS ||
+    envelope?.code === DEADLINE_EXCEEDED_CODE
+      ? "timeout"
+      : status === BAD_GATEWAY_STATUS
+        ? "unavailable"
+        : status === 413
+          ? "upload_too_large"
+          : status === 429
+            ? "rate_limited"
+            : undefined;
   const retryAfter =
     kind === "rate_limited"
       ? parseRetryAfter(headers?.get("Retry-After"))
@@ -177,7 +281,6 @@ export function parseApiError(
       : retryAfter !== undefined
         ? rateLimitedMessage(retryAfter)
         : (fallback ?? DEFAULT_ERROR_MESSAGE);
-  const envelope = isRecord(data) ? data : null;
   const message =
     envelope && isRecord(envelope.message) ? envelope.message : null;
   const { fieldErrors, nonField } =
@@ -185,8 +288,18 @@ export function parseApiError(
       ? flattenFields(message.fields)
       : { fieldErrors: {}, nonField: [] as string[] };
   const firstField = Object.values(fieldErrors)[0]?.[0];
+  // A gateway's 504 says only that it gave up; the user needs to know it took too long. The
+  // backend's deadline stop gets the same words, so every timeout reads alike. A 502 page (nginx's,
+  // or a load balancer's HTML) says the server is unavailable.
   const text =
-    extractDjangoMessage(data) ?? nonField[0] ?? firstField ?? lastResort;
+    kind === "timeout"
+      ? TIMEOUT_MESSAGE
+      : kind === "unavailable"
+        ? UNAVAILABLE_MESSAGE
+        : (extractDjangoMessage(data) ??
+          nonField[0] ??
+          firstField ??
+          lastResort);
   return new ApiError(status, text, data, {
     code: typeof envelope?.code === "string" ? envelope.code : undefined,
     requestId:
@@ -205,12 +318,20 @@ export function parseApiError(
 
 /**
  * The ApiError for a failed `authedFetch` response. Reads the body, unless the caller already
- * did and passes it as `data`. A caller with its own wording passes `message`, which wins.
+ * did and passes it as `data`. A caller with its own wording passes `message`, which wins, except
+ * over a timeout's: a timed-out mutation must say it may still go through (timeoutMessageFor), so
+ * the user doesn't send it twice. `method` is the call's; without it a timeout is taken for a
+ * mutation's.
  */
 export async function toApiError(
   response: Response,
   endpoint?: string,
-  options: { data?: unknown; message?: string; fallback?: string } = {},
+  options: {
+    data?: unknown;
+    message?: string;
+    fallback?: string;
+    method?: string;
+  } = {},
 ): Promise<ApiError> {
   const data =
     "data" in options ? options.data : await response.json().catch(() => null);
@@ -221,7 +342,12 @@ export async function toApiError(
     options.fallback,
     response.headers,
   );
-  if (options.message !== undefined) error.message = options.message;
+  const gateway = gatewayMessageFor(error, options.method);
+  if (gateway !== undefined) {
+    error.message = gateway;
+  } else if (options.message !== undefined) {
+    error.message = options.message;
+  }
   return error;
 }
 

@@ -12,7 +12,7 @@ export {
   searchLocations,
   updateManageUser,
 } from "./api";
-export { LocationSearchDropdown, MultiSelectDropdown } from "./components";
+export { LocationSearchDropdown, ManageUsers } from "./components";
 export {
   getManageUserDetailQueryOptions,
   getManageUsersListQueryOptions,

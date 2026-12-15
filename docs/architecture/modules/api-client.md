@@ -12,7 +12,7 @@ Every backend module, through [the backend contract](../06-backend-contract.md).
 
 ## Feature folders and routes
 
-- Code: `src/api/` (`client.ts`, `endpoints.ts`, `errors.ts`, `refresh.client.ts`, `refresh.server.ts`, `server.ts`).
+- Code: `src/api/` (`client.ts`, `endpoints.ts`, `errors.ts`, `headers.ts`, `paths.ts`, `refresh.client.ts`, `refresh.server.ts`, `request-path.ts`, `server.ts`).
 
 ## Page access
 

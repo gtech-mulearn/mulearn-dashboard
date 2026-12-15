@@ -32,7 +32,7 @@ vi.mock("../hooks", () => ({
     isFetchingNextPage: false,
   }),
 }));
-vi.mock("@/features/organizations/hooks", () => ({
+vi.mock("@/features/organizations", () => ({
   useCountriesDropdown: (enabled: boolean) => {
     mocks.enabled.countries.push(enabled);
     return { data: [] };
@@ -40,7 +40,7 @@ vi.mock("@/features/organizations/hooks", () => ({
   useStatesDropdown: () => ({ data: [] }),
   useAffiliations: () => ({ data: [] }),
 }));
-vi.mock("@/features/manage-locations/hooks", () => ({
+vi.mock("@/features/manage-locations", () => ({
   useZoneDropdown: (enabled: boolean) => {
     mocks.enabled.zones.push(enabled);
     return { data: [] };

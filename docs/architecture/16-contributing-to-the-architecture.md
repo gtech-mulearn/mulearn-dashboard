@@ -32,7 +32,7 @@ Never use production credentials for local work.
 
 ### Call a new endpoint
 
-1. Add its path to the feature's `api/paths.ts` (or `src/api/endpoints.ts` until the feature has one).
+1. Add its path to the feature's `api/paths.ts` (or `src/api/endpoints.ts` until the feature has one). A new `api/paths.ts` wraps its object in `definePaths` from `@/api/paths`, which freezes it; the anonymous-call check follows no other path object.
 2. Write a zod schema for the response in the feature's `schemas/`. Make fields the backend may not send yet `.optional()`.
 3. Add a function in `api/` that calls it through `apiClient` (or `publicApiClient` if it needs no session) and parses the response.
 4. Wrap it in a hook in `hooks/`, keyed with the feature's factory.
