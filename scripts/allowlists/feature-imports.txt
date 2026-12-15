@@ -2,7 +2,6 @@
 # A new finding fails CI, and so does a listed one that no longer exists.
 # Format: <target feature> | <importing file> | <import as written>, or <feature> | missing-index; sorted.
 # After a fix, remove its line with: bun scripts/check-feature-imports.ts --update
-learning-circle | src/features/home/components/learning-circles-card.tsx | @/features/learning-circle/schemas/circle.schema
 manage-locations | src/features/search/components/CampusesSearchClient.tsx | @/features/manage-locations/hooks
 manage-roles | src/app/(dashboard)/dashboard/management/manage-roles/page.tsx | @/features/manage-roles/components/roles-table
 manage-users | src/app/(dashboard)/dashboard/management/manage-users/page.tsx | @/features/manage-users/components/manage-user-page

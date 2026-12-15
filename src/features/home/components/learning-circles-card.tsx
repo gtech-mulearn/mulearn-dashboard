@@ -4,8 +4,8 @@ import { ArrowRight, Plus, Users, Users2 } from "lucide-react";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
+import type { LearningCircle } from "@/features/learning-circle";
 import { useCircles } from "@/features/learning-circle";
-import type { LearningCircle } from "@/features/learning-circle/schemas/circle.schema";
 
 // TODO: per-circle accent colors are a meaningful categorical palette — leave as-is
 const ACCENT_VARS = [
