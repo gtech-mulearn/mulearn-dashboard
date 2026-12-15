@@ -9,14 +9,6 @@ src/features/company-jobs/hooks/use-job-mutations.ts | 6
 src/features/company-jobs/hooks/use-lead-targets.ts | 1
 src/features/events/components/manage-event-detail-view.tsx | 1
 src/features/events/hooks/events.hooks.ts | 1
-src/features/manage-ig/components/ig-form-dialog.tsx | 2
-src/features/manage-ig/hooks/use-edit-interest-group.ts | 1
-src/features/manage-ig/hooks/use-ig-requests.ts | 3
-src/features/manage-ig/hooks/use-manage-ig.ts | 11
-src/features/manage-locations/hooks/use-countries.ts | 8
-src/features/manage-locations/hooks/use-district.ts | 4
-src/features/manage-locations/hooks/use-states.ts | 8
-src/features/manage-locations/hooks/use-zone.ts | 8
 src/features/manage-users/hooks/use-manage-users.ts | 3
 src/features/mentor/admin/components/assign-mentors-dialog.tsx | 1
 src/features/mentor/admin/hooks/use-mentor-verify.ts | 1

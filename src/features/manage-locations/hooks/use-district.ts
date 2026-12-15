@@ -14,10 +14,11 @@ import {
 } from "../api/locations.api";
 import type { UpdateDistrictInput } from "../schema";
 import type { LocationParams } from "../types";
+import { locationQueryKeys } from "./query-keys";
 
 export const useDistricts = (params: LocationParams) => {
   return useQuery({
-    queryKey: ["districts", params],
+    queryKey: locationQueryKeys.districtList(params),
     queryFn: () => fetchDistricts(params),
     placeholderData: keepPreviousData,
     enabled: params.enabled ?? true,
@@ -31,7 +32,7 @@ export const useAddDistrict = () => {
     mutationFn: addDistrict,
     onSuccess: async () => {
       await queryClient.invalidateQueries({
-        queryKey: ["districts"],
+        queryKey: locationQueryKeys.districts(),
         exact: false,
       });
       toast.success("District added successfully");
@@ -50,7 +51,9 @@ export const useUpdateDistrict = () => {
   return useMutation({
     mutationFn: (data: UpdateDistrictInput) => updateDistrict(data),
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["districts"] });
+      queryClient.invalidateQueries({
+        queryKey: locationQueryKeys.districts(),
+      });
       toast.success("District updated successfully");
     },
     onError: (error) => {
@@ -67,7 +70,9 @@ export const useDeleteDistrict = () => {
   return useMutation({
     mutationFn: deleteDistrict,
     onSuccess: () => {
-      queryClient.invalidateQueries({ queryKey: ["districts"] });
+      queryClient.invalidateQueries({
+        queryKey: locationQueryKeys.districts(),
+      });
       toast.success("District deleted successfully");
     },
     onError: (error) => {

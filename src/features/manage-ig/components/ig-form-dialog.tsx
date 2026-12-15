@@ -37,6 +37,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
+import { manageIgKeys } from "../hooks/query-keys";
 import { useCommunityPartners } from "../hooks/use-community-partners";
 import { useInterestGroupsAdmin } from "../hooks/use-manage-ig";
 import {
@@ -384,7 +385,7 @@ export function InterestGroupFormDialog({
           await updateInterestGroup(initialData.id, payload);
         }
         queryClient.invalidateQueries({
-          queryKey: ["community-partners", initialData.id],
+          queryKey: manageIgKeys.communityPartners(initialData.id),
         });
         // PUT/PATCH never carry images — replace via the standalone endpoints.
         // Silenced so the save only shows one "Interest Group updated" toast.
@@ -403,7 +404,7 @@ export function InterestGroupFormDialog({
         const created = await createInterestGroup(payload);
         if (created?.id) {
           queryClient.invalidateQueries({
-            queryKey: ["community-partners", created.id],
+            queryKey: manageIgKeys.communityPartners(created.id),
           });
         }
       }
