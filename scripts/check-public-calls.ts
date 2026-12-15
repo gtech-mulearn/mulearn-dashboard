@@ -1,0 +1,700 @@
+/**
+ * Fail on a backend call made without a session that isn't in the list (issue 0033).
+ *
+ *   bun scripts/check-public-calls.ts            check
+ *   bun scripts/check-public-calls.ts --update   remove listed endpoints that are no longer called
+ *
+ * Scans every .ts and .tsx file under src/, except tests (*.test.*, *.spec.*) and the client itself
+ * (src/api/client.ts). It finds each call of publicApiClient.get/post/put/patch/delete, and of a
+ * local const bound to it (`const client = authenticated ? apiClient : publicApiClient`), and works
+ * out the call's endpoint path from its first argument:
+ *   - string and template literals, `+`, local consts, and the parameters around the call;
+ *   - `endpoints.*` and a feature's own path objects, following imports and re-exports, with the
+ *     arrow functions in them called (their parameters become `{name}`);
+ *   - a conditional on the same condition as the client's takes the client's public branch; any
+ *     other conditional gives both paths.
+ * The query string is dropped, and so is a placeholder after the last "/": every backend path ends
+ * in "/", so it can only be a query string built elsewhere.
+ *
+ * The list has one line per endpoint and feature: `<endpoint path> | <feature> | <why it needs no
+ * session>`. Lines whose reason starts with "signed-out apiClient" are apiClient calls made while
+ * the visitor is signed out, added by hand: the script doesn't check them.
+ *
+ * Exits 1 on a call that isn't listed, a listed endpoint no longer called, a call whose endpoint it
+ * can't work out, any other use of publicApiClient (stored, passed on), a line without a reason, or
+ * an unsorted list. --update never adds a line: a new endpoint needs its reason written by hand.
+ * Rules: docs/architecture/github-issues/README.md#rules-for-the-check-scripts.
+ */
+import {
+  existsSync,
+  readdirSync,
+  readFileSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
+import { isAbsolute, join, posix, resolve } from "node:path";
+import { fileURLToPath } from "node:url";
+import ts from "typescript";
+
+export const LIST = "scripts/allowlists/public-calls.txt";
+
+/** The reason that marks a hand-added apiClient call made while signed out. */
+export const SIGNED_OUT = "signed-out apiClient";
+
+const CLIENT_FILE = "src/api/client.ts";
+const CLIENT_NAME = "publicApiClient";
+const METHODS = new Set(["get", "post", "put", "patch", "delete"]);
+// A part that can't be worked out. No "?" in it: the query string is cut at the first "?".
+const UNKNOWN = "{*}";
+const MAX_DEPTH = 40;
+
+/** A call's endpoint that can't be worked out statically. */
+class Unresolved extends Error {}
+
+interface Module {
+  file: string;
+  source: ts.SourceFile;
+}
+
+interface Context {
+  root: string;
+  modules: Map<string, Module | null>;
+}
+
+/** Where an expression is evaluated: its module, and the parameters bound to placeholders. */
+interface Scope {
+  module: Module;
+  params: Set<string>;
+  /** The client's condition, and whether its true branch is publicApiClient. */
+  pick?: { condition: string; whenTrue: boolean };
+}
+
+export interface Finding {
+  /** `<endpoint path> | <feature>` */
+  key: string;
+  /** `file:line` of the call. */
+  at: string;
+}
+
+export interface Scan {
+  found: Finding[];
+  /** Calls or uses the script can't check: each fails it. */
+  problems: string[];
+}
+
+function sourceFiles(dir: string, root: string, out: string[] = []): string[] {
+  for (const name of readdirSync(dir)) {
+    const full = join(dir, name);
+    if (statSync(full).isDirectory()) {
+      if (name !== "node_modules") sourceFiles(full, root, out);
+    } else if (/\.tsx?$/.test(name) && !/\.(test|spec)\.tsx?$/.test(name)) {
+      out.push(
+        posix.normalize(full.slice(root.length + 1).replace(/\\/g, "/")),
+      );
+    }
+  }
+  return out;
+}
+
+function featureOf(file: string): string {
+  const feature = /^src\/features\/([^/]+)\//.exec(file);
+  if (feature) return feature[1];
+  return file.split("/")[1] ?? file;
+}
+
+function load(ctx: Context, file: string): Module | null {
+  if (ctx.modules.has(file)) return ctx.modules.get(file) ?? null;
+  const path = join(ctx.root, file);
+  const module = existsSync(path)
+    ? {
+        file,
+        source: ts.createSourceFile(
+          file,
+          readFileSync(path, "utf8"),
+          ts.ScriptTarget.Latest,
+          true,
+          file.endsWith(".tsx") ? ts.ScriptKind.TSX : ts.ScriptKind.TS,
+        ),
+      }
+    : null;
+  ctx.modules.set(file, module);
+  return module;
+}
+
+/** The project file an import specifier names, or null for a package. */
+function resolveImport(
+  ctx: Context,
+  importer: string,
+  spec: string,
+): Module | null {
+  let base: string;
+  if (spec.startsWith("@/")) base = `src/${spec.slice(2)}`;
+  else if (spec.startsWith(".")) {
+    base = posix.normalize(posix.join(posix.dirname(importer), spec));
+  } else return null;
+  for (const candidate of [
+    base,
+    `${base}.ts`,
+    `${base}.tsx`,
+    `${base}/index.ts`,
+    `${base}/index.tsx`,
+  ]) {
+    const path = join(ctx.root, candidate);
+    if (existsSync(path) && statSync(path).isFile())
+      return load(ctx, candidate);
+  }
+  return null;
+}
+
+function unwrap(node: ts.Expression): ts.Expression {
+  let e = node;
+  while (
+    ts.isParenthesizedExpression(e) ||
+    ts.isAsExpression(e) ||
+    ts.isNonNullExpression(e) ||
+    ts.isSatisfiesExpression(e) ||
+    ts.isTypeAssertionExpression(e)
+  ) {
+    e = e.expression;
+  }
+  return e;
+}
+
+function constInitializer(
+  statement: ts.Statement,
+  name: string,
+): ts.Expression | undefined {
+  if (!ts.isVariableStatement(statement)) return undefined;
+  if (!(statement.declarationList.flags & ts.NodeFlags.Const)) return undefined;
+  for (const d of statement.declarationList.declarations) {
+    if (ts.isIdentifier(d.name) && d.name.text === name) return d.initializer;
+  }
+  return undefined;
+}
+
+type Binding =
+  | { kind: "value"; node: ts.Expression; module: Module }
+  | { kind: "param" };
+
+/** A name exported by a module, following re-exports. */
+function exported(
+  ctx: Context,
+  module: Module,
+  name: string,
+  depth: number,
+): Binding | null {
+  if (depth > MAX_DEPTH) return null;
+  for (const statement of module.source.statements) {
+    const init = constInitializer(statement, name);
+    if (
+      init &&
+      ts.getCombinedModifierFlags(
+        (statement as ts.VariableStatement).declarationList.declarations[0],
+      ) & ts.ModifierFlags.Export
+    ) {
+      return { kind: "value", node: init, module };
+    }
+    if (!ts.isExportDeclaration(statement) || statement.isTypeOnly) continue;
+    const from =
+      statement.moduleSpecifier && ts.isStringLiteral(statement.moduleSpecifier)
+        ? resolveImport(ctx, module.file, statement.moduleSpecifier.text)
+        : null;
+    const clause = statement.exportClause;
+    if (!clause) {
+      // export * from "..."
+      const found = from ? exported(ctx, from, name, depth + 1) : null;
+      if (found) return found;
+      continue;
+    }
+    if (!ts.isNamedExports(clause)) continue;
+    for (const spec of clause.elements) {
+      if (spec.name.text !== name) continue;
+      const local = (spec.propertyName ?? spec.name).text;
+      if (from) return exported(ctx, from, local, depth + 1);
+      return moduleBinding(ctx, module, local, depth + 1);
+    }
+  }
+  return null;
+}
+
+/** A name bound at a module's top level: a const, or an import. */
+function moduleBinding(
+  ctx: Context,
+  module: Module,
+  name: string,
+  depth: number,
+): Binding | null {
+  if (depth > MAX_DEPTH) return null;
+  for (const statement of module.source.statements) {
+    const init = constInitializer(statement, name);
+    if (init) return { kind: "value", node: init, module };
+    if (
+      !ts.isImportDeclaration(statement) ||
+      !ts.isStringLiteral(statement.moduleSpecifier)
+    ) {
+      continue;
+    }
+    const bindings = statement.importClause?.namedBindings;
+    if (!bindings || !ts.isNamedImports(bindings)) continue;
+    for (const spec of bindings.elements) {
+      if (spec.name.text !== name) continue;
+      const from = resolveImport(
+        ctx,
+        module.file,
+        statement.moduleSpecifier.text,
+      );
+      return from
+        ? exported(ctx, from, (spec.propertyName ?? spec.name).text, depth + 1)
+        : null;
+    }
+  }
+  return null;
+}
+
+function isFunctionLike(node: ts.Node): node is ts.SignatureDeclaration {
+  return (
+    ts.isArrowFunction(node) ||
+    ts.isFunctionDeclaration(node) ||
+    ts.isFunctionExpression(node) ||
+    ts.isMethodDeclaration(node)
+  );
+}
+
+/** The const or parameter a name refers to where `at` stands, else the module's binding. */
+function lookup(
+  ctx: Context,
+  scope: Scope,
+  at: ts.Node,
+  name: string,
+  depth: number,
+): Binding | null {
+  if (scope.params.has(name)) return { kind: "param" };
+  for (let node = at.parent; node; node = node.parent) {
+    if (ts.isBlock(node) || ts.isSourceFile(node)) {
+      for (const statement of node.statements) {
+        const init = constInitializer(statement, name);
+        if (init) return { kind: "value", node: init, module: scope.module };
+      }
+    }
+    if (
+      isFunctionLike(node) &&
+      node.parameters.some(
+        (p) => ts.isIdentifier(p.name) && p.name.text === name,
+      )
+    ) {
+      return { kind: "param" };
+    }
+  }
+  return moduleBinding(ctx, scope.module, name, depth + 1);
+}
+
+/** An expression resolved through names and property accesses to the node that holds its value. */
+function resolveNode(
+  ctx: Context,
+  scope: Scope,
+  node: ts.Expression,
+  depth: number,
+): { node: ts.Expression; scope: Scope } | { param: string } | null {
+  if (depth > MAX_DEPTH) return null;
+  const e = unwrap(node);
+  if (ts.isIdentifier(e)) {
+    const binding = lookup(ctx, scope, e, e.text, depth);
+    if (!binding) return null;
+    if (binding.kind === "param") return { param: e.text };
+    const next: Scope =
+      binding.module === scope.module
+        ? scope
+        : { module: binding.module, params: new Set(), pick: scope.pick };
+    return resolveNode(ctx, next, binding.node, depth + 1);
+  }
+  if (ts.isPropertyAccessExpression(e) || ts.isElementAccessExpression(e)) {
+    const key = ts.isPropertyAccessExpression(e)
+      ? e.name.text
+      : ts.isStringLiteralLike(e.argumentExpression)
+        ? e.argumentExpression.text
+        : null;
+    if (key === null) return null;
+    const owner = resolveNode(ctx, scope, e.expression, depth + 1);
+    if (!owner || "param" in owner) return null;
+    const object = unwrap(owner.node);
+    if (!ts.isObjectLiteralExpression(object)) return null;
+    for (const property of object.properties) {
+      const name =
+        property.name &&
+        (ts.isIdentifier(property.name) || ts.isStringLiteral(property.name))
+          ? property.name.text
+          : null;
+      if (name !== key) continue;
+      if (ts.isPropertyAssignment(property)) {
+        return resolveNode(ctx, owner.scope, property.initializer, depth + 1);
+      }
+      if (ts.isShorthandPropertyAssignment(property)) {
+        return resolveNode(ctx, owner.scope, property.name, depth + 1);
+      }
+      if (ts.isMethodDeclaration(property)) {
+        return {
+          node: property as unknown as ts.Expression,
+          scope: owner.scope,
+        };
+      }
+    }
+    return null;
+  }
+  return { node: e, scope };
+}
+
+function product(a: string[], b: string[]): string[] {
+  return a.flatMap((x) => b.map((y) => x + y));
+}
+
+/** Every path an expression can stand for. Throws Unresolved when it can't be worked out. */
+function evaluate(
+  ctx: Context,
+  scope: Scope,
+  node: ts.Expression,
+  depth: number,
+): string[] {
+  if (depth > MAX_DEPTH) throw new Unresolved();
+  const e = unwrap(node);
+  if (ts.isStringLiteralLike(e)) return [e.text];
+  if (ts.isTemplateExpression(e)) {
+    let out = [e.head.text];
+    for (const span of e.templateSpans) {
+      let parts: string[];
+      try {
+        parts = evaluate(ctx, scope, span.expression, depth + 1);
+      } catch (error) {
+        if (!(error instanceof Unresolved)) throw error;
+        parts = [UNKNOWN];
+      }
+      out = product(out, parts).map((s) => s + span.literal.text);
+    }
+    return out;
+  }
+  if (
+    ts.isBinaryExpression(e) &&
+    e.operatorToken.kind === ts.SyntaxKind.PlusToken
+  ) {
+    return product(
+      evaluate(ctx, scope, e.left, depth + 1),
+      evaluate(ctx, scope, e.right, depth + 1),
+    );
+  }
+  if (ts.isConditionalExpression(e)) {
+    if (scope.pick && e.condition.getText() === scope.pick.condition) {
+      return evaluate(
+        ctx,
+        scope,
+        scope.pick.whenTrue ? e.whenTrue : e.whenFalse,
+        depth + 1,
+      );
+    }
+    return [
+      ...evaluate(ctx, scope, e.whenTrue, depth + 1),
+      ...evaluate(ctx, scope, e.whenFalse, depth + 1),
+    ];
+  }
+  if (ts.isCallExpression(e)) {
+    const callee = resolveNode(ctx, scope, e.expression, depth + 1);
+    if (!callee || "param" in callee) throw new Unresolved();
+    const fn = callee.node as ts.Node;
+    if (
+      !(
+        ts.isArrowFunction(fn) ||
+        ts.isFunctionExpression(fn) ||
+        ts.isMethodDeclaration(fn)
+      )
+    ) {
+      throw new Unresolved();
+    }
+    const params = new Set(
+      fn.parameters.flatMap((p) =>
+        ts.isIdentifier(p.name) ? [p.name.text] : [],
+      ),
+    );
+    const inner: Scope = { ...callee.scope, params };
+    const body = fn.body;
+    if (!body) throw new Unresolved();
+    if (!ts.isBlock(body)) return evaluate(ctx, inner, body, depth + 1);
+    const returns = body.statements.filter(ts.isReturnStatement);
+    if (returns.length !== 1 || !returns[0].expression) throw new Unresolved();
+    return evaluate(ctx, inner, returns[0].expression, depth + 1);
+  }
+  if (
+    ts.isIdentifier(e) ||
+    ts.isPropertyAccessExpression(e) ||
+    ts.isElementAccessExpression(e)
+  ) {
+    const resolved = resolveNode(ctx, scope, e, depth + 1);
+    if (!resolved) throw new Unresolved();
+    if ("param" in resolved) return [`{${resolved.param}}`];
+    if (resolved.node === e) throw new Unresolved();
+    return evaluate(ctx, resolved.scope, resolved.node, depth + 1);
+  }
+  throw new Unresolved();
+}
+
+/** A path without its query string, or a trailing placeholder that can only be one. */
+export function normalizePath(path: string): string {
+  const noQuery = path.split("?")[0];
+  return noQuery.replace(/\/\{[^/]*\}$/, "/");
+}
+
+function lineOf(node: ts.Node): number {
+  return (
+    node.getSourceFile().getLineAndCharacterOfPosition(node.getStart()).line + 1
+  );
+}
+
+/** The call a node is the object of: `node.get(...)`, if it is one. */
+function callOn(node: ts.Expression): ts.CallExpression | null {
+  const access = node.parent;
+  if (
+    !access ||
+    !ts.isPropertyAccessExpression(access) ||
+    access.expression !== node ||
+    !METHODS.has(access.name.text)
+  ) {
+    return null;
+  }
+  const call = access.parent;
+  return call && ts.isCallExpression(call) && call.expression === access
+    ? call
+    : null;
+}
+
+function scanFile(ctx: Context, module: Module, scan: Scan): void {
+  const { source, file } = module;
+  const feature = featureOf(file);
+  const calls: { call: ts.CallExpression; pick?: Scope["pick"] }[] = [];
+  const problem = (node: ts.Node, what: string) =>
+    scan.problems.push(`${file}:${lineOf(node)}: ${what}`);
+
+  // The names publicApiClient has here, and the places it is used.
+  const names = new Set<string>();
+  const uses: ts.Expression[] = [];
+  const visit = (node: ts.Node): void => {
+    if (
+      ts.isImportSpecifier(node) &&
+      (node.propertyName ?? node.name).text === CLIENT_NAME
+    ) {
+      names.add(node.name.text);
+    } else if (
+      ts.isPropertyAccessExpression(node) &&
+      node.name.text === CLIENT_NAME
+    ) {
+      uses.push(node);
+    } else if (ts.isIdentifier(node) && names.has(node.text)) {
+      const parent = node.parent;
+      const declaration =
+        ts.isImportSpecifier(parent) ||
+        ts.isExportSpecifier(parent) ||
+        (ts.isPropertyAccessExpression(parent) && parent.name === node);
+      if (!declaration) uses.push(node);
+    }
+    ts.forEachChild(node, visit);
+  };
+  // Imports come first in a file, so every name is known before its uses.
+  visit(source);
+
+  for (const use of uses) {
+    const direct = callOn(use);
+    if (direct) {
+      calls.push({ call: direct });
+      continue;
+    }
+    // const client = publicApiClient, or cond ? apiClient : publicApiClient
+    let holder: ts.Node = use;
+    while (ts.isParenthesizedExpression(holder.parent)) holder = holder.parent;
+    const conditional = ts.isConditionalExpression(holder.parent)
+      ? holder.parent
+      : null;
+    const declaration = (conditional ?? holder).parent;
+    const branchOk =
+      !conditional ||
+      conditional.whenTrue === holder ||
+      conditional.whenFalse === holder;
+    if (
+      branchOk &&
+      declaration &&
+      ts.isVariableDeclaration(declaration) &&
+      declaration.initializer === (conditional ?? holder) &&
+      ts.isIdentifier(declaration.name) &&
+      declaration.parent.flags & ts.NodeFlags.Const
+    ) {
+      const name = declaration.name.text;
+      const pick = conditional
+        ? {
+            condition: conditional.condition.getText(),
+            whenTrue: conditional.whenTrue === holder,
+          }
+        : undefined;
+      const block = declaration.parent.parent.parent;
+      const visitBound = (node: ts.Node): void => {
+        if (
+          ts.isIdentifier(node) &&
+          node.text === name &&
+          node !== declaration.name &&
+          !(
+            ts.isPropertyAccessExpression(node.parent) &&
+            node.parent.name === node
+          )
+        ) {
+          const call = callOn(node);
+          if (call) calls.push({ call, pick });
+          else
+            problem(
+              node,
+              `${name} (bound to ${CLIENT_NAME}) is used other than by a call`,
+            );
+        }
+        ts.forEachChild(node, visitBound);
+      };
+      visitBound(block);
+      continue;
+    }
+    problem(use, `${CLIENT_NAME} is used other than by a direct call`);
+  }
+
+  for (const { call, pick } of calls) {
+    const endpoint = call.arguments[0];
+    const at = `${file}:${lineOf(call)}`;
+    if (!endpoint) {
+      problem(call, "a call without an endpoint");
+      continue;
+    }
+    let paths: string[];
+    try {
+      paths = evaluate(ctx, { module, params: new Set(), pick }, endpoint, 0);
+    } catch (error) {
+      if (!(error instanceof Unresolved)) throw error;
+      problem(
+        call,
+        `can't work out the endpoint of this call (${endpoint.getText()}): use a path from src/api/endpoints.ts or the feature's paths`,
+      );
+      continue;
+    }
+    for (const path of new Set(paths.map(normalizePath))) {
+      if (path.includes(UNKNOWN) || !path.startsWith("/")) {
+        problem(
+          call,
+          `can't work out the endpoint of this call (${endpoint.getText()} gives ${path})`,
+        );
+        continue;
+      }
+      scan.found.push({ key: `${path} | ${feature}`, at });
+    }
+  }
+}
+
+export function findings(root: string): Scan {
+  const ctx: Context = { root, modules: new Map() };
+  const scan: Scan = { found: [], problems: [] };
+  for (const file of sourceFiles(join(root, "src"), root)) {
+    if (file === CLIENT_FILE) continue;
+    if (!readFileSync(join(root, file), "utf8").includes(CLIENT_NAME)) continue;
+    const module = load(ctx, file);
+    if (module) scanFile(ctx, module, scan);
+  }
+  return scan;
+}
+
+interface Line {
+  text: string;
+  key: string;
+  complete: boolean;
+  reason: string;
+}
+
+function readList(text: string): Line[] {
+  return text
+    .split(/\r?\n/)
+    .map((l) => l.trim())
+    .filter((l) => l && !l.startsWith("#"))
+    .map((l) => {
+      const [path = "", feature = "", ...rest] = l.split(" | ");
+      const reason = rest.join(" | ").trim();
+      return {
+        text: l,
+        key: `${path.trim()} | ${feature.trim()}`,
+        complete: Boolean(path.trim() && feature.trim() && reason),
+        reason,
+      };
+    });
+}
+
+export function run(
+  args: string[],
+  io: { root: string; list?: string; error: (line: string) => void },
+): number {
+  const update = args.includes("--update");
+  const listName = io.list ?? LIST;
+  const listPath = isAbsolute(listName) ? listName : resolve(io.root, listName);
+  if (!existsSync(listPath)) {
+    io.error(
+      `Public-call list not found: ${listPath}. Write it by hand: each line needs a reason.`,
+    );
+    return 1;
+  }
+  const scan = findings(io.root);
+  const text = readFileSync(listPath, "utf8");
+  const lines = readList(text);
+  const checked = lines.filter((l) => !l.reason.startsWith(SIGNED_OUT));
+  const listed = new Set(checked.map((l) => l.key));
+  const called = new Map<string, string>();
+  for (const f of scan.found) if (!called.has(f.key)) called.set(f.key, f.at);
+  const added = [...called].filter(([key]) => !listed.has(key));
+  const gone = checked.filter((l) => !called.has(l.key));
+
+  if (update) {
+    const drop = new Set(gone.map((l) => l.text));
+    const kept = text.split(/\r?\n/).filter((l) => !drop.has(l.trim()));
+    writeFileSync(listPath, `${kept.join("\n").replace(/\n+$/, "")}\n`);
+    for (const l of gone) io.error(`Removed: ${l.text}`);
+    for (const [key, at] of added)
+      io.error(
+        `New call without a session (not added: write its reason by hand): ${key} (${at})`,
+      );
+    for (const p of scan.problems) io.error(p);
+    return added.length || scan.problems.length ? 1 : 0;
+  }
+
+  for (const [key, at] of added)
+    io.error(
+      `Call without a session, not in the list: ${key} (${at}). Add it with the reason it needs no session.`,
+    );
+  for (const l of gone)
+    io.error(
+      `Listed endpoint is no longer called without a session, remove it: ${l.text}`,
+    );
+  for (const p of scan.problems) io.error(p);
+  const noReason = lines.filter((l) => !l.complete);
+  for (const l of noReason)
+    io.error(`Line needs "<endpoint path> | <feature> | <reason>": ${l.text}`);
+  const sorted = lines.every((l, i) => i === 0 || lines[i - 1].text <= l.text);
+  if (!sorted) io.error(`${listName} is not sorted (plain code-unit order).`);
+  const bad =
+    added.length +
+    gone.length +
+    scan.problems.length +
+    noReason.length +
+    (sorted ? 0 : 1);
+  if (bad === 0) {
+    io.error(
+      `Public calls OK: ${called.size} endpoints called without a session, all listed; ${lines.length - checked.length} signed-out apiClient lines not checked.`,
+    );
+  }
+  return bad ? 1 : 0;
+}
+
+if (
+  process.argv[1] &&
+  resolve(process.argv[1]) === fileURLToPath(import.meta.url)
+) {
+  process.exit(
+    run(process.argv.slice(2), {
+      root: process.cwd(),
+      error: (l) => console.error(l),
+    }),
+  );
+}

@@ -83,4 +83,6 @@ sequenceDiagram
 
 ## Calls without a session
 
-10 files outside `src/api/` (not counting tests) use `publicApiClient` to call the backend without a token, and `apiClient` sends no token when the visitor is signed out. The backend plans to require authentication by default and list public views explicitly (its Phase 5). The dashboard therefore keeps a list of every anonymous call it makes (`scripts/allowlists/public-calls.txt`, added by issue 0033). A maintainer reviews it before it goes to the backend for that switch.
+8 files outside `src/api/` (not counting tests) use `publicApiClient` to call the backend without a token, and `apiClient` sends no token when the visitor is signed out. The backend plans to require authentication by default and list public views explicitly (its Phase 5). The dashboard therefore keeps a list of every anonymous call it makes, with the reason each needs no session: [`scripts/allowlists/public-calls.txt`](../../scripts/allowlists/public-calls.txt) (issue 0033). A maintainer reviews it before it goes to the backend for that switch.
+
+`bun scripts/check-public-calls.ts` runs in CI. It fails on a `publicApiClient` call that isn't in the list, on a listed endpoint no longer called, on a call whose endpoint it can't work out, and on any other use of `publicApiClient`. `apiClient` calls made while signed out can't be found by reading the code, so they are added to the list by hand, with a reason starting "signed-out apiClient", and the script doesn't check them.

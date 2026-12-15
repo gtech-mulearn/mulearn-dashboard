@@ -34,6 +34,10 @@ jobs:
       - name: Check query keys
         run: bun scripts/check-query-keys.ts
 
+      # Fails on a backend call made without a session that isn't in scripts/allowlists/public-calls.txt.
+      - name: Check public calls
+        run: bun scripts/check-public-calls.ts
+
       - name: Run lint
         run: bun run lint
 
