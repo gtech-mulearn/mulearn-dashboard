@@ -1,11 +1,14 @@
 # Backend calls the dashboard makes without a session (issue 0033). A new one fails CI until it is
 # listed here with its reason, and so does a listed one that is no longer called.
 # Format: <endpoint path> | <feature> | <why it needs no session>; sorted (plain code-unit order).
-# Lines whose reason starts with "signed-out apiClient" are apiClient calls made while signed out,
-# added by hand; the script doesn't check them. A listed endpoint must be safe for anyone to call:
-# public content, or the sign-in flow itself. Anything else belongs behind a session.
+# Lines whose reason starts with "signed-out apiClient" (apiClient calls made while signed out) or
+# "raw fetch" (a fetch() without a token) are added by hand; the script doesn't check them. A
+# listed endpoint must be safe for anyone to call: public content, or the sign-in flow itself.
+# Anything else belongs behind a session.
 # After removing a call: bun scripts/check-public-calls.ts --update
+/api/v1/auth/get-access-token/ | api | raw fetch: renews the session from the refresh token (auth server) once the access token has expired (src/api/refresh.client.ts, src/api/refresh.server.ts)
 /api/v1/auth/google/login/callback/ | auth | Google sign-in callback (auth server): exchanges the code for the session
+/api/v1/auth/logout/ | app | Sign-out (auth server): revokes the refresh token, whether or not the access token has expired
 /api/v1/auth/request-otp/ | auth | signed-out apiClient: asks for a login OTP (auth server)
 /api/v1/auth/signin-with-google/ | auth | Google sign-in (auth server): asks for the redirect URL before a session exists
 /api/v1/auth/user-authentication/ | auth | signed-out apiClient: sign-in itself (auth server)

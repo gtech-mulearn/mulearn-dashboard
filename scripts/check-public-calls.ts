@@ -4,25 +4,32 @@
  *   bun scripts/check-public-calls.ts            check
  *   bun scripts/check-public-calls.ts --update   remove listed endpoints that are no longer called
  *
- * Scans every .ts and .tsx file under src/, except tests (*.test.*, *.spec.*) and the client itself
- * (src/api/client.ts). It finds each call of publicApiClient.get/post/put/patch/delete, and of a
- * local const bound to it (`const client = authenticated ? apiClient : publicApiClient`), and works
- * out the call's endpoint path from its first argument:
- *   - string and template literals, `+`, local consts, and the parameters around the call;
+ * Scans every .ts and .tsx file under src/, except tests (*.test.*, *.spec.*) and the files that
+ * make the clients (src/api/client.ts, src/api/server.ts). It finds each call of
+ * publicApiClient or publicServerClient .get/post/put/patch/delete, and of a local const bound to
+ * one (`const client = authenticated ? apiClient : publicApiClient`), and works out the call's
+ * endpoint path from its first argument:
+ *   - string and template literals, `+`, local consts, and the parameters around the call; the
+ *     nearest declaration of a name wins, and a let, a loop variable or a destructured name can't
+ *     be followed;
  *   - `endpoints.*` and a feature's own path objects, following imports and re-exports, with the
- *     arrow functions in them called (their parameters become `{name}`);
+ *     functions in them called (their parameters become `{name}`, and every value they can return
+ *     counts);
  *   - a conditional on the same condition as the client's takes the client's public branch; any
  *     other conditional gives both paths.
- * The query string is dropped, and so is a placeholder after the last "/": every backend path ends
- * in "/", so it can only be a query string built elsewhere.
+ * The query string is dropped, and so is a parameter after the last "/" (`${path}${query}`), which
+ * can only be one. A part it can't work out ({*}) is reported unless it is in the query string: a
+ * query-string builder whose every return is "" or starts with "?" counts as one.
  *
  * The list has one line per endpoint and feature: `<endpoint path> | <feature> | <why it needs no
- * session>`. Lines whose reason starts with "signed-out apiClient" are apiClient calls made while
- * the visitor is signed out, added by hand: the script doesn't check them.
+ * session>`. Lines whose reason starts with "signed-out apiClient" (apiClient calls made while the
+ * visitor is signed out) or "raw fetch" (a fetch() without a token, as for renewing the session)
+ * are added by hand: the script doesn't check them.
  *
  * Exits 1 on a call that isn't listed, a listed endpoint no longer called, a call whose endpoint it
- * can't work out, any other use of publicApiClient (stored, passed on), a line without a reason, or
- * an unsorted list. --update never adds a line: a new endpoint needs its reason written by hand.
+ * can't work out, any other use of a client (stored, passed on, exported again, destructured), a
+ * line without a reason, or an unsorted list. --update never adds a line: a new endpoint needs its
+ * reason written by hand.
  * Rules: docs/architecture/github-issues/README.md#rules-for-the-check-scripts.
  */
 import {
@@ -41,8 +48,20 @@ export const LIST = "scripts/allowlists/public-calls.txt";
 /** The reason that marks a hand-added apiClient call made while signed out. */
 export const SIGNED_OUT = "signed-out apiClient";
 
-const CLIENT_FILE = "src/api/client.ts";
-const CLIENT_NAME = "publicApiClient";
+/** The reason that marks a hand-added fetch() made without a token. */
+export const RAW_FETCH = "raw fetch";
+
+/** Whether a line is added by hand and not checked against the code. */
+function byHand(reason: string): boolean {
+  return reason.startsWith(SIGNED_OUT) || reason.startsWith(RAW_FETCH);
+}
+
+/** The clients that send no session, each with the file that makes it (not scanned). */
+const CLIENTS = new Map([
+  ["publicApiClient", "src/api/client.ts"],
+  ["publicServerClient", "src/api/server.ts"],
+]);
+const CLIENT_FILES = new Set(CLIENTS.values());
 const METHODS = new Set(["get", "post", "put", "patch", "delete"]);
 // A part that can't be worked out. No "?" in it: the query string is cut at the first "?".
 const UNKNOWN = "{*}";
@@ -164,6 +183,9 @@ function constInitializer(
   statement: ts.Statement,
   name: string,
 ): ts.Expression | undefined {
+  if (ts.isFunctionDeclaration(statement) && statement.name?.text === name) {
+    return statement as unknown as ts.Expression;
+  }
   if (!ts.isVariableStatement(statement)) return undefined;
   if (!(statement.declarationList.flags & ts.NodeFlags.Const)) return undefined;
   for (const d of statement.declarationList.declarations) {
@@ -189,7 +211,9 @@ function exported(
     if (
       init &&
       ts.getCombinedModifierFlags(
-        (statement as ts.VariableStatement).declarationList.declarations[0],
+        ts.isVariableStatement(statement)
+          ? statement.declarationList.declarations[0]
+          : (statement as ts.FunctionDeclaration),
       ) & ts.ModifierFlags.Export
     ) {
       return { kind: "value", node: init, module };
@@ -260,7 +284,53 @@ function isFunctionLike(node: ts.Node): node is ts.SignatureDeclaration {
   );
 }
 
-/** The const or parameter a name refers to where `at` stands, else the module's binding. */
+/** Whether a binding (a name, or a destructuring pattern) binds `name`. */
+function bindsName(binding: ts.BindingName, name: string): boolean {
+  if (ts.isIdentifier(binding)) return binding.text === name;
+  return binding.elements.some(
+    (element) =>
+      !ts.isOmittedExpression(element) && bindsName(element.name, name),
+  );
+}
+
+/**
+ * What a statement declares as `name`: a const's value, "other" for any other declaration of it
+ * (let, var, a destructured const, a function or class), or null when it declares no such name.
+ */
+function declares(
+  statement: ts.Statement,
+  name: string,
+): ts.Expression | "other" | null {
+  if (ts.isVariableStatement(statement)) {
+    const list = statement.declarationList;
+    for (const d of list.declarations) {
+      if (!bindsName(d.name, name)) continue;
+      return list.flags & ts.NodeFlags.Const &&
+        ts.isIdentifier(d.name) &&
+        d.initializer
+        ? d.initializer
+        : "other";
+    }
+    return null;
+  }
+  if (ts.isFunctionDeclaration(statement) && statement.name?.text === name) {
+    // Followed when called, like a const arrow function.
+    return statement as unknown as ts.Expression;
+  }
+  if (
+    (ts.isClassDeclaration(statement) || ts.isEnumDeclaration(statement)) &&
+    statement.name?.text === name
+  ) {
+    return "other";
+  }
+  return null;
+}
+
+/**
+ * The const or parameter a name refers to where `at` stands, else the module's binding. The
+ * nearest declaration wins: a let, a loop or catch variable or a destructured parameter that
+ * shadows an outer const can't be followed (null), and neither can the outer const.
+ */
 function lookup(
   ctx: Context,
   scope: Scope,
@@ -270,19 +340,38 @@ function lookup(
 ): Binding | null {
   if (scope.params.has(name)) return { kind: "param" };
   for (let node = at.parent; node; node = node.parent) {
-    if (ts.isBlock(node) || ts.isSourceFile(node)) {
+    if (
+      ts.isBlock(node) ||
+      ts.isSourceFile(node) ||
+      ts.isCaseClause(node) ||
+      ts.isDefaultClause(node)
+    ) {
       for (const statement of node.statements) {
-        const init = constInitializer(statement, name);
-        if (init) return { kind: "value", node: init, module: scope.module };
+        const found = declares(statement, name);
+        if (found === "other") return null;
+        if (found) return { kind: "value", node: found, module: scope.module };
       }
     }
     if (
-      isFunctionLike(node) &&
-      node.parameters.some(
-        (p) => ts.isIdentifier(p.name) && p.name.text === name,
-      )
+      (ts.isForStatement(node) ||
+        ts.isForOfStatement(node) ||
+        ts.isForInStatement(node)) &&
+      node.initializer &&
+      ts.isVariableDeclarationList(node.initializer) &&
+      node.initializer.declarations.some((d) => bindsName(d.name, name))
     ) {
-      return { kind: "param" };
+      return null;
+    }
+    if (
+      ts.isCatchClause(node) &&
+      node.variableDeclaration &&
+      bindsName(node.variableDeclaration.name, name)
+    ) {
+      return null;
+    }
+    if (isFunctionLike(node)) {
+      const param = node.parameters.find((p) => bindsName(p.name, name));
+      if (param) return ts.isIdentifier(param.name) ? { kind: "param" } : null;
     }
   }
   return moduleBinding(ctx, scope.module, name, depth + 1);
@@ -341,6 +430,18 @@ function resolveNode(
     return null;
   }
   return { node: e, scope };
+}
+
+/** The return statements of a function body, not those of functions inside it. */
+function returnsOf(body: ts.Block): ts.ReturnStatement[] {
+  const out: ts.ReturnStatement[] = [];
+  const visit = (node: ts.Node): void => {
+    if (ts.isReturnStatement(node)) out.push(node);
+    if (isFunctionLike(node) || ts.isClassLike(node)) return;
+    ts.forEachChild(node, visit);
+  };
+  ts.forEachChild(body, visit);
+  return out;
 }
 
 function product(a: string[], b: string[]): string[] {
@@ -402,6 +503,7 @@ function evaluate(
       !(
         ts.isArrowFunction(fn) ||
         ts.isFunctionExpression(fn) ||
+        ts.isFunctionDeclaration(fn) ||
         ts.isMethodDeclaration(fn)
       )
     ) {
@@ -416,9 +518,19 @@ function evaluate(
     const body = fn.body;
     if (!body) throw new Unresolved();
     if (!ts.isBlock(body)) return evaluate(ctx, inner, body, depth + 1);
-    const returns = body.statements.filter(ts.isReturnStatement);
-    if (returns.length !== 1 || !returns[0].expression) throw new Unresolved();
-    return evaluate(ctx, inner, returns[0].expression, depth + 1);
+    // Every value it can return; one that can't be worked out is {*}. So a query-string builder
+    // (`return qs ? `?${qs}` : ""`) gives "?{*}" and "", which end at the query string.
+    const returns = returnsOf(body);
+    if (returns.length === 0) throw new Unresolved();
+    return returns.flatMap((r) => {
+      if (!r.expression) throw new Unresolved();
+      try {
+        return evaluate(ctx, inner, r.expression, depth + 1);
+      } catch (error) {
+        if (!(error instanceof Unresolved)) throw error;
+        return [UNKNOWN];
+      }
+    });
   }
   if (
     ts.isIdentifier(e) ||
@@ -434,10 +546,13 @@ function evaluate(
   throw new Unresolved();
 }
 
-/** A path without its query string, or a trailing placeholder that can only be one. */
+/**
+ * A path without its query string, or a trailing parameter that can only be one. A trailing part
+ * that can't be worked out ({*}) stays, so the call is reported: it could be a path segment.
+ */
 export function normalizePath(path: string): string {
   const noQuery = path.split("?")[0];
-  return noQuery.replace(/\/\{[^/]*\}$/, "/");
+  return noQuery.replace(/\/\{[A-Za-z_$][\w$]*\}$/, "/");
 }
 
 function lineOf(node: ts.Node): number {
@@ -470,34 +585,67 @@ function scanFile(ctx: Context, module: Module, scan: Scan): void {
   const problem = (node: ts.Node, what: string) =>
     scan.problems.push(`${file}:${lineOf(node)}: ${what}`);
 
-  // The names publicApiClient has here, and the places it is used.
-  const names = new Set<string>();
-  const uses: ts.Expression[] = [];
+  // The names each client has here (local name → client), and the places they are used.
+  const names = new Map<string, string>();
+  const uses: { node: ts.Expression; client: string }[] = [];
+  const clientOf = (name: ts.Node | undefined): string | undefined =>
+    name && (ts.isIdentifier(name) || ts.isStringLiteral(name))
+      ? CLIENTS.has(name.text)
+        ? name.text
+        : undefined
+      : undefined;
   const visit = (node: ts.Node): void => {
-    if (
-      ts.isImportSpecifier(node) &&
-      (node.propertyName ?? node.name).text === CLIENT_NAME
-    ) {
-      names.add(node.name.text);
+    if (ts.isImportSpecifier(node)) {
+      const client = clientOf(node.propertyName ?? node.name);
+      if (client && !node.isTypeOnly && !node.parent.parent.isTypeOnly)
+        names.set(node.name.text, client);
+    } else if (ts.isExportSpecifier(node)) {
+      // Passed on under any name, its calls would be made where this script can't see them.
+      const local = node.propertyName ?? node.name;
+      const client =
+        clientOf(local) ??
+        (ts.isIdentifier(local) ? names.get(local.text) : undefined);
+      if (client && !node.isTypeOnly && !node.parent.parent.isTypeOnly)
+        problem(
+          node,
+          `${client} is exported again: call it where it is imported`,
+        );
+    } else if (ts.isBindingElement(node)) {
+      const client = clientOf(node.propertyName ?? node.name);
+      if (client)
+        problem(
+          node,
+          `${client} is destructured: import it by name and call it`,
+        );
     } else if (
       ts.isPropertyAccessExpression(node) &&
-      node.name.text === CLIENT_NAME
+      CLIENTS.has(node.name.text)
     ) {
-      uses.push(node);
+      uses.push({ node, client: node.name.text });
+    } else if (
+      ts.isElementAccessExpression(node) &&
+      clientOf(node.argumentExpression)
+    ) {
+      uses.push({
+        node,
+        client: clientOf(node.argumentExpression) as string,
+      });
     } else if (ts.isIdentifier(node) && names.has(node.text)) {
       const parent = node.parent;
       const declaration =
         ts.isImportSpecifier(parent) ||
         ts.isExportSpecifier(parent) ||
+        ts.isTypeQueryNode(parent) ||
         (ts.isPropertyAccessExpression(parent) && parent.name === node);
-      if (!declaration) uses.push(node);
+      if (!declaration)
+        uses.push({ node, client: names.get(node.text) as string });
     }
     ts.forEachChild(node, visit);
   };
   // Imports come first in a file, so every name is known before its uses.
   visit(source);
 
-  for (const use of uses) {
+  for (const { node: use, client } of uses) {
     const direct = callOn(use);
     if (direct) {
       calls.push({ call: direct });
@@ -523,6 +671,13 @@ function scanFile(ctx: Context, module: Module, scan: Scan): void {
       declaration.parent.flags & ts.NodeFlags.Const
     ) {
       const name = declaration.name.text;
+      if (ts.getCombinedModifierFlags(declaration) & ts.ModifierFlags.Export) {
+        problem(
+          declaration,
+          `${name} (bound to ${client}) is exported: its calls would be made where this script can't see them`,
+        );
+        continue;
+      }
       const pick = conditional
         ? {
             condition: conditional.condition.getText(),
@@ -535,6 +690,7 @@ function scanFile(ctx: Context, module: Module, scan: Scan): void {
           ts.isIdentifier(node) &&
           node.text === name &&
           node !== declaration.name &&
+          !ts.isTypeQueryNode(node.parent) &&
           !(
             ts.isPropertyAccessExpression(node.parent) &&
             node.parent.name === node
@@ -545,7 +701,7 @@ function scanFile(ctx: Context, module: Module, scan: Scan): void {
           else
             problem(
               node,
-              `${name} (bound to ${CLIENT_NAME}) is used other than by a call`,
+              `${name} (bound to ${client}) is used other than by a call`,
             );
         }
         ts.forEachChild(node, visitBound);
@@ -553,7 +709,7 @@ function scanFile(ctx: Context, module: Module, scan: Scan): void {
       visitBound(block);
       continue;
     }
-    problem(use, `${CLIENT_NAME} is used other than by a direct call`);
+    problem(use, `${client} is used other than by a direct call`);
   }
 
   for (const { call, pick } of calls) {
@@ -591,8 +747,9 @@ export function findings(root: string): Scan {
   const ctx: Context = { root, modules: new Map() };
   const scan: Scan = { found: [], problems: [] };
   for (const file of sourceFiles(join(root, "src"), root)) {
-    if (file === CLIENT_FILE) continue;
-    if (!readFileSync(join(root, file), "utf8").includes(CLIENT_NAME)) continue;
+    if (CLIENT_FILES.has(file)) continue;
+    const text = readFileSync(join(root, file), "utf8");
+    if (![...CLIENTS.keys()].some((name) => text.includes(name))) continue;
     const module = load(ctx, file);
     if (module) scanFile(ctx, module, scan);
   }
@@ -639,7 +796,7 @@ export function run(
   const scan = findings(io.root);
   const text = readFileSync(listPath, "utf8");
   const lines = readList(text);
-  const checked = lines.filter((l) => !l.reason.startsWith(SIGNED_OUT));
+  const checked = lines.filter((l) => !byHand(l.reason));
   const listed = new Set(checked.map((l) => l.key));
   const called = new Map<string, string>();
   for (const f of scan.found) if (!called.has(f.key)) called.set(f.key, f.at);
@@ -681,7 +838,7 @@ export function run(
     (sorted ? 0 : 1);
   if (bad === 0) {
     io.error(
-      `Public calls OK: ${called.size} endpoints called without a session, all listed; ${lines.length - checked.length} signed-out apiClient lines not checked.`,
+      `Public calls OK: ${called.size} endpoints called without a session, all listed; ${lines.length - checked.length} lines added by hand not checked.`,
     );
   }
   return bad ? 1 : 0;

@@ -3,7 +3,13 @@ import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { describe, expect, it } from "vitest";
-import { findings, LIST, normalizePath, run } from "./check-public-calls";
+import {
+  findings,
+  LIST,
+  normalizePath,
+  RAW_FETCH,
+  run,
+} from "./check-public-calls";
 
 function tree(files: Record<string, string>): string {
   const root = mkdtempSync(join(tmpdir(), "public-calls-"));
@@ -17,6 +23,8 @@ function tree(files: Record<string, string>): string {
 const BASE = {
   "src/api/client.ts":
     "export const apiClient = make(true);\nexport const publicApiClient = make(false);\n",
+  "src/api/server.ts":
+    "export const serverClient = make(true);\nexport const publicServerClient = make(false);\n",
   "src/api/endpoints.ts": [
     "const PROFILE = '/api/v1/profile/';",
     "export const endpoints = {",
@@ -71,7 +79,10 @@ describe("findings", () => {
       "src/features/events/api/events.api.ts": [
         'import { apiClient, publicApiClient } from "@/api/client";',
         'import { paths } from "./paths";',
-        "function qsOf(p: unknown): string { return String(p); }",
+        "function qsOf(p: unknown): string {",
+        "  const q = new URLSearchParams(String(p)).toString();",
+        '  return q ? `?${q}` : "";',
+        "}",
         "export const detail = async (id: string, authenticated = true) => {",
         "  const client = authenticated ? apiClient : publicApiClient;",
         "  const base = authenticated ? paths.base : paths.public.base;",
@@ -86,8 +97,169 @@ describe("findings", () => {
       "/api/v1/public/events/ | events",
       "/api/v1/public/events/{id}/ | events",
     ]);
-    // `${qs}` can't be worked out, but it ends the path: it can only be a query string.
+    // `${qs}` can't be worked out, but every value qsOf returns is "" or starts with "?".
     expect(findings(root).problems).toEqual([]);
+  });
+
+  it("reports a part it can't work out at the end of the path, unless it is a query string", () => {
+    const root = tree({
+      ...BASE,
+      "src/features/x/api/x.api.ts": [
+        'import { publicApiClient } from "@/api/client";',
+        "function seg(p: unknown): string {",
+        '  if (!p) return "";',
+        "  return String(p);",
+        "}",
+        "function query(all: boolean): string {",
+        "  const flags = [all].map((a) => {",
+        "    return String(a);",
+        "  });",
+        '  if (flags.length) return "?all=1";',
+        '  return "";',
+        "}",
+        "export const a = (id: string) => publicApiClient.get(`/api/v1/a/${seg(id)}`);",
+        "export const b = (all: boolean) => publicApiClient.get(`/api/v1/b/${query(all)}`);",
+        "export const c = (slug: string) => publicApiClient.get(`/api/v1/c/${slug}`);",
+        "",
+      ].join("\n"),
+    });
+    expect(keys(root)).toEqual([
+      "/api/v1/a/ | x",
+      "/api/v1/b/ | x",
+      "/api/v1/c/ | x",
+    ]);
+    expect(findings(root).problems).toEqual([
+      // Every value seg can return counts, and the returns of the function inside query don't.
+      "src/features/x/api/x.api.ts:13: can't work out the endpoint of this call (`/api/v1/a/${seg(id)}` gives /api/v1/a/{*})",
+    ]);
+  });
+
+  it("reads publicServerClient calls, and skips the files that make the clients", () => {
+    const root = tree({
+      ...BASE,
+      "src/app/api/auth/logout/route.ts": [
+        'import { publicServerClient } from "@/api/server";',
+        'export const POST = () => publicServerClient.post("/api/v1/auth/logout/", {});',
+        "",
+      ].join("\n"),
+    });
+    expect(findings(root)).toEqual({
+      found: [
+        {
+          key: "/api/v1/auth/logout/ | app",
+          at: "src/app/api/auth/logout/route.ts:2",
+        },
+      ],
+      problems: [],
+    });
+  });
+
+  it("reports a client exported again, bound and exported, or destructured", () => {
+    const root = tree({
+      ...BASE,
+      "src/features/x/api/again.ts":
+        'export { publicApiClient } from "@/api/client";\n',
+      "src/features/x/api/renamed.ts": [
+        'import { publicApiClient } from "@/api/client";',
+        "export { publicApiClient as pc };",
+        "",
+      ].join("\n"),
+      "src/features/x/api/bound.ts": [
+        'import { publicServerClient } from "@/api/server";',
+        "export const client = publicServerClient;",
+        "",
+      ].join("\n"),
+      "src/features/x/api/split.ts": [
+        'import * as clients from "@/api/client";',
+        "const { publicApiClient: open } = clients;",
+        'export const a = () => open.get("/api/v1/open/");',
+        "",
+      ].join("\n"),
+    });
+    const { found, problems } = findings(root);
+    expect(found).toEqual([]);
+    expect(problems.sort()).toEqual([
+      "src/features/x/api/again.ts:1: publicApiClient is exported again: call it where it is imported",
+      "src/features/x/api/bound.ts:2: client (bound to publicServerClient) is exported: its calls would be made where this script can't see them",
+      "src/features/x/api/renamed.ts:2: publicApiClient is exported again: call it where it is imported",
+      "src/features/x/api/split.ts:2: publicApiClient is destructured: import it by name and call it",
+    ]);
+  });
+
+  it("reads a client reached through a namespace import, and ignores its type", () => {
+    const root = tree({
+      ...BASE,
+      "src/features/x/api/x.api.ts": [
+        'import * as clients from "@/api/client";',
+        'import type { publicApiClient } from "@/api/client";',
+        "type Client = typeof publicApiClient;",
+        'export const a = () => clients.publicApiClient.get("/api/v1/dot/");',
+        'export const b = () => clients["publicApiClient"].get("/api/v1/brackets/");',
+        'export const keep = { c: clients["publicApiClient"] };',
+        "export const typed = (c: Client) => c;",
+        "",
+      ].join("\n"),
+      "src/features/x/api/y.api.ts": [
+        'import { publicApiClient } from "@/api/client";',
+        "export type C = typeof publicApiClient;",
+        'export const y = () => publicApiClient.get("/api/v1/y/");',
+        "",
+      ].join("\n"),
+    });
+    const { found, problems } = findings(root);
+    expect(found.map((f) => f.key).sort()).toEqual([
+      "/api/v1/brackets/ | x",
+      "/api/v1/dot/ | x",
+      "/api/v1/y/ | x",
+    ]);
+    expect(problems).toEqual([
+      "src/features/x/api/x.api.ts:6: publicApiClient is used other than by a direct call",
+    ]);
+  });
+
+  it("follows the nearest declaration of a name, and never a loop or catch variable", () => {
+    const root = tree({
+      ...BASE,
+      "src/features/x/api/x.api.ts": [
+        'import { publicApiClient } from "@/api/client";',
+        'const PATH = "/api/v1/outer/";',
+        "export function a(items: string[]) {",
+        "  for (const PATH of items) publicApiClient.get(PATH);",
+        "}",
+        "export function b() {",
+        "  try {",
+        "    throw new Error();",
+        "  } catch (PATH) {",
+        "    return publicApiClient.get(PATH);",
+        "  }",
+        "}",
+        "export function c() {",
+        "  {",
+        '    const PATH = "/api/v1/inner/";',
+        "    return publicApiClient.get(PATH);",
+        "  }",
+        "}",
+        "export function d({ PATH }: { PATH: string }) {",
+        "  return publicApiClient.get(PATH);",
+        "}",
+        "export const e = () => publicApiClient.get(PATH);",
+        "export function f(q: string) {",
+        "  function query(): string {",
+        '    return q ? `?${q}` : "";',
+        "  }",
+        "  return publicApiClient.get(`/api/v1/nested/${query()}`);",
+        "}",
+        "",
+      ].join("\n"),
+    });
+    const { found, problems } = findings(root);
+    expect(found.map((f) => f.key).sort()).toEqual([
+      "/api/v1/inner/ | x",
+      "/api/v1/nested/ | x", // a function declared in a function is followed too
+      "/api/v1/outer/ | x",
+    ]);
+    expect(problems).toHaveLength(3);
+    expect(problems.map((p) => p.split(":")[1])).toEqual(["4", "10", "20"]);
   });
 
   it("follows `export *` and renamed re-exports", () => {
@@ -135,6 +307,25 @@ describe("findings", () => {
     expect(problems).toEqual([
       "src/features/x/api/x.api.ts:8: publicApiClient is used other than by a direct call",
       "src/features/x/api/x.api.ts:5: can't work out the endpoint of this call (path): use a path from src/api/endpoints.ts or the feature's paths",
+    ]);
+  });
+
+  it("never follows an exported let from another module", () => {
+    const root = tree({
+      ...BASE,
+      "src/features/x/api/paths.ts":
+        'export let BASE_PATH = "/api/v1/mutable/";\n',
+      "src/features/x/api/x.api.ts": [
+        'import { publicApiClient } from "@/api/client";',
+        'import { BASE_PATH } from "./paths";',
+        "export const a = () => publicApiClient.get(BASE_PATH);",
+        "",
+      ].join("\n"),
+    });
+    const { found, problems } = findings(root);
+    expect(found).toEqual([]);
+    expect(problems).toEqual([
+      "src/features/x/api/x.api.ts:3: can't work out the endpoint of this call (BASE_PATH): use a path from src/api/endpoints.ts or the feature's paths",
     ]);
   });
 
@@ -230,7 +421,8 @@ describe("findings", () => {
 describe("normalizePath", () => {
   it.each([
     ["/api/v1/a/?x=1", "/api/v1/a/"],
-    ["/api/v1/a/{*}", "/api/v1/a/"],
+    ["/api/v1/a/{*}", "/api/v1/a/{*}"],
+    ["/api/v1/a/{slug}", "/api/v1/a/"],
     ["/api/v1/a/{id}/", "/api/v1/a/{id}/"],
     ["/api/v1/a/{id}/?{*}", "/api/v1/a/{id}/"],
   ])("%s → %s", (path, expected) => {
@@ -260,10 +452,13 @@ describe("run", () => {
     return { code, errors, root };
   }
 
-  it("passes when every call is listed, and doesn't check signed-out apiClient lines", () => {
-    const { code, errors } = check(`${HEADER}${IG}\n${SIGNED_OUT_LINE}\n`);
+  it("passes when every call is listed, and doesn't check the lines added by hand", () => {
+    const rawFetch = `/api/v1/auth/get-access-token/ | api | ${RAW_FETCH}: renews the session`;
+    const { code, errors } = check(
+      `${HEADER}${rawFetch}\n${IG}\n${SIGNED_OUT_LINE}\n`,
+    );
     expect(errors).toEqual([
-      "Public calls OK: 1 endpoints called without a session, all listed; 1 signed-out apiClient lines not checked.",
+      "Public calls OK: 1 endpoints called without a session, all listed; 2 lines added by hand not checked.",
     ]);
     expect(code).toBe(0);
   });
