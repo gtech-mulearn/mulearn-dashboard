@@ -6,7 +6,9 @@
  * Moved here from the `learningCircle` group of src/api/endpoints.ts; no code outside the feature
  * used it, so the whole group moved.
  */
-export const learningCirclePaths = {
+import { definePaths } from "@/api/paths";
+
+export const learningCirclePaths = definePaths({
   // Circle Management
   /** GET - List all learning circles */
   list: "/api/v1/dashboard/learningcircle/list/",
@@ -90,4 +92,4 @@ export const learningCirclePaths = {
   /** GET - Export meeting attendees as CSV (owner/lead only) */
   meetingReportExport: (id: string) =>
     `/api/v1/dashboard/learningcircle/meeting/report/export/${id}/`,
-} as const;
+} as const);

@@ -6,8 +6,9 @@
  *
  * Scans every file under src/ and config/ the build compiles (.ts, .tsx, .js, .jsx and their .m and
  * .c forms; tsconfig.json has allowJs), the files that make the clients included, except tests
- * (*.test.*, *.spec.*). Imports resolve through `@/`, `config/` and relative paths, an ESM `.js`
- * also to its `.ts` or `.tsx`. It finds each call of publicApiClient or publicServerClient
+ * (*.test.*, *.spec.*). Imports resolve through `@/`, `config/` and relative paths, `.` and `..`
+ * in them too, an ESM `.js` also to its `.ts` or `.tsx`. Two files one import could name
+ * (x.ts and x.js) are reported: the build may take the one the script doesn't. It finds each call of publicApiClient or publicServerClient
  * .get/post/put/patch/delete, and of a local const bound to one
  * (`const client = authenticated ? apiClient : publicApiClient`), and works out the call's
  * endpoint path from its first argument:
@@ -20,11 +21,12 @@
  *     own `{name}`, so an endpoint has one name for it whoever calls;
  *   - `endpoints.*` and a feature's own path objects, following imports, default and namespace
  *     imports, and re-exports (own and named exports before `export *`, which never passes on a
- *     default), with the functions in them called the same way. The last property with a key
- *     counts; it can't be followed when a spread or a computed key comes after it, or when some
- *     file changes the object: `x.a = …`, `Object.assign(x, …)` and the like, through any name that
- *     reaches it (a const, an import, a namespace, a re-export, a let or var that holds it, `this` in
- *     its own methods). `Object.freeze(…)` around it changes nothing;
+ *     default), with the functions in them called the same way. Only an object literal passed
+ *     straight to definePaths (src/api/paths.ts) is followed, an object nested in it too: that
+ *     freezes it before any other code can reach it, so a write through any name throws and the
+ *     literal is what a call reads. A plain object, one frozen any other way, one passed to
+ *     definePaths through a name, or a getter can't be followed. The last property with a key
+ *     counts; it can't be followed when a spread or a computed key comes after it;
  *   - a conditional on the same condition as the client's takes the client's public branch. The
  *     same condition is the same text, with no call or assignment in it, and each name in it the
  *     same declaration, one that can't change: a const, an enum, a namespace import, an import of
@@ -34,20 +36,27 @@
  * The query string is dropped. A parameter stays in the path as `{name}`, at its end too
  * (`badges/${muid}`). A part it can't work out ({*}) is reported unless it is in the query string:
  * a query-string builder whose every return is "" or starts with "?" counts as one, and so does
- * everything after a `+` whose left side always has a "?". A `{name}` that may stand for any path,
- * not one id, is reported: a name with a word such as path, url, endpoint, route or segment in it
- * (`subPath`, `endpoint_url`), or one right after the version (`/api/v1/{x}`). More than 256 paths
- * from one call is reported as one it can't work out.
+ * everything after a `+` whose left side always has a "?". Each path must have the shape
+ * `/api/v<n>/<written segment>/…`: every segment written out (letters, digits, `.`, `_`, `~`, `-`;
+ * not `.` or `..`) or exactly one `{name}`, where the name has no word that says it holds a path,
+ * such as path, url, endpoint, route, prefix or segment (`subPath`, `pathname`). Any other shape,
+ * a placeholder glued to written text or right after the version included, may reach any
+ * endpoint and is reported. More than 256 paths from one call is reported as one it can't work
+ * out.
  *
  * A client is reached only by its name. Reported: a client's file imported as a namespace and used
  * other than as `ns.client` or `ns["client"]`, exported again (`export * from`), or imported at run
  * time (`import()`, `require`, also with a built path that could name the file). In the files that
- * make the clients, a client made that isn't publicApiClient, publicServerClient, apiClient or
- * serverApiClient, or the function that makes them exported, is reported: the script wouldn't
- * check it.
+ * make the clients, each known client (publicApiClient, publicServerClient, apiClient,
+ * serverApiClient) must be made by a call to a function declared, unexported, at the top of that
+ * file, and that function's name used for nothing else but a type: any other use (an export of
+ * any kind, an alias, another call) could make a client the script wouldn't check, and is
+ * reported.
  *
- * Not seen: a fetch() made without a client (list it by hand as "raw fetch"), and a path object
- * changed by a function it is passed to.
+ * The clients never let a call's options change its session: an Authorization header in
+ * `options.headers` is dropped, and the client's own method and session always win.
+ *
+ * Not seen: a fetch() made without a client (list it by hand as "raw fetch").
  *
  * The list has one line per endpoint and feature: `<endpoint path> | <feature> | <why it needs no
  * session>`. Lines whose reason starts with "signed-out apiClient" (apiClient calls made while the
@@ -89,6 +98,8 @@ const CLIENTS = new Map([
   ["publicApiClient", "src/api/client.ts"],
   ["publicServerClient", "src/api/server.ts"],
 ]);
+/** The function that freezes a path object and every object in it (frozenLiteral). */
+const PATHS_HELPER = { file: "src/api/paths.ts", name: "definePaths" };
 /** The clients that send the session, each with the file that makes it. */
 const SESSION_CLIENTS = new Map([
   ["apiClient", "src/api/client.ts"],
@@ -101,24 +112,19 @@ const UNKNOWN = "{*}";
 const MAX_DEPTH = 40;
 // More paths than this from one call can't be listed; it is reported as one it can't work out.
 const MAX_PATHS = 256;
-// The words of a placeholder's name that say it holds a path, or part of one, not an id.
-const PATH_WORDS = new Set([
+// Parts of a placeholder's name that say it holds a path, or part of one, not an id: found
+// anywhere in the name (`subpath`, `pathname`, `endpointUrl`). "uri" counts only as a whole word.
+const PATH_WORDS = [
   "path",
-  "paths",
   "url",
-  "urls",
-  "uri",
   "endpoint",
-  "endpoints",
   "route",
-  "routes",
   "href",
+  "prefix",
   "suffix",
   "resource",
-  "resources",
   "segment",
-  "segments",
-]);
+];
 
 /** A call's endpoint that can't be worked out statically. */
 class Unresolved extends Error {}
@@ -131,10 +137,6 @@ interface Module {
 interface Context {
   root: string;
   modules: Map<string, Module | null>;
-  /** The object literals some file may change (mutatedObjects), worked out once. */
-  mutated?: Set<ts.Node>;
-  /** Set while mutatedObjects works them out: every object is followed then. */
-  collecting?: boolean;
 }
 
 /** A call's argument, bound to the parameter it fills: worked out where the call is. */
@@ -224,8 +226,8 @@ function load(ctx: Context, file: string): Module | null {
 
 /** The project path an import specifier starts from, or null for a package. */
 function importBase(importer: string, spec: string): string | null {
-  if (spec.startsWith("@/")) return `src/${spec.slice(2)}`;
-  if (spec.startsWith("config/")) return spec;
+  if (spec.startsWith("@/")) return posix.normalize(`src/${spec.slice(2)}`);
+  if (spec.startsWith("config/")) return posix.normalize(spec);
   if (spec.startsWith(".")) {
     return posix.normalize(posix.join(posix.dirname(importer), spec));
   }
@@ -769,128 +771,6 @@ function boundCondition(
     : condition;
 }
 
-/** The object literal `this` is in a method of, if it is one. */
-function thisObject(node: ts.Node): ts.ObjectLiteralExpression | null {
-  let fn: ts.Node | undefined = node.parent;
-  while (fn && !(isFunctionLike(fn) && !ts.isArrowFunction(fn))) {
-    if (ts.isClassLike(fn)) return null;
-    fn = fn.parent;
-  }
-  if (!fn) return null;
-  // A method or accessor of the literal, or a function expression one of its keys holds.
-  const holder = ts.isFunctionExpression(fn) ? fn.parent : fn;
-  const object =
-    ts.isFunctionExpression(fn) && !ts.isPropertyAssignment(holder)
-      ? null
-      : holder.parent;
-  return object && ts.isObjectLiteralExpression(object) ? object : null;
-}
-
-/**
- * The object literals some source file may change: through `x.a = …`, `x.a++`, `delete x.a`, or
- * `Object.assign(x, …)` (and the like), where x is followed to its literal as a read is (through
- * consts, imports, namespaces and re-exports), `this.a = …` in a method of the literal, or by being
- * held in a let or var (`let p = paths`), which can't be followed. A path read from one of them
- * isn't worked out: its value may not be what its literal says.
- */
-function mutatedObjects(ctx: Context): Set<ts.Node> {
-  if (ctx.mutated) return ctx.mutated;
-  const objects = new Set<ts.Node>();
-  ctx.mutated = objects;
-  ctx.collecting = true;
-  try {
-    collectMutations(ctx, objects);
-  } finally {
-    ctx.collecting = false;
-  }
-  return objects;
-}
-
-function collectMutations(ctx: Context, objects: Set<ts.Node>): void {
-  const add = (module: Module, owner: ts.Expression): void => {
-    const e = unwrap(owner);
-    if (e.kind === ts.SyntaxKind.ThisKeyword) {
-      const object = thisObject(e);
-      if (object) objects.add(object);
-      return;
-    }
-    const resolved = follow(
-      ctx,
-      resolveNode(ctx, { module, args: new Map() }, e, 0),
-      0,
-    );
-    if (resolved && "node" in resolved) {
-      const object = unwrap(resolved.node);
-      if (ts.isObjectLiteralExpression(object)) objects.add(object);
-    }
-  };
-  // The object a write to `left` changes: x for x.a and x["a"].
-  const changed = (module: Module, left: ts.Expression): void => {
-    const e = unwrap(left);
-    if (ts.isPropertyAccessExpression(e) || ts.isElementAccessExpression(e)) {
-      add(module, e.expression);
-    }
-  };
-  const targets = (module: Module, left: ts.Node): void => {
-    const e = ts.isExpression(left) ? unwrap(left) : left;
-    if (ts.isPropertyAccessExpression(e) || ts.isElementAccessExpression(e)) {
-      changed(module, e);
-    } else if (
-      ts.isObjectLiteralExpression(e) ||
-      ts.isArrayLiteralExpression(e) ||
-      ts.isPropertyAssignment(e) ||
-      ts.isSpreadElement(e) ||
-      ts.isSpreadAssignment(e)
-    ) {
-      ts.forEachChild(e, (child) => targets(module, child));
-    }
-  };
-  // An object held in a let or var: what it holds next can't be followed, nor its changes.
-  const held = (module: Module, value: ts.Expression | undefined): void => {
-    const e = value && unwrap(value);
-    if (e && (ts.isIdentifier(e) || ts.isPropertyAccessExpression(e))) {
-      add(module, e);
-    }
-  };
-  for (const file of projectFiles(ctx.root)) {
-    const module = load(ctx, file);
-    if (!module) continue;
-    const visit = (n: ts.Node): void => {
-      if (
-        ts.isBinaryExpression(n) &&
-        n.operatorToken.kind >= ts.SyntaxKind.FirstAssignment &&
-        n.operatorToken.kind <= ts.SyntaxKind.LastAssignment
-      ) {
-        targets(module, n.left);
-        if (ts.isIdentifier(unwrap(n.left))) held(module, n.right);
-      } else if (
-        ts.isVariableDeclarationList(n) &&
-        !(n.flags & ts.NodeFlags.Const)
-      ) {
-        for (const d of n.declarations) held(module, d.initializer);
-      } else if (
-        (ts.isPrefixUnaryExpression(n) || ts.isPostfixUnaryExpression(n)) &&
-        (n.operator === ts.SyntaxKind.PlusPlusToken ||
-          n.operator === ts.SyntaxKind.MinusMinusToken)
-      ) {
-        targets(module, n.operand);
-      } else if (ts.isDeleteExpression(n)) {
-        targets(module, n.expression);
-      } else if (
-        ts.isCallExpression(n) &&
-        n.arguments[0] &&
-        /^(Object\.(assign|defineProperty|defineProperties|setPrototypeOf)|Reflect\.(set|defineProperty|deleteProperty))$/.test(
-          n.expression.getText(),
-        )
-      ) {
-        add(module, n.arguments[0]);
-      }
-      ts.forEachChild(n, visit);
-    };
-    visit(module.source);
-  }
-}
-
 /** Whether a binding (a name, or a destructuring pattern) binds `name`. */
 function bindsName(binding: ts.BindingName, name: string): boolean {
   if (ts.isIdentifier(binding)) return binding.text === name;
@@ -1024,14 +904,62 @@ function follow(
   return current;
 }
 
-/** `x` for `Object.freeze(x)`, which holds what x holds. */
-function frozen(e: ts.Expression): ts.Expression | null {
-  return ts.isCallExpression(e) &&
-    e.arguments.length === 1 &&
-    !ts.isSpreadElement(e.arguments[0]) &&
-    e.expression.getText() === "Object.freeze"
-    ? e.arguments[0]
-    : null;
+/** Whether `callee`, in `module`, is definePaths from src/api/paths.ts, never reassigned there. */
+function isPathsHelper(
+  ctx: Context,
+  module: Module,
+  callee: ts.Expression,
+  depth: number,
+): boolean {
+  const e = unwrap(callee);
+  if (!ts.isIdentifier(e)) return false;
+  const binding = lookup(ctx, { module, args: new Map() }, e, e.text, depth);
+  if (binding?.kind !== "value") return false;
+  const node = binding.node as ts.Node;
+  return (
+    binding.module.file === PATHS_HELPER.file &&
+    ts.isFunctionDeclaration(node) &&
+    node.name?.text === PATHS_HELPER.name &&
+    !assignedIn(binding.module.source, PATHS_HELPER.name)
+  );
+}
+
+/**
+ * Whether an object literal is frozen for good: the argument of definePaths(), or an object one
+ * holds as a property's value, at any depth. definePaths freezes them all as the module loads,
+ * before any other code can reach them, so nothing done through any name can change them.
+ */
+function frozenLiteral(
+  ctx: Context,
+  module: Module,
+  object: ts.ObjectLiteralExpression,
+  depth: number,
+): boolean {
+  let node: ts.Node = object;
+  for (;;) {
+    const parent = node.parent;
+    if (
+      ts.isParenthesizedExpression(parent) ||
+      ts.isAsExpression(parent) ||
+      ts.isSatisfiesExpression(parent) ||
+      ts.isTypeAssertionExpression(parent)
+    ) {
+      node = parent;
+    } else if (
+      ts.isPropertyAssignment(parent) &&
+      parent.initializer === node &&
+      ts.isObjectLiteralExpression(parent.parent)
+    ) {
+      node = parent.parent;
+    } else {
+      return (
+        ts.isCallExpression(parent) &&
+        parent.arguments.length === 1 &&
+        parent.arguments[0] === node &&
+        isPathsHelper(ctx, module, parent.expression, depth)
+      );
+    }
+  }
 }
 
 /** An expression resolved through names and property accesses to the node that holds its value. */
@@ -1081,8 +1009,8 @@ function resolveNode(
     }
     const object = unwrap(owner.node);
     if (!ts.isObjectLiteralExpression(object)) return null;
-    // An object some file may change may not hold what its literal says.
-    if (!ctx.collecting && mutatedObjects(ctx).has(object)) return null;
+    // Any other object may not hold what its literal says by the time the call is made.
+    if (!frozenLiteral(ctx, owner.scope.module, object, depth + 1)) return null;
     // The last property with the key wins; a spread or a computed key after it may replace it.
     const properties = object.properties;
     let index = -1;
@@ -1110,8 +1038,15 @@ function resolveNode(
     }
     return null;
   }
-  const inner = frozen(e);
-  if (inner) return resolveNode(ctx, scope, inner, depth + 1);
+  // definePaths(x) holds what x holds, frozen.
+  if (
+    ts.isCallExpression(e) &&
+    e.arguments.length === 1 &&
+    !ts.isSpreadElement(e.arguments[0]) &&
+    isPathsHelper(ctx, scope.module, e.expression, depth + 1)
+  ) {
+    return resolveNode(ctx, scope, e.arguments[0], depth + 1);
+  }
   return { node: e, scope };
 }
 
@@ -1270,21 +1205,20 @@ function evaluate(
     if (!resolved || "namespace" in resolved) throw new Unresolved();
     if ("param" in resolved) {
       // A parameter stands for the argument given for it. A value of it that is only a
-      // placeholder, or one it can't work out, is `{name}` under this parameter's name, so an
-      // endpoint has one key whatever its callers call their own variables.
+      // placeholder is `{name}` under this parameter's name, so an endpoint has one key whatever
+      // its callers call their own variables, unless the caller's name says it holds a path. A
+      // part it can't work out stays one.
       const own = `{${resolved.param}}`;
       const given = resolved.arg;
       if (!given) return [own];
-      try {
-        return few(
-          evaluate(ctx, given.scope, given.node, depth + 1).map((v) =>
-            /^\{[^}]*\}$/.test(v) ? own : v,
-          ),
-        );
-      } catch (error) {
-        if (!(error instanceof Unresolved)) throw error;
-        return [own];
-      }
+      return few(
+        orUnknown(() => evaluate(ctx, given.scope, given.node, depth + 1)).map(
+          (v) => {
+            const only = /^\{([^}]*)\}$/.exec(v);
+            return only && only[1] !== "*" && !pathWorded(only[1]) ? own : v;
+          },
+        ),
+      );
     }
     if (resolved.node === e) throw new Unresolved();
     return evaluate(ctx, resolved.scope, resolved.node, depth + 1);
@@ -1292,19 +1226,41 @@ function evaluate(
   throw new Unresolved();
 }
 
+/** Whether a placeholder's name says it holds a path, or part of one, not an id (`subpath`). */
+function pathWorded(name: string): boolean {
+  const lower = name.toLowerCase();
+  if (PATH_WORDS.some((word) => lower.includes(word))) return true;
+  return name
+    .split(/[_$-]|(?<=[a-z0-9])(?=[A-Z])/)
+    .some((word) => word.toLowerCase() === "uri");
+}
+
 /**
- * A placeholder in a path that may stand for any path, not one id: a parameter whose name says it
- * holds a path (`path`, `subUrl`, `endpoint`), or one right after the API's version (`/api/v1/{x}`).
+ * What is wrong with a path's shape, or null. A listed path starts with /api/v<n>/ and a written
+ * segment; after that each segment is written out (no "." or "..") or is one placeholder whose
+ * name doesn't say it holds a path. A placeholder anywhere else may stand for any path, not one id.
  */
-export function widePlaceholder(path: string): string | null {
-  for (const match of path.matchAll(/\{([^}]*)\}/g)) {
-    const name = match[1];
-    if (name === "*") continue;
-    const words = name
-      .split(/[_$-]|(?<=[a-z0-9])(?=[A-Z])/)
-      .map((w) => w.toLowerCase());
-    if (words.some((w) => PATH_WORDS.has(w))) return match[0];
-    if (/^\/api\/v\d+\/$/.test(path.slice(0, match.index))) return match[0];
+export function pathShapeProblem(path: string): string | null {
+  const version = /^\/api\/v\d+\//.exec(path);
+  if (!version) return "it doesn't start with /api/v<n>/ and a written segment";
+  const segments = path.slice(version[0].length).split("/");
+  if (segments.at(-1) === "") segments.pop();
+  for (const [i, segment] of segments.entries()) {
+    const placeholder = /^\{([^}]*)\}$/.exec(segment);
+    if (placeholder) {
+      if (i === 0) {
+        return `${segment} comes right after the version, so it may stand for any path`;
+      }
+      if (pathWorded(placeholder[1])) {
+        return `${segment} may stand for any path: its name says it holds one`;
+      }
+    } else if (
+      segment === "." ||
+      segment === ".." ||
+      !/^[A-Za-z0-9._~-]+$/.test(segment)
+    ) {
+      return `the segment "${segment}" isn't a written-out name or one whole placeholder`;
+    }
   }
   return null;
 }
@@ -1333,11 +1289,19 @@ function inTypeQuery(node: ts.Node): boolean {
 }
 
 /**
- * In a file that makes clients, each call of the function that makes them that isn't one of the
- * known clients: a client this script doesn't know would go unchecked.
+ * In a file that makes clients, every use of a function that makes them other than making one of
+ * the known clients: a client this script doesn't know would go unchecked. The function must be
+ * declared in the file and not exported; each mention of it is its declaration, the call that
+ * makes a known client, or a type (`typeof make`). An alias, an export of any kind, a call made
+ * anywhere else or a value passed on is reported, and so is a known client made some other way.
  */
-function unknownClients(module: Module): ts.Node[] {
-  const known = new Map<string, ts.VariableDeclaration>();
+const MAKER_FIX =
+  "keep the function unexported in this file and call it only to make the clients in CLIENTS (they send no session) or SESSION_CLIENTS in scripts/check-public-calls.ts";
+
+function unknownClients(module: Module): { node: ts.Node; why: string }[] {
+  const found: { node: ts.Node; why: string }[] = [];
+  // The callee of each call that makes a known client, and the names those callees have.
+  const makes = new Set<ts.Node>();
   const makers = new Set<string>();
   for (const statement of module.source.statements) {
     if (!ts.isVariableStatement(statement)) continue;
@@ -1351,38 +1315,77 @@ function unknownClients(module: Module): ts.Node[] {
       ) {
         continue;
       }
-      known.set(d.name.text, d);
       const init = d.initializer && unwrap(d.initializer);
-      if (init && ts.isCallExpression(init))
-        makers.add(init.expression.getText());
+      if (
+        init &&
+        ts.isCallExpression(init) &&
+        ts.isIdentifier(init.expression)
+      ) {
+        makes.add(init.expression);
+        makers.add(init.expression.text);
+      } else {
+        found.push({
+          node: d,
+          why: `this client isn't made by a call to a function named here, so the script can't tell what else makes clients: ${MAKER_FIX}`,
+        });
+      }
     }
   }
-  const found: ts.Node[] = [];
-  const visit = (node: ts.Node): void => {
-    if (ts.isCallExpression(node) && makers.has(node.expression.getText())) {
-      let holder: ts.Node = node;
-      while (
-        ts.isParenthesizedExpression(holder.parent) ||
-        ts.isAsExpression(holder.parent)
-      ) {
-        holder = holder.parent;
+  const declared = new Set<string>();
+  for (const statement of module.source.statements) {
+    const declarations = ts.isFunctionDeclaration(statement)
+      ? [statement]
+      : ts.isVariableStatement(statement)
+        ? statement.declarationList.declarations
+        : [];
+    for (const d of declarations) {
+      if (d.name && ts.isIdentifier(d.name) && makers.has(d.name.text)) {
+        declared.add(d.name.text);
+        if (isExported(d)) {
+          found.push({
+            node: d,
+            why: `the function that makes the clients is exported, so any file could make a client this script doesn't know: ${MAKER_FIX}`,
+          });
+        }
       }
-      const declaration = holder.parent;
-      const isKnown =
-        ts.isVariableDeclaration(declaration) &&
-        declaration.initializer === holder &&
-        ts.isIdentifier(declaration.name) &&
-        known.get(declaration.name.text) === declaration;
-      if (!isKnown) found.push(node);
     }
-    if (
-      (ts.isFunctionDeclaration(node) || ts.isVariableDeclaration(node)) &&
-      node.name &&
-      ts.isIdentifier(node.name) &&
-      makers.has(node.name.text) &&
-      isExported(node)
-    ) {
-      found.push(node);
+  }
+  // A maker imported from elsewhere may be used there without this file seeing it.
+  for (const callee of makes) {
+    if (!declared.has((callee as ts.Identifier).text)) {
+      found.push({
+        node: callee,
+        why: `the function that makes this client isn't declared at the top of this file, so other files may call it to make clients this script doesn't know: ${MAKER_FIX}`,
+      });
+    }
+  }
+  const visit = (node: ts.Node): void => {
+    if (ts.isIdentifier(node) && makers.has(node.text) && !makes.has(node)) {
+      const parent = node.parent;
+      const isName =
+        (ts.isFunctionDeclaration(parent) ||
+          ts.isVariableDeclaration(parent)) &&
+        parent.name === node &&
+        parent.parent !== undefined &&
+        (ts.isSourceFile(parent.parent) ||
+          (ts.isVariableDeclarationList(parent.parent) &&
+            ts.isVariableStatement(parent.parent.parent) &&
+            ts.isSourceFile(parent.parent.parent.parent)));
+      const isKeyOrMember =
+        ((ts.isPropertyAccessExpression(parent) ||
+          ts.isPropertyAssignment(parent) ||
+          ts.isMethodDeclaration(parent) ||
+          ts.isPropertyDeclaration(parent) ||
+          ts.isPropertySignature(parent) ||
+          ts.isMethodSignature(parent)) &&
+          parent.name === node) ||
+        (ts.isQualifiedName(parent) && parent.right === node);
+      if (!isName && !isKeyOrMember && !inTypeQuery(node)) {
+        found.push({
+          node,
+          why: `the function that makes the clients is used here other than to make a known client, so a client this script doesn't know could be made: ${MAKER_FIX}`,
+        });
+      }
     }
     ts.forEachChild(node, visit);
   };
@@ -1451,12 +1454,7 @@ function scanFile(ctx: Context, module: Module, scan: Scan): void {
     if (made === file) names.set(client, client);
   }
   if (CLIENT_FILES.has(file)) {
-    for (const node of unknownClients(module)) {
-      problem(
-        node,
-        "a client this script doesn't know is made here: add it to CLIENTS (it sends no session) or SESSION_CLIENTS in scripts/check-public-calls.ts",
-      );
-    }
+    for (const { node, why } of unknownClients(module)) problem(node, why);
   }
   // Every import first: an import placed after its use still binds the name there.
   for (const statement of source.statements) {
@@ -1679,11 +1677,11 @@ function scanFile(ctx: Context, module: Module, scan: Scan): void {
         );
         continue;
       }
-      const wide = widePlaceholder(path);
-      if (wide) {
+      const shape = pathShapeProblem(path);
+      if (shape) {
         problem(
           call,
-          `${endpoint.getText()} gives ${path}: ${wide} may stand for any path. Call the client where the path is written out`,
+          `${endpoint.getText()} gives ${path}: ${shape}. Call the client with a path written out, a placeholder only for an id`,
         );
         continue;
       }
@@ -1695,7 +1693,22 @@ function scanFile(ctx: Context, module: Module, scan: Scan): void {
 export function findings(root: string): Scan {
   const ctx: Context = { root, modules: new Map() };
   const scan: Scan = { found: [], problems: [] };
-  for (const file of projectFiles(root)) {
+  const files = projectFiles(root);
+  // Two files one import could name (`./x` for x.ts and x.tsx): which one the bundler takes
+  // depends on its own order, so the script might read the other.
+  const byBase = new Map<string, string[]>();
+  for (const file of files) {
+    const base = file.replace(SOURCE, "");
+    byBase.set(base, [...(byBase.get(base) ?? []), file]);
+  }
+  for (const same of byBase.values()) {
+    if (same.length > 1) {
+      scan.problems.push(
+        `${same.join(", ")}: one import can name any of these files; rename all but one`,
+      );
+    }
+  }
+  for (const file of files) {
     const module = load(ctx, file);
     if (module) scanFile(ctx, module, scan);
   }
