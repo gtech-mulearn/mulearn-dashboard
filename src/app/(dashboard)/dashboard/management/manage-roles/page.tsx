@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import ManageRoles from "@/features/manage-roles/components/roles-table";
+import { ManageRoles } from "@/features/manage-roles";
 import { ADMIN_ROLES } from "@/lib/auth/roles";
 import { requireRole } from "@/lib/auth/server";
 

@@ -18,6 +18,7 @@ export {
   removeUserRole,
   updateRole,
 } from "./api/manage-roles.api";
+export { default as ManageRoles } from "./components/roles-table";
 export { manageRolesKeys } from "./hooks/query-keys";
 export {
   useAssignUserRole,
