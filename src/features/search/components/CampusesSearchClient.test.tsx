@@ -40,7 +40,7 @@ vi.mock("@/features/organizations/hooks", () => ({
   useStatesDropdown: () => ({ data: [] }),
   useAffiliations: () => ({ data: [] }),
 }));
-vi.mock("@/features/manage-locations/hooks", () => ({
+vi.mock("@/features/manage-locations", () => ({
   useZoneDropdown: (enabled: boolean) => {
     mocks.enabled.zones.push(enabled);
     return { data: [] };
