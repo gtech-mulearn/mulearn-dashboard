@@ -19,7 +19,7 @@ import {
   usePersonaCurrent,
   useSwitchPersona,
 } from "@/features/mentor";
-import { mujourneyKeys } from "@/features/mujourney/hooks/query-keys";
+import { mujourneyKeys } from "@/features/mujourney";
 import {
   AccountSettingsModal,
   Achievements,

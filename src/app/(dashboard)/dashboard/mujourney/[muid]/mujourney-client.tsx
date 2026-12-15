@@ -11,9 +11,12 @@ import { ArrowLeft } from "lucide-react";
 import Link from "next/link";
 import { useMemo } from "react";
 import { Button } from "@/components/ui/button";
-import { JourneyHeader, LevelCard } from "@/features/mujourney";
-import { usePublicUserJourney } from "@/features/mujourney/hooks";
-import type { TaskListPublic } from "@/features/mujourney/schemas";
+import {
+  JourneyHeader,
+  LevelCard,
+  type TaskListPublic,
+  usePublicUserJourney,
+} from "@/features/mujourney";
 
 interface PublicUserJourneyPageClientProps {
   muid: string;
