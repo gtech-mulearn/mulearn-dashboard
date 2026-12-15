@@ -4,8 +4,6 @@
 # After a fix, remove its line with: bun scripts/check-feature-imports.ts --update
 mujourney | src/components/dashboard/app-topbar.tsx | @/features/mujourney/components/GameProgressBar
 notification | src/components/dashboard/app-topbar.tsx | @/features/notification
-search | src/features/interest-groups/components/interest-groups-grid.tsx | @/features/search/components/SearchInput
-search | src/features/manage-ig/components/ig-grid.tsx | @/features/search/components/SearchInput
 tour | src/components/dashboard/app-sidebar.tsx | @/features/tour
 tour | src/components/dashboard/dashboard-overlays.tsx | @/features/tour
 url-shortener | src/app/(dashboard)/dashboard/url-shortener/page.tsx | @/features/url-shortener/components/url-shortener-view
