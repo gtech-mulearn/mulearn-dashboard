@@ -72,6 +72,10 @@ export function ReviewTaskDialog({
   onDeleteClose,
   onDelete,
 }: ReviewTaskDialogProps) {
+  const isVerified = !!reviewTarget?.is_verified;
+  const karmaValue = Number(reviewForm.karma || 0);
+  const isKarmaValid = Number.isInteger(karmaValue) && karmaValue >= 0;
+
   return (
     <>
       {/* Review & Status Update Dialog */}
@@ -170,10 +174,28 @@ export function ReviewTaskDialog({
                   ))}
                 </SelectContent>
               </Select>
+              {isVerified && (
+                <p className="text-xs text-muted-foreground">
+                  This task is verified. Changing its status revokes the awarded
+                  karma.
+                </p>
+              )}
             </div>
 
-            {/* Karma — visible only when COMPLETED */}
-            {reviewForm.status === "COMPLETED" && (
+            {/* Verified: karma is fixed; it can only be revoked by a status change */}
+            {isVerified && (
+              <div className="flex items-center justify-between p-3 rounded-xl border border-success/30 bg-success/5">
+                <span className="flex items-center gap-1.5 text-xs font-bold text-success">
+                  <CheckCircle2 className="w-4 h-4" /> Verified
+                </span>
+                <span className="text-xs font-bold text-foreground">
+                  {reviewTarget?.karma_awarded ?? 0} Karma awarded
+                </span>
+              </div>
+            )}
+
+            {/* Karma — visible only when COMPLETED and not yet verified */}
+            {reviewForm.status === "COMPLETED" && !isVerified && (
               <div className="space-y-2">
                 <Label className="text-xs font-medium text-muted-foreground">
                   Karma Points Awarded
@@ -181,6 +203,8 @@ export function ReviewTaskDialog({
                 <Input
                   type="number"
                   min="0"
+                  step="1"
+                  aria-invalid={!isKarmaValid}
                   value={reviewForm.karma}
                   onChange={(e) =>
                     onReviewFormChange({ ...reviewForm, karma: e.target.value })
@@ -223,10 +247,13 @@ export function ReviewTaskDialog({
             <Button variant="outline" onClick={onClose} className="font-bold">
               Cancel
             </Button>
-            {reviewForm.status === "COMPLETED" && (
+            {reviewForm.status === "COMPLETED" && !isVerified && (
               <Button
                 disabled={
-                  isVerifyPending || isReviewPending || isFetchingDetail
+                  isVerifyPending ||
+                  isReviewPending ||
+                  isFetchingDetail ||
+                  !isKarmaValid
                 }
                 onClick={onVerifyAndAward}
                 className="bg-success hover:bg-success/90 text-white font-bold gap-2"

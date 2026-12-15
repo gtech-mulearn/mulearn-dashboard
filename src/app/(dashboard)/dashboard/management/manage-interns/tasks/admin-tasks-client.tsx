@@ -16,6 +16,7 @@ import Pagination from "@/components/dashboard/table/pagination";
 import Table from "@/components/dashboard/table/Table";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Spinner } from "@/components/ui/spinner";
@@ -104,6 +105,7 @@ export function AdminTasksPageClient() {
     remark: "",
   });
 
+  const [revokeConfirmOpen, setRevokeConfirmOpen] = useState(false);
   const [reviewTaskId, setReviewTaskId] = useState<string | null>(null);
   const [initializedTaskId, setInitializedTaskId] = useState<string | null>(
     null,
@@ -486,20 +488,69 @@ export function AdminTasksPageClient() {
     });
   };
 
-  const handleVerifySubmit = () => {
+  const closeReview = () => {
+    setReviewTarget(null);
+    setReviewTaskId(null);
+    setInitializedTaskId(null);
+  };
+
+  // Fresh server copy when loaded; the row data otherwise.
+  const reviewCurrent = taskDetail ?? reviewTarget;
+
+  const submitReview = () => {
     if (!reviewTarget) return;
     const payload: TUpdateTaskPayload = {
       // karma_awarded is set only by the verify endpoint.
       status: reviewForm.status || undefined,
-      remark: reviewForm.remark || undefined,
+      // Send "" so clearing the remark actually removes it.
+      remark: reviewForm.remark,
     };
     reviewMutation.mutate(payload, {
       onSuccess: () => {
-        setReviewTarget(null);
-        setReviewTaskId(null);
-        setInitializedTaskId(null);
+        setRevokeConfirmOpen(false);
+        closeReview();
       },
     });
+  };
+
+  const handleVerifySubmit = () => {
+    // Backend revokes the awarded karma when a verified task's status changes.
+    if (
+      reviewCurrent?.is_verified &&
+      reviewForm.status !== reviewCurrent.status
+    ) {
+      setRevokeConfirmOpen(true);
+      return;
+    }
+    submitReview();
+  };
+
+  const handleVerifyAndAward = async () => {
+    if (!reviewCurrent) return;
+    const karma = Number(reviewForm.karma || 0);
+    if (!Number.isInteger(karma) || karma < 0) {
+      toast.error("Karma must be a whole number of 0 or more.");
+      return;
+    }
+    // Verify doesn't save status or remark, so save them first. Must run
+    // before verify: a status change on a verified task revokes its karma.
+    const patch: TUpdateTaskPayload = {};
+    if (reviewForm.status && reviewForm.status !== reviewCurrent.status) {
+      patch.status = reviewForm.status;
+    }
+    if (reviewForm.remark !== (reviewCurrent.remark ?? "")) {
+      patch.remark = reviewForm.remark;
+    }
+    try {
+      if (Object.keys(patch).length) await reviewMutation.mutateAsync(patch);
+      await verifyMutation.mutateAsync({
+        id: reviewCurrent.id,
+        karma_awarded: karma,
+      });
+      closeReview();
+    } catch {
+      // The hooks toast the error; keep the dialog open to retry.
+    }
   };
 
   return (
@@ -706,31 +757,27 @@ export function AdminTasksPageClient() {
         isVerifyPending={verifyMutation.isPending}
         deleteTarget={deleteTarget}
         isDeletePending={deleteMutation.isPending}
-        onClose={() => {
-          setReviewTarget(null);
-          setReviewTaskId(null);
-          setInitializedTaskId(null);
-        }}
+        onClose={closeReview}
         onReviewFormChange={setReviewForm}
         onVerifySubmit={handleVerifySubmit}
-        onVerifyAndAward={() => {
-          if (!reviewTarget) return;
-          verifyMutation.mutate(
-            {
-              id: reviewTarget.id,
-              karma_awarded: reviewForm.karma ? Number(reviewForm.karma) : 0,
-            },
-            {
-              onSuccess: () => {
-                setReviewTarget(null);
-                setReviewTaskId(null);
-                setInitializedTaskId(null);
-              },
-            },
-          );
-        }}
+        onVerifyAndAward={handleVerifyAndAward}
         onDeleteClose={() => setDeleteTarget(null)}
         onDelete={handleDelete}
+      />
+
+      <ConfirmDialog
+        open={revokeConfirmOpen}
+        onOpenChange={setRevokeConfirmOpen}
+        variant="warning"
+        title="Revoke karma?"
+        description={`This task is verified. Changing its status removes the ${
+          reviewCurrent?.karma_awarded ?? 0
+        } karma awarded to ${
+          reviewCurrent?.assigned_to_name || "the intern"
+        } and un-verifies the task.`}
+        confirmLabel="Change status"
+        isPending={reviewMutation.isPending}
+        onConfirm={submitReview}
       />
     </div>
   );

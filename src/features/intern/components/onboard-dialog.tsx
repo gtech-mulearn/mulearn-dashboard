@@ -216,7 +216,7 @@ export function OnboardDialog({ open, onOpenChange }: OnboardDialogProps) {
           </DialogTitle>
           <DialogDescription className="text-xs text-muted-foreground">
             {mode === "single"
-              ? "Search for a user by MUID, pick their team and set the tenure (join date can't be in the past)."
+              ? "Search for a user by MUID, pick their team and set the tenure."
               : "Upload an Excel spreadsheet (muid, team, lead, join_date, end_date) to onboard multiple interns at once."}
           </DialogDescription>
         </DialogHeader>
@@ -407,7 +407,6 @@ export function OnboardDialog({ open, onOpenChange }: OnboardDialogProps) {
                   <Input
                     id="onboard-join-date"
                     type="date"
-                    min={today}
                     value={joinDate}
                     onChange={(e) => setJoinDate(e.target.value)}
                     className="h-10 rounded-xl"
@@ -423,7 +422,6 @@ export function OnboardDialog({ open, onOpenChange }: OnboardDialogProps) {
                   <Input
                     id="onboard-end-date"
                     type="date"
-                    min={joinDate || today}
                     value={endDate}
                     onChange={(e) => setEndDate(e.target.value)}
                     className="h-10 rounded-xl"
