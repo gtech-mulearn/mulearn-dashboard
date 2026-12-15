@@ -24,7 +24,7 @@ const BASE = {
   "src/api/client.ts":
     "export const apiClient = make(true);\nexport const publicApiClient = make(false);\n",
   "src/api/server.ts":
-    "export const serverClient = make(true);\nexport const publicServerClient = make(false);\n",
+    "export const serverApiClient = make(true);\nexport const publicServerClient = make(false);\n",
   "src/api/endpoints.ts": [
     "const PROFILE = '/api/v1/profile/';",
     "export const endpoints = {",
@@ -135,7 +135,7 @@ describe("findings", () => {
     ]);
   });
 
-  it("reads publicServerClient calls, and skips the files that make the clients", () => {
+  it("reads publicServerClient calls", () => {
     const root = tree({
       ...BASE,
       "src/app/api/auth/logout/route.ts": [
@@ -258,7 +258,7 @@ describe("findings", () => {
     const root = tree({
       ...BASE,
       "src/api/server.ts": [
-        "export const serverClient = make(true);",
+        "export const serverApiClient = make(true);",
         "export const publicServerClient = make(false);",
         'export const inside = () => publicServerClient.get("/api/v1/inside/");',
         "",
@@ -630,7 +630,7 @@ describe("findings", () => {
     ]);
   });
 
-  it("skips tests, the client itself, and apiClient calls", () => {
+  it("skips tests, comments, and apiClient calls", () => {
     const root = tree({
       ...BASE,
       "src/features/x/api/x.test.ts":
@@ -639,6 +639,464 @@ describe("findings", () => {
         'import { apiClient } from "@/api/client";\n// publicApiClient.get("/api/v1/comment/");\napiClient.get("/api/v1/private/");\n',
     });
     expect(findings(root)).toEqual({ found: [], problems: [] });
+  });
+
+  it("binds a helper's arguments to its parameters, and reports a placeholder that may stand for any path", () => {
+    const root = tree({
+      ...BASE,
+      "src/features/x/api/x.api.ts": [
+        'import { publicApiClient } from "@/api/client";',
+        "const v1 = (path: string) => `/api/v1/${path}`;",
+        "const institutes = (orgType: string) => `/api/v1/organisation/institutes/${orgType}/`;",
+        'export const a = () => publicApiClient.get(v1("public/events/"));',
+        'export const b = () => publicApiClient.get(institutes("college"));',
+        "export const c = (kind: string) => publicApiClient.get(institutes(kind));",
+        "export const publicGet = (path: string) => publicApiClient.get(`/api/v1/${path}`);",
+        "export const d = (subPath: string) => publicApiClient.get(`/api/v1/public/${subPath}`);",
+        "export const e = (id: string) => publicApiClient.get(v1(id));",
+        'const withDefault = (kind = "school") => `/api/v1/organisation/institutes/${kind}/`;',
+        "export const f = () => publicApiClient.get(withDefault());",
+        "const moved = (path: string) => { path = path.trim(); return `/api/v1/public/${path}/`; };",
+        'export const g = () => publicApiClient.get(moved("x"));',
+        "export const h = (slug: string) => publicApiClient.get(`/api/v1/${slug}`);",
+        "const two = (a: string, b: string) => `/api/v1/two/${a}/${b}/`;",
+        'export const i = (xs: string[]) => publicApiClient.get(two(...xs, "lit"));',
+        "const first = (o: { x: string }) => o.x;",
+        'const fixedPaths = { x: "/api/v1/first/" };',
+        "export const j = () => publicApiClient.get(first(fixedPaths));",
+        "const call = (fn: () => string) => fn();",
+        'export const k = () => publicApiClient.get(call(() => "/api/v1/callback/"));',
+        "",
+      ].join("\n"),
+    });
+    expect(keys(root)).toEqual([
+      "/api/v1/callback/ | x",
+      "/api/v1/first/ | x",
+      "/api/v1/organisation/institutes/college/ | x",
+      "/api/v1/organisation/institutes/school/ | x",
+      // A caller's own variable gives the endpoint function's parameter name, so one key per endpoint.
+      "/api/v1/organisation/institutes/{orgType}/ | x",
+      "/api/v1/public/events/ | x",
+      // Past a spread argument, no argument can be matched to its parameter.
+      "/api/v1/two/{a}/{b}/ | x",
+    ]);
+    expect(findings(root).problems.map((p) => p.split(":")[1])).toEqual([
+      "7", // `/api/v1/${path}`: a wrapper whose path comes from its callers
+      "8", // {subPath}
+      "9", // v1(id): the placeholder right after the version is any path
+      "13", // a parameter the function assigns to can't be followed
+      "14", // {slug} right after the version
+    ]);
+  });
+
+  it("takes the public branch of a condition passed in as the argument of a path function", () => {
+    const root = tree({
+      ...BASE,
+      "src/features/x/api/paths.ts": [
+        "export const paths = {",
+        '  list: (authenticated: boolean) => (authenticated ? "/api/v1/private/" : "/api/v1/public/list/"),',
+        "};",
+        "",
+      ].join("\n"),
+      "src/features/x/api/x.api.ts": [
+        'import { apiClient, publicApiClient } from "@/api/client";',
+        'import { paths } from "./paths";',
+        "export const list = (authenticated = true) => {",
+        "  const client = authenticated ? apiClient : publicApiClient;",
+        "  return client.get(paths.list(authenticated));",
+        "};",
+        "export const other = (authenticated = true, guest = false) => {",
+        "  const client = authenticated ? apiClient : publicApiClient;",
+        "  return client.get(paths.list(guest));",
+        "};",
+        "",
+      ].join("\n"),
+    });
+    expect(keys(root)).toEqual([
+      "/api/v1/private/ | x", // from `other`: another condition gives both paths
+      "/api/v1/public/list/ | x",
+    ]);
+    expect(findings(root).found.map((f) => f.key)).toEqual([
+      "/api/v1/public/list/ | x",
+      "/api/v1/private/ | x",
+      "/api/v1/public/list/ | x",
+    ]);
+  });
+
+  it("reports a client the script doesn't know, made in a client's file", () => {
+    const root = tree({
+      ...BASE,
+      "src/api/client.ts": [
+        "export const apiClient = make(true);",
+        "export const publicApiClient = make(false);",
+        "export const publicBlobClient = make(false);",
+        "const holder = { c: make(false) };",
+        "export function make(authenticated: boolean) { return { authenticated }; }",
+        "",
+      ].join("\n"),
+    });
+    expect(findings(root).problems.map((p) => p.split(":")[1])).toEqual([
+      "3",
+      "4",
+      "5", // the function that makes clients, exported: any file could make one
+    ]);
+  });
+
+  it("reads a module's own export, or a named re-export, before one `export *` gives", () => {
+    const root = tree({
+      ...BASE,
+      "src/api/generated.ts":
+        'export const paths = { x: "/api/v1/generated/x/" };\n',
+      "src/api/override.ts":
+        'export const paths = { x: "/api/v1/override/x/" };\n',
+      "src/api/a.ts":
+        'export * from "./generated";\nexport const paths = { x: "/api/v1/local/x/" };\n',
+      "src/api/b.ts":
+        'export * from "./generated";\nexport { paths } from "./override";\n',
+      "src/api/c.ts":
+        'export * from "./generated";\nexport let paths = { x: "/api/v1/let/x/" };\n',
+      "src/api/withdefault.ts": 'export default { x: "/api/v1/default/x/" };\n',
+      "src/api/star.ts":
+        'export * from "./withdefault";\nexport * as all from "./override";\n',
+      "src/features/x/api/x.api.ts": [
+        'import { publicApiClient } from "@/api/client";',
+        'import { paths as a } from "@/api/a";',
+        'import { paths as b } from "@/api/b";',
+        'import { paths as c } from "@/api/c";',
+        "export const one = () => publicApiClient.get(a.x);",
+        "export const two = () => publicApiClient.get(b.x);",
+        "export const three = () => publicApiClient.get(c.x);",
+        'import { all } from "@/api/star";',
+        'import starDefault from "@/api/star";',
+        'import direct from "@/api/withdefault";',
+        "export const four = () => publicApiClient.get(all.paths.x);",
+        "export const five = () => publicApiClient.get(starDefault.x);",
+        "export const six = () => publicApiClient.get(direct.x);",
+        "",
+      ].join("\n"),
+    });
+    expect(keys(root)).toEqual([
+      "/api/v1/default/x/ | x",
+      "/api/v1/local/x/ | x",
+      "/api/v1/override/x/ | x",
+    ]);
+    // c's own `export let` hides the generated const, and a let can't be followed; `export *`
+    // never passes on a default export.
+    expect(findings(root).problems.map((p) => p.split(":")[1])).toEqual([
+      "7",
+      "12",
+    ]);
+  });
+
+  it("never follows an object changed through an alias, a namespace, a default import, a let or `this`", () => {
+    const root = tree({
+      ...BASE,
+      "src/features/x/api/p1.ts": 'export const p1 = { x: "/api/v1/p1/" };\n',
+      "src/features/x/api/p2.ts": 'export const p2 = { x: "/api/v1/p2/" };\n',
+      "src/features/x/api/p3.ts": 'export const p3 = { x: "/api/v1/p3/" };\n',
+      "src/features/x/api/p4.ts": 'export const p4 = { x: "/api/v1/p4/" };\n',
+      "src/features/x/api/p5.ts":
+        'const p5 = { x: "/api/v1/p5/" };\nexport default p5;\nexport { p5 };\n',
+      "src/features/x/api/p9.ts":
+        'const p9 = { x: "/api/v1/p9/" };\nexport default p9;\n',
+      "src/features/x/api/p6.ts":
+        'export const p6 = { x: "/api/v1/p6/" };\nexport const alias6 = p6;\n',
+      "src/features/x/api/p7.ts":
+        'export const p7 = { x: "/api/v1/p7/", set(v: string) { this.x = v; } };\n',
+      "src/features/x/api/p8.ts": 'export const p8 = { x: "/api/v1/p8/" };\n',
+      "src/features/x/api/p10.ts":
+        'export const p10 = { x: "/api/v1/p10/" };\nlet later: unknown;\nlater = p10;\n',
+      "src/features/x/api/p11.ts": [
+        'export const inner = { x: "/api/v1/inner/" };',
+        "export const outer = { inner, other: 0 };",
+        "outer.other = 1;",
+        'outer.inner.x = "/api/v1/secret/";',
+        "",
+      ].join("\n"),
+      "src/features/x/api/routes.ts": 'export { p2 as routes } from "./p2";\n',
+      "src/features/x/api/change.ts": [
+        'import { p1 } from "./p1";',
+        'import { p2 } from "./p2";',
+        'import * as P3 from "./p3";',
+        'import { p4 } from "./p4";',
+        'import p5 from "./p5";',
+        'import { alias6 } from "./p6";',
+        'p1.x = "/api/v1/secret/";',
+        'p2.x = "/api/v1/secret/";',
+        'P3.p3.x = "/api/v1/secret/";',
+        "let held = p4;",
+        'held = { x: "" };',
+        'p5.x = "/api/v1/secret/";',
+        'alias6.x = "/api/v1/secret/";',
+        "",
+      ].join("\n"),
+      "src/features/x/api/x.api.ts": [
+        'import { publicApiClient } from "@/api/client";',
+        'import { p1 } from "./p1";',
+        'import { routes } from "./routes";',
+        'import { p3 } from "./p3";',
+        'import { p4 } from "./p4";',
+        'import { p5 } from "./p5";',
+        'import { p6 } from "./p6";',
+        'import { p7 } from "./p7";',
+        'import { p8 } from "./p8";',
+        "const alias = p1;",
+        "export const a = () => publicApiClient.get(alias.x);",
+        "export const b = () => publicApiClient.get(routes.x);",
+        "export const c = () => publicApiClient.get(p3.x);",
+        "export const d = () => publicApiClient.get(p4.x);",
+        "export const e = () => publicApiClient.get(p5.x);",
+        "export const f = () => publicApiClient.get(p6.x);",
+        "export const g = () => publicApiClient.get(p7.x);",
+        "export const h = () => publicApiClient.get(p8.x);",
+        'import p9 from "./p9";',
+        "export const i = () => publicApiClient.get(p9.x);",
+        'import { p10 } from "./p10";',
+        'import { inner } from "./p11";',
+        "export const j = () => publicApiClient.get(p10.x);",
+        "export const k = () => publicApiClient.get(inner.x);",
+        "",
+      ].join("\n"),
+    });
+    expect(keys(root)).toEqual(["/api/v1/p8/ | x", "/api/v1/p9/ | x"]);
+    expect(findings(root).problems.map((p) => p.split(":")[1])).toEqual([
+      "11",
+      "12",
+      "13",
+      "14",
+      "15",
+      "16",
+      "17",
+      "23", // held in a let by a later assignment
+      "24", // changed through another object, itself changed first
+    ]);
+  });
+
+  it("takes the public branch only for a condition that can't change in between", () => {
+    const root = tree({
+      ...BASE,
+      "src/features/x/api/flags.ts":
+        "export let guest = false;\nexport const fixedGuest = false;\nexport function flip() { guest = !guest; }\n",
+      "src/features/x/api/x.api.ts": [
+        'import { apiClient, publicApiClient } from "@/api/client";',
+        'import { guest, fixedGuest } from "./flags";',
+        "export const a = (opts: { guest: boolean }) => {",
+        "  const client = opts.guest ? publicApiClient : apiClient;",
+        "  opts.guest = !opts.guest;",
+        '  return client.get(opts.guest ? "/api/v1/a-public/" : "/api/v1/a-private/");',
+        "};",
+        "export const b = () => {",
+        "  const client = guest ? publicApiClient : apiClient;",
+        '  return client.get(guest ? "/api/v1/b-public/" : "/api/v1/b-private/");',
+        "};",
+        "export const c = (flags: boolean[], on: boolean) => {",
+        "  const client = on ? publicApiClient : apiClient;",
+        "  for (on of flags) break;",
+        '  return client.get(on ? "/api/v1/c-public/" : "/api/v1/c-private/");',
+        "};",
+        "export const d = () => {",
+        "  const client = online ? publicApiClient : apiClient;",
+        '  return client.get(online ? "/api/v1/d-public/" : "/api/v1/d-private/");',
+        "};",
+        "export const e = () => {",
+        "  const client = fixedGuest ? publicApiClient : apiClient;",
+        '  return client.get(fixedGuest ? "/api/v1/e-public/" : "/api/v1/e-private/");',
+        "};",
+        "function check() { return true; }",
+        "export const f = () => {",
+        "  const client = check ? publicApiClient : apiClient;",
+        '  return client.get(check ? "/api/v1/f-public/" : "/api/v1/f-private/");',
+        "};",
+        "export const g = () => { check = () => false; };",
+        "",
+      ].join("\n"),
+    });
+    expect(keys(root)).toEqual([
+      "/api/v1/a-private/ | x", // a property read
+      "/api/v1/a-public/ | x",
+      "/api/v1/b-private/ | x", // an imported let
+      "/api/v1/b-public/ | x",
+      "/api/v1/c-private/ | x", // assigned by for-of
+      "/api/v1/c-public/ | x",
+      "/api/v1/d-private/ | x", // a global
+      "/api/v1/d-public/ | x",
+      "/api/v1/e-public/ | x", // an imported const: the same condition
+      "/api/v1/f-private/ | x", // a function name assigned in its file
+      "/api/v1/f-public/ | x",
+    ]);
+    expect(findings(root).problems).toEqual([]);
+  });
+
+  it("scans config/, and reports a run-time import whose path is built and may name a client's file", () => {
+    const root = tree({
+      ...BASE,
+      "config/env.ts": [
+        'import { publicApiClient } from "@/api/client";',
+        'export const ping = () => publicApiClient.get("/api/v1/config/ping/");',
+        "",
+      ].join("\n"),
+      "config/paths.ts":
+        'export const configPaths = { a: "/api/v1/from-config/" };\n',
+      "src/features/x/api/x.api.ts": [
+        "export const load = async (m: string) => (await import(`@/api/${m}`))[m];",
+        "export const other = async (m: string) => import(`@/features/${m}/index`);",
+        "export const any = async (m: string) => import(m);",
+        "export const up = async (m: string) => import(`../../../api/${m}`);",
+        'import { publicApiClient } from "@/api/client";',
+        'import { configPaths } from "config/paths";',
+        "export const fromConfig = () => publicApiClient.get(configPaths.a);",
+        "",
+      ].join("\n"),
+    });
+    expect(keys(root)).toEqual([
+      "/api/v1/config/ping/ | config",
+      "/api/v1/from-config/ | x",
+    ]);
+    expect(findings(root).problems.map((p) => p.split(":")[1])).toEqual([
+      "1",
+      "3",
+      "4",
+    ]);
+  });
+
+  it("reads an ESM-style import as TypeScript does: x.ts or x.tsx before x.js", () => {
+    const root = tree({
+      ...BASE,
+      "src/features/x/api/paths.ts":
+        'export const paths = { a: "/api/v1/from-ts/" };\n',
+      "src/features/x/api/paths.js":
+        'export const paths = { a: "/api/v1/from-js/" };\n',
+      "src/features/x/api/view.tsx":
+        'export const view = { b: "/api/v1/from-tsx/" };\n',
+      "src/features/x/api/x.api.ts": [
+        'import { publicApiClient } from "@/api/client";',
+        'import { paths } from "./paths.js";',
+        'import { view } from "./view.js";',
+        "export const a = () => publicApiClient.get(paths.a);",
+        "export const b = () => publicApiClient.get(view.b);",
+        "",
+      ].join("\n"),
+    });
+    expect(keys(root)).toEqual([
+      "/api/v1/from-ts/ | x",
+      "/api/v1/from-tsx/ | x",
+    ]);
+    expect(findings(root).problems).toEqual([]);
+  });
+
+  it("follows the nearest declaration over a parameter, and a var hoisted in a class static block", () => {
+    const root = tree({
+      ...BASE,
+      "src/features/x/api/x.api.ts": [
+        'import { publicApiClient } from "@/api/client";',
+        'const id = "/api/v1/module-id/";',
+        "const base = `${id}`;",
+        "const make = (id: string) => {",
+        '  { const id = "/api/v1/block-id/"; return id; }',
+        "};",
+        "const viaModule = (id: string) => base;",
+        'export const a = () => publicApiClient.get(make("x"));',
+        'export const b = () => publicApiClient.get(viaModule("y"));',
+        'const PATH = "/api/v1/outer/";',
+        "class K {",
+        '  static { if (K) { var PATH = "/api/v1/inner/"; } publicApiClient.get(PATH); }',
+        "}",
+        "",
+      ].join("\n"),
+    });
+    expect(keys(root)).toEqual([
+      "/api/v1/block-id/ | x",
+      "/api/v1/module-id/ | x",
+    ]);
+    expect(findings(root).problems.map((p) => p.split(":")[1])).toEqual(["12"]);
+  });
+
+  it("works out a long query string, many paths and a cycle of `export *` quickly", () => {
+    const flags = Array.from({ length: 30 }, (_, i) => `f${i}`);
+    const query = flags.map((f) => `\${${f} ? "&${f}=1" : ""}`).join("");
+    const parts = flags.map((f) => `\${${f} ? "a/" : "b/"}`).join("");
+    const ring = Array.from({ length: 30 }, (_, i) => [
+      `src/api/ring/m${i}.ts`,
+      `export * from "./m${(i + 1) % 30}";\nexport * from "./m${(i + 2) % 30}";\n`,
+    ]);
+    const root = tree({
+      ...BASE,
+      ...Object.fromEntries(ring),
+      "src/api/loop/zero.ts":
+        'export * from "./one";\nexport * from "./two";\n',
+      "src/api/loop/one.ts": 'export * from "./zero";\n',
+      "src/api/loop/two.ts":
+        'export const loopPaths = { x: "/api/v1/loop/" };\n',
+      "src/features/x/api/y.api.ts": [
+        'import { publicApiClient } from "@/api/client";',
+        'import { loopPaths as viaZero } from "@/api/loop/zero";',
+        'import { loopPaths as viaOne } from "@/api/loop/one";',
+        "export const zero = () => publicApiClient.get(viaZero.x);",
+        "export const one = () => publicApiClient.get(viaOne.x);",
+        "",
+      ].join("\n"),
+      "src/features/x/api/x.api.ts": [
+        'import { publicApiClient } from "@/api/client";',
+        'import { missing } from "@/api/ring/m0";',
+        `export const q = (${flags.join(", ")}: boolean) => publicApiClient.get(\`/api/v1/q/?x=1${query}\`);`,
+        `export const p = (${flags.join(", ")}: boolean) => publicApiClient.get(\`/api/v1/p/${parts}\`);`,
+        "export const r = () => publicApiClient.get(missing.x);",
+        "",
+      ].join("\n"),
+    });
+    const started = Date.now();
+    const scan = findings(root);
+    expect(Date.now() - started).toBeLessThan(3000);
+    expect([...new Set(scan.found.map((f) => f.key))].sort()).toEqual([
+      "/api/v1/loop/ | x", // through either module of a cycle of `export *`
+      "/api/v1/q/ | x",
+    ]);
+    expect(
+      scan.found.filter((f) => f.key.startsWith("/api/v1/loop/")),
+    ).toHaveLength(2);
+    // 2^30 paths can't be listed; the name no module exports can't be followed.
+    expect(
+      scan.problems.map((p) => p.split(":").slice(0, 2).join(":")),
+    ).toEqual([
+      "src/features/x/api/x.api.ts:4",
+      "src/features/x/api/x.api.ts:5",
+    ]);
+  });
+
+  it("reads a client in a typeof type, a pick in parentheses, a query string after +, and frozen paths", () => {
+    const root = tree({
+      ...BASE,
+      "src/features/x/api/x.api.ts": [
+        'import { apiClient, publicApiClient } from "@/api/client";',
+        'import * as api from "@/api/client";',
+        "type Get = typeof publicApiClient.get;",
+        "type Pub = typeof api.publicApiClient;",
+        'const paths = Object.freeze({ list: "/api/v1/frozen/" });',
+        "export const a = (g: boolean, q: URLSearchParams) => {",
+        "  const client = (g ? publicApiClient : apiClient);",
+        "  type C = typeof client.get;",
+        '  return client.get("/api/v1/plus/?" + q.toString());',
+        "};",
+        "export const b = () => publicApiClient.get(paths.list);",
+        "",
+      ].join("\n"),
+    });
+    expect(keys(root)).toEqual(["/api/v1/frozen/ | x", "/api/v1/plus/ | x"]);
+    expect(findings(root).problems).toEqual([]);
+  });
+
+  it("names the part after + it can't work out", () => {
+    const root = tree({
+      ...BASE,
+      "src/features/x/api/x.api.ts": [
+        'import { publicApiClient } from "@/api/client";',
+        'export const a = (q: URLSearchParams) => publicApiClient.get("/api/v1/x/" + q.toString());',
+        "",
+      ].join("\n"),
+    });
+    expect(findings(root).problems).toEqual([
+      'src/features/x/api/x.api.ts:2: can\'t work out the endpoint of this call ("/api/v1/x/" + q.toString() gives /api/v1/x/{*})',
+    ]);
   });
 });
 
