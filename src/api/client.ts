@@ -549,6 +549,10 @@ async function request<T>(
   return data as T;
 }
 
+/**
+ * The five methods, sending the session or not. The options come first, so no value passed as
+ * options (one typed wider than ClientOptions) can change the method or whether the session is sent.
+ */
 function createGateway(authenticated: boolean) {
   return {
     get: <T>(
@@ -557,10 +561,10 @@ function createGateway(authenticated: boolean) {
       options?: ClientOptions,
     ) =>
       request<T>(endpoint, {
+        ...options,
         method: "GET",
         schema,
         authenticated,
-        ...options,
       }),
     post: <T>(
       endpoint: string,
@@ -569,11 +573,11 @@ function createGateway(authenticated: boolean) {
       options?: ClientOptions,
     ) =>
       request<T>(endpoint, {
+        ...options,
         method: "POST",
         body,
         schema,
         authenticated,
-        ...options,
       }),
     put: <T>(
       endpoint: string,
@@ -582,11 +586,11 @@ function createGateway(authenticated: boolean) {
       options?: ClientOptions,
     ) =>
       request<T>(endpoint, {
+        ...options,
         method: "PUT",
         body,
         schema,
         authenticated,
-        ...options,
       }),
     patch: <T>(
       endpoint: string,
@@ -595,11 +599,11 @@ function createGateway(authenticated: boolean) {
       options?: ClientOptions,
     ) =>
       request<T>(endpoint, {
+        ...options,
         method: "PATCH",
         body,
         schema,
         authenticated,
-        ...options,
       }),
     delete: <T>(
       endpoint: string,
@@ -608,11 +612,11 @@ function createGateway(authenticated: boolean) {
       options?: ClientOptions,
     ) =>
       request<T>(endpoint, {
+        ...options,
         method: "DELETE",
         body,
         schema,
         authenticated,
-        ...options,
       }),
   };
 }

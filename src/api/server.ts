@@ -217,6 +217,10 @@ async function request<T>(
 
 // ─── Gateway factory ────────────────────────────────────────────────────────
 
+/**
+ * The five methods, sending the session or not. The options come first, so no value passed as
+ * options (one typed wider than ServerOptions) can change the method or whether the session is sent.
+ */
 function createServerGateway(authenticated: boolean) {
   return {
     get: <T>(
@@ -225,10 +229,10 @@ function createServerGateway(authenticated: boolean) {
       options?: ServerOptions,
     ) =>
       request<T>(endpoint, {
+        ...options,
         method: "GET",
         schema,
         authenticated,
-        ...options,
       }),
 
     post: <T>(
@@ -238,11 +242,11 @@ function createServerGateway(authenticated: boolean) {
       options?: ServerOptions,
     ) =>
       request<T>(endpoint, {
+        ...options,
         method: "POST",
         body,
         schema,
         authenticated,
-        ...options,
       }),
 
     put: <T>(
@@ -252,11 +256,11 @@ function createServerGateway(authenticated: boolean) {
       options?: ServerOptions,
     ) =>
       request<T>(endpoint, {
+        ...options,
         method: "PUT",
         body,
         schema,
         authenticated,
-        ...options,
       }),
 
     patch: <T>(
@@ -266,11 +270,11 @@ function createServerGateway(authenticated: boolean) {
       options?: ServerOptions,
     ) =>
       request<T>(endpoint, {
+        ...options,
         method: "PATCH",
         body,
         schema,
         authenticated,
-        ...options,
       }),
 
     delete: <T>(
@@ -279,10 +283,10 @@ function createServerGateway(authenticated: boolean) {
       options?: ServerOptions,
     ) =>
       request<T>(endpoint, {
+        ...options,
         method: "DELETE",
         schema,
         authenticated,
-        ...options,
       }),
   };
 }

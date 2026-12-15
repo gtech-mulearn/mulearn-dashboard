@@ -1332,3 +1332,46 @@ describe("timeouts", () => {
     expect(vi.getTimerCount()).toBe(0);
   });
 });
+
+describe("gateways — the options can't change the session or the method", () => {
+  const ok = () =>
+    json(200, {
+      hasError: false,
+      statusCode: 200,
+      code: "ok",
+      message: { general: [] },
+      response: {},
+      requestId: RID,
+    });
+  // A value typed wider than ClientOptions, as a spread object or one built elsewhere can be.
+  const wider = (extra: Record<string, unknown>) => extra as never;
+
+  it("apiClient sends the session even when the options say otherwise", async () => {
+    fetchMock.mockResolvedValueOnce(ok());
+    await apiClient.get(
+      "/api/v1/dashboard/user/info/",
+      undefined,
+      wider({ authenticated: false, method: "DELETE" }),
+    );
+    const sent = fetchMock.mock.calls[0][1] as RequestInit;
+    expect((sent.headers as Record<string, string>).Authorization).toBe(
+      "Bearer stale-token",
+    );
+    expect(sent.method).toBe("GET");
+  });
+
+  it("publicApiClient never sends the session, whatever the options say", async () => {
+    fetchMock.mockResolvedValueOnce(ok());
+    await publicApiClient.post(
+      "/api/v1/register/",
+      {},
+      undefined,
+      wider({ authenticated: true }),
+    );
+    const sent = fetchMock.mock.calls[0][1] as RequestInit;
+    expect(
+      (sent.headers as Record<string, string>).Authorization,
+    ).toBeUndefined();
+    expect(sent.method).toBe("POST");
+  });
+});

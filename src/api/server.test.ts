@@ -246,3 +246,18 @@ describe("serverApiClient — gateway errors", () => {
     ).rejects.toMatchObject({ status: 400, message: "Title is required" });
   });
 });
+
+describe("serverApiClient — the options can't change the session or the method", () => {
+  it("sends the session even when the options say otherwise", async () => {
+    fetchMock.mockResolvedValueOnce(json(200, { response: {} }));
+    await serverApiClient.get("/api/v1/thing/", undefined, {
+      authenticated: false,
+      method: "DELETE",
+    } as never);
+    const sent = fetchMock.mock.calls[0][1] as RequestInit;
+    expect(new Headers(sent.headers).get("Authorization")).toBe(
+      "Bearer stale-access",
+    );
+    expect(sent.method).toBe("GET");
+  });
+});
