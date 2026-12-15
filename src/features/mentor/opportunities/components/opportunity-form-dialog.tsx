@@ -29,7 +29,7 @@ import {
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { useTaskIgDropdown } from "@/features/mentor/tasks/hooks/use-mentor-tasks";
-import { useCompanies } from "@/features/onboarding/hooks";
+import { useCompanies } from "@/features/onboarding";
 
 import {
   useCreateOpportunity,

@@ -38,18 +38,18 @@ import { Spinner } from "@/components/ui/spinner";
 import { Switch } from "@/components/ui/switch";
 import { TagInput } from "@/components/ui/tag-input";
 import { Textarea } from "@/components/ui/textarea";
-import {
-  useCountries,
-  useDistricts,
-  useSchoolSearch,
-  useStates,
-} from "@/features/onboarding/hooks";
 import type {
   College,
   Community,
   Company,
   Department,
-} from "@/features/onboarding/schemas";
+} from "@/features/onboarding";
+import {
+  useCountries,
+  useDistricts,
+  useSchoolSearch,
+  useStates,
+} from "@/features/onboarding";
 import type { Role } from "./register-role-selection";
 
 const COMPANY_SIZE_OPTIONS = [
