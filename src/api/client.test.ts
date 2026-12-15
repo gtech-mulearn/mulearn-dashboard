@@ -1452,9 +1452,10 @@ describe("gateways — a path that would reach another endpoint", () => {
 
 describe("the module's exports", () => {
   it("are the gateways scripts/check-public-calls.ts knows, and values that send nothing", async () => {
-    // A new export that sends a request must be known to scripts/check-public-calls.ts (its
-    // CLIENTS or SESSION_CLIENTS) before it is added here, or the check can't see its calls
-    // (issue 0033).
+    // A new export that sends a request without the session must be in
+    // scripts/check-public-calls.ts's CLIENTS before it is added here, or the check can't see its
+    // calls (issue 0033). One that sends the session when there is one, as apiClient and
+    // authedFetch do, needs nothing there.
     expect(Object.keys(await import("./client")).sort()).toEqual([
       "ApiError",
       "DEFAULT_TIMEOUT_MS",

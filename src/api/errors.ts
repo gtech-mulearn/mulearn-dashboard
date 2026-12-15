@@ -37,6 +37,10 @@ export interface ApiErrorDetails {
 
 export const DEFAULT_ERROR_MESSAGE = "Something went wrong. Please try again.";
 
+/** The message for a request the gateways refuse to send (`kind: "unsafe_path"`): a retry can't help. */
+export const UNSAFE_PATH_MESSAGE =
+  "This request can't be sent: the address it was built from isn't valid.";
+
 /** The message for a request body over the backend's limit, refused here or by nginx (413). */
 export const UPLOAD_TOO_LARGE_MESSAGE = `This upload is too large (${MAX_REQUEST_BODY_MB} MB maximum)`;
 

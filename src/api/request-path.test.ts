@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { itMakesOnlyGatewayPaths } from "@/test-utils/gateway-paths";
 import { endpoints } from "./endpoints";
+import { UNSAFE_PATH_MESSAGE } from "./errors";
 import { assertRequestPath, requestPathProblem } from "./request-path";
 
 describe("requestPathProblem", () => {
@@ -15,7 +16,6 @@ describe("requestPathProblem", () => {
     "/api/v1/x/...",
     "/api/v1/x/%zz/",
     "/api/v1/x/?next=//a/../b%2F",
-    "/api/v1/x/#/../y",
     "/",
   ])("lets %s through", (path) => {
     expect(requestPathProblem(path)).toBeNull();
@@ -38,6 +38,9 @@ describe("requestPathProblem", () => {
     ["/api/v1/x/a\\b/", "backslash"],
     ["/api/v1/x/a\tb/", "control character"],
     ["/api/v1/x/a\nb/", "control character"],
+    ["/api/v1/x/#/../y", "#"],
+    ["/api/v1/dashboard/projects/7/#/members/5/", "#"],
+    ["/api/v1/x/?next=a#b", "#"],
   ])("refuses %s", (path, why) => {
     expect(requestPathProblem(path)).toContain(why);
   });
@@ -47,6 +50,7 @@ describe("requestPathProblem", () => {
       expect.objectContaining({
         status: 400,
         kind: "unsafe_path",
+        message: UNSAFE_PATH_MESSAGE,
         endpoint: "/api/v1/x/../y/",
       }),
     );

@@ -49,8 +49,9 @@
  *
  * What a caller passes for a placeholder isn't checked (`show(window.location.pathname)` lists
  * `{id}`). The gateways refuse at run time a path with a `.` or `..` segment, an empty segment, an
- * encoded slash or a backslash (src/api/request-path.ts), so a value can't move a call to another
- * endpoint; it can only add segments under the path's own prefix.
+ * encoded slash, a backslash or a `#` (src/api/request-path.ts), so a value can't leave its path's
+ * written prefix. It can still add segments, or end the path early with a `?`, until the path
+ * functions encode their values (dashboard #712).
  *
  * A client is reached only by its name. Reported: a client's file imported as a namespace and used
  * other than as `ns.client` or `ns["client"]`, exported again (`export * from`), or imported at run
@@ -59,8 +60,9 @@
  * serverApiClient) must be made by a call to a function declared, unexported, at the top of that
  * file, and that function's name used for nothing else but a type (an export, an alias, another
  * call). What that function calls isn't followed: src/api/client.test.ts and server.test.ts pin
- * each file's exports, so a new way to send a request fails them until CLIENTS or SESSION_CLIENTS
- * has it, and check that apiClient and serverApiClient send the session.
+ * each file's exports, so a new export fails them until it is classified: one that sends no
+ * session goes in CLIENTS; one that sends the session when there is one (apiClient, authedFetch,
+ * serverApiClient) needs nothing here. They also check that those send the session.
  *
  * The clients never let a call's options change its session: an Authorization header in
  * `options.headers` is dropped, and the client's own method and session always win.

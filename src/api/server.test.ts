@@ -301,8 +301,8 @@ describe("server gateways — a path that would reach another endpoint", () => {
 
 describe("the module's exports", () => {
   it("are the gateways scripts/check-public-calls.ts knows", async () => {
-    // A new export that sends a request must be known to scripts/check-public-calls.ts (its
-    // CLIENTS or SESSION_CLIENTS) before it is added here (issue 0033).
+    // A new export that sends a request without the session must be in
+    // scripts/check-public-calls.ts's CLIENTS before it is added here (issue 0033).
     expect(Object.keys(await import("./server")).sort()).toEqual([
       "publicServerClient",
       "serverApiClient",
