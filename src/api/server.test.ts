@@ -284,3 +284,28 @@ describe("serverApiClient — the options can't change the session or the method
     expect(sent.method).toBe("POST");
   });
 });
+
+describe("server gateways — a path that would reach another endpoint", () => {
+  it.each([
+    "/api/v1/x/../admin/",
+    "/api/v1/x/%2F/",
+    "//evil.example/x/",
+  ])("refuses %s before sending anything", async (path) => {
+    for (const client of [serverApiClient, publicServerClient]) {
+      const error = await client.get(path).catch((e: unknown) => e);
+      expect((error as { kind?: string }).kind).toBe("unsafe_path");
+    }
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+});
+
+describe("the module's exports", () => {
+  it("are the gateways scripts/check-public-calls.ts knows", async () => {
+    // A new export that sends a request must be known to scripts/check-public-calls.ts (its
+    // CLIENTS or SESSION_CLIENTS) before it is added here (issue 0033).
+    expect(Object.keys(await import("./server")).sort()).toEqual([
+      "publicServerClient",
+      "serverApiClient",
+    ]);
+  });
+});

@@ -25,6 +25,7 @@ import {
 } from "./errors";
 import { gatewayHeaders } from "./headers";
 import { refreshAccessToken } from "./refresh.client";
+import { assertRequestPath } from "./request-path";
 
 // Re-export so existing `import { ApiError } from "@/api/client"` still works.
 export { ApiError, parseApiError, toApiError } from "./errors";
@@ -328,6 +329,7 @@ export async function authedFetch(
   endpoint: string,
   init: RequestInit,
 ): Promise<Response> {
+  assertRequestPath(endpoint);
   assertUploadWithinLimit(init.body, endpoint);
   const url = `${API_BASE}${endpoint}`;
   const method = (init.method?.toUpperCase() ?? "GET") as Method;
@@ -385,6 +387,7 @@ async function request<T>(
   endpoint: string,
   options: RequestOptions<T> & { authenticated: boolean },
 ): Promise<T> {
+  assertRequestPath(endpoint);
   const sendsForm = options.isFormData === true;
   if (sendsForm) assertUploadWithinLimit(options.body, endpoint);
   const requestHeaders: Record<string, string> = sendsForm

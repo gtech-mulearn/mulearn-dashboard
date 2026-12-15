@@ -22,6 +22,7 @@ import {
 } from "./errors";
 import { gatewayHeaders } from "./headers";
 import { refreshAccessTokenServer } from "./refresh.server";
+import { assertRequestPath } from "./request-path";
 
 // ─── URL + Headers ──────────────────────────────────────────────────────────
 
@@ -119,6 +120,7 @@ async function request<T>(
   endpoint: string,
   options: RequestOptions<T> & { authenticated: boolean },
 ): Promise<T> {
+  assertRequestPath(endpoint);
   const res = await fetch(`${getBaseUrl()}${endpoint}`, {
     method: options.method,
     headers: gatewayHeaders(

@@ -7,13 +7,15 @@ import { MAX_REQUEST_BODY_MB } from "../lib/constants/upload";
 
 /**
  * What kind of failure an ApiError is, when the client can say more than its status. Shared by
- * issues 0022 (`timeout`), 0042 (`unavailable`) and 0043 (`upload_too_large`, `rate_limited`).
+ * issues 0022 (`timeout`), 0042 (`unavailable`), 0043 (`upload_too_large`, `rate_limited`) and
+ * 0033 (`unsafe_path`: a path the gateways refuse to send, src/api/request-path.ts).
  */
 export type ApiErrorKind =
   | "timeout"
   | "unavailable"
   | "upload_too_large"
-  | "rate_limited";
+  | "rate_limited"
+  | "unsafe_path";
 
 /** What the backend's envelope adds to an error (backend issue 0019). All optional. */
 export interface ApiErrorDetails {

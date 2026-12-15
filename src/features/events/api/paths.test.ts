@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { endpoints } from "@/api";
+import { itMakesOnlyGatewayPaths } from "@/test-utils/gateway-paths";
 import { eventPaths } from "./paths";
 
 describe("eventPaths", () => {
@@ -36,4 +37,6 @@ describe("eventPaths", () => {
     });
     expect(eventPaths.admin).toBe(endpoints.events.admin);
   });
+
+  itMakesOnlyGatewayPaths("eventPaths", eventPaths);
 });

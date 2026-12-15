@@ -1420,3 +1420,51 @@ describe("gateways — the options can't change the session or the method", () =
     expect(sent.get("X-Trace")).toBe("1");
   });
 });
+
+describe("gateways — a path that would reach another endpoint", () => {
+  it.each([
+    "/api/v1/public/x/../../admin/",
+    "/api/v1/public/x/%2e%2E/admin/",
+    "/api/v1/public/x/a%2Fb/",
+    "/api/v1/public/x/a\\..\\b/",
+    "//evil.example/api/v1/x/",
+    "api/v1/x/",
+  ])("refuses %s before sending anything", async (path) => {
+    for (const send of [
+      () => publicApiClient.get(path),
+      () => apiClient.post(path, {}),
+      () => authedFetch(path, { method: "GET" }),
+    ]) {
+      const error = await send().catch((e: unknown) => e);
+      expect(error).toBeInstanceOf(ApiError);
+      expect((error as InstanceType<typeof ApiError>).kind).toBe("unsafe_path");
+      expect((error as InstanceType<typeof ApiError>).status).toBe(400);
+    }
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("sends a path whose query string holds what a path may not", async () => {
+    fetchMock.mockResolvedValueOnce(json(200, { response: {} }));
+    await publicApiClient.get("/api/v1/public/x/?next=//a/../b%2F");
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("the module's exports", () => {
+  it("are the gateways scripts/check-public-calls.ts knows, and values that send nothing", async () => {
+    // A new export that sends a request must be known to scripts/check-public-calls.ts (its
+    // CLIENTS or SESSION_CLIENTS) before it is added here, or the check can't see its calls
+    // (issue 0033).
+    expect(Object.keys(await import("./client")).sort()).toEqual([
+      "ApiError",
+      "DEFAULT_TIMEOUT_MS",
+      "LONG_CALL_TIMEOUT_MS",
+      "UPLOAD_TIMEOUT_MS",
+      "apiClient",
+      "authedFetch",
+      "parseApiError",
+      "publicApiClient",
+      "toApiError",
+    ]);
+  });
+});
