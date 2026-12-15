@@ -48,6 +48,7 @@ import {
   type UserBasic,
   UserCircleListResponseSchema,
 } from "../schemas";
+import { learningCirclePaths } from "./paths";
 
 // ============================================
 // Form Dropdown Data
@@ -91,8 +92,8 @@ export async function getCircles(params?: {
   if (params?.ig) searchParams.set("ig", params.ig);
 
   const url = searchParams.toString()
-    ? `${endpoints.learningCircle.list}?${searchParams}`
-    : endpoints.learningCircle.list;
+    ? `${learningCirclePaths.list}?${searchParams}`
+    : learningCirclePaths.list;
   const response = await apiClient.get(url, CircleListResponseSchema);
   return {
     circles: response.response.data,
@@ -105,7 +106,7 @@ export async function getCircleDetail(
   circleId: string,
 ): Promise<LearningCircleDetail> {
   const response = await apiClient.get(
-    endpoints.learningCircle.info(circleId),
+    learningCirclePaths.info(circleId),
     CircleDetailResponseSchema,
   );
   return response.response;
@@ -116,7 +117,7 @@ export async function getCircleMembers(
   circleId: string,
 ): Promise<{ owner: UserBasic | null; members: CircleMember[] }> {
   const response = await apiClient.get(
-    endpoints.learningCircle.members(circleId),
+    learningCirclePaths.members(circleId),
     CircleMembersResponseSchema,
   );
   return response.response;
@@ -125,7 +126,7 @@ export async function getCircleMembers(
 /** Create learning circle */
 export async function createCircle(data: CreateCircleRequest): Promise<string> {
   const response = await apiClient.post(
-    endpoints.learningCircle.create,
+    learningCirclePaths.create,
     data,
     CreateCircleResponseSchema,
   );
@@ -138,7 +139,7 @@ export async function editCircle(
   data: EditCircleRequest,
 ): Promise<void> {
   await apiClient.put(
-    endpoints.learningCircle.edit(circleId),
+    learningCirclePaths.edit(circleId),
     data,
     EmptyResponseSchema,
   );
@@ -147,7 +148,7 @@ export async function editCircle(
 /** Delete learning circle */
 export async function deleteCircle(circleId: string): Promise<void> {
   await apiClient.delete(
-    endpoints.learningCircle.delete(circleId),
+    learningCirclePaths.delete(circleId),
     undefined,
     EmptyResponseSchema,
   );
@@ -163,7 +164,7 @@ export async function approveMember(
   data: ApproveMemberRequest,
 ): Promise<void> {
   await apiClient.post(
-    endpoints.learningCircle.membersAdd(circleId),
+    learningCirclePaths.membersAdd(circleId),
     data,
     EmptyResponseSchema,
   );
@@ -175,7 +176,7 @@ export async function transferLead(
   data: TransferLeadRequest,
 ): Promise<void> {
   await apiClient.post(
-    endpoints.learningCircle.transferLead(circleId),
+    learningCirclePaths.transferLead(circleId),
     data,
     EmptyResponseSchema,
   );
@@ -187,7 +188,7 @@ export async function removeMember(
   data: RemoveMemberRequest,
 ): Promise<void> {
   await apiClient.delete(
-    endpoints.learningCircle.removeMember(circleId),
+    learningCirclePaths.removeMember(circleId),
     data,
     EmptyResponseSchema,
   );
@@ -196,7 +197,7 @@ export async function removeMember(
 /** Leave a circle. Member only — creator/lead must transfer/delete instead. */
 export async function leaveCircle(circleId: string): Promise<void> {
   await apiClient.delete(
-    endpoints.learningCircle.leaveCircle(circleId),
+    learningCirclePaths.leaveCircle(circleId),
     undefined,
     EmptyResponseSchema,
   );
@@ -209,7 +210,7 @@ export async function leaveCircle(circleId: string): Promise<void> {
 /** Request to join a circle */
 export async function joinCircle(circleId: string): Promise<void> {
   await apiClient.post(
-    endpoints.learningCircle.join(circleId),
+    learningCirclePaths.join(circleId),
     {},
     EmptyResponseSchema,
   );
@@ -220,7 +221,7 @@ export async function getJoinRequests(
   circleId: string,
 ): Promise<JoinRequest[]> {
   const response = await apiClient.get(
-    endpoints.learningCircle.join(circleId),
+    learningCirclePaths.join(circleId),
     JoinRequestListResponseSchema,
   );
   return response.response;
@@ -232,7 +233,7 @@ export async function respondToJoinRequest(
   data: RespondJoinRequest,
 ): Promise<void> {
   await apiClient.patch(
-    endpoints.learningCircle.join(circleId),
+    learningCirclePaths.join(circleId),
     data,
     EmptyResponseSchema,
   );
@@ -244,7 +245,7 @@ export async function sendInvite(
   data: SendInviteRequest,
 ): Promise<void> {
   await apiClient.post(
-    endpoints.learningCircle.invite(circleId),
+    learningCirclePaths.invite(circleId),
     data,
     EmptyResponseSchema,
   );
@@ -253,7 +254,7 @@ export async function sendInvite(
 /** Get sent invites for a circle */
 export async function getSentInvites(circleId: string): Promise<Invite[]> {
   const response = await apiClient.get(
-    endpoints.learningCircle.inviteSent(circleId),
+    learningCirclePaths.inviteSent(circleId),
     InviteListResponseSchema,
   );
   return response.response;
@@ -273,7 +274,7 @@ export async function revokeInvite(
 /** Get current user's pending invites */
 export async function getMyPendingInvites(): Promise<Invite[]> {
   const response = await apiClient.get(
-    endpoints.learningCircle.inviteStatus,
+    learningCirclePaths.inviteStatus,
     InviteListResponseSchema,
   );
   return response.response;
@@ -284,7 +285,7 @@ export async function respondToInvite(
   data: InviteResponseRequest & { id: string },
 ): Promise<void> {
   await apiClient.post(
-    endpoints.learningCircle.inviteStatus,
+    learningCirclePaths.inviteStatus,
     data,
     EmptyResponseSchema,
   );
@@ -293,7 +294,7 @@ export async function respondToInvite(
 /** Look up an invite by link_id */
 export async function getInviteByLink(linkId: string): Promise<Invite> {
   const response = await apiClient.get(
-    endpoints.learningCircle.inviteStatusByLink(linkId),
+    learningCirclePaths.inviteStatusByLink(linkId),
     InviteByLinkResponseSchema,
   );
   return response.response;
@@ -305,7 +306,7 @@ export async function respondToInviteByLink(
   data: InviteResponseRequest,
 ): Promise<void> {
   await apiClient.post(
-    endpoints.learningCircle.inviteStatusByLink(linkId),
+    learningCirclePaths.inviteStatusByLink(linkId),
     data,
     EmptyResponseSchema,
   );
@@ -318,7 +319,7 @@ export async function respondToInviteByLink(
 /** Get meetings for a circle */
 export async function getCircleMeetings(circleId: string): Promise<Meeting[]> {
   const response = await apiClient.get(
-    endpoints.learningCircle.meetingList(circleId),
+    learningCirclePaths.meetingList(circleId),
     MeetingListResponseSchema,
   );
   return response.response.data;
@@ -337,7 +338,7 @@ export async function getPublicMeetings(params?: {
   if (params?.perPage) searchParams.set("perPage", String(params.perPage));
   if (params?.search) searchParams.set("search", params.search);
 
-  const url = `${endpoints.learningCircle.meetingListPublic}?${searchParams}`;
+  const url = `${learningCirclePaths.meetingListPublic}?${searchParams}`;
   const response = await apiClient.get(url, PublicMeetingListResponseSchema);
   return response.response;
 }
@@ -353,7 +354,7 @@ export async function getUserMeetings(params?: {
   if (params?.participated) searchParams.set("participated", "true");
   if (params?.category) searchParams.set("category", params.category);
 
-  const url = `${endpoints.learningCircle.meetingListUser}?${searchParams}`;
+  const url = `${learningCirclePaths.meetingListUser}?${searchParams}`;
   const response = await apiClient.get(url, MeetingListResponseSchema);
   return response.response.data;
 }
@@ -363,7 +364,7 @@ export async function getMeetingDetail(
   meetingId: string,
 ): Promise<MeetingDetail> {
   const response = await apiClient.get(
-    endpoints.learningCircle.meetingInfo(meetingId),
+    learningCirclePaths.meetingInfo(meetingId),
     MeetingDetailResponseSchema,
   );
   return response.response;
@@ -386,7 +387,7 @@ export async function createMeeting(
   data: CreateMeetingRequest,
 ): Promise<void> {
   await apiClient.post(
-    endpoints.learningCircle.meetingCreate(circleId),
+    learningCirclePaths.meetingCreate(circleId),
     data,
     EmptyResponseSchema,
   );
@@ -407,7 +408,7 @@ export async function editMeeting(
   data: Partial<CreateMeetingRequest>,
 ): Promise<void> {
   await apiClient.put(
-    endpoints.learningCircle.meetingEdit(meetingId),
+    learningCirclePaths.meetingEdit(meetingId),
     data,
     EmptyResponseSchema,
   );
@@ -416,7 +417,7 @@ export async function editMeeting(
 /** Delete meeting */
 export async function deleteMeeting(meetingId: string): Promise<void> {
   await apiClient.delete(
-    endpoints.learningCircle.meetingDelete(meetingId),
+    learningCirclePaths.meetingDelete(meetingId),
     undefined,
     EmptyResponseSchema,
   );
@@ -429,7 +430,7 @@ export async function deleteMeeting(meetingId: string): Promise<void> {
 /** RSVP to meeting */
 export async function rsvpMeeting(meetingId: string): Promise<void> {
   await apiClient.post(
-    endpoints.learningCircle.meetingRsvp(meetingId),
+    learningCirclePaths.meetingRsvp(meetingId),
     {},
     EmptyResponseSchema,
   );
@@ -438,7 +439,7 @@ export async function rsvpMeeting(meetingId: string): Promise<void> {
 /** Remove RSVP from meeting */
 export async function removeRsvpMeeting(meetingId: string): Promise<void> {
   await apiClient.delete(
-    endpoints.learningCircle.meetingRsvp(meetingId),
+    learningCirclePaths.meetingRsvp(meetingId),
     undefined,
     EmptyResponseSchema,
   );
@@ -450,7 +451,7 @@ export async function joinMeeting(
   data: JoinMeetingRequest,
 ): Promise<void> {
   await apiClient.post(
-    endpoints.learningCircle.meetingJoin(meetingId),
+    learningCirclePaths.meetingJoin(meetingId),
     data,
     EmptyResponseSchema,
   );
@@ -459,7 +460,7 @@ export async function joinMeeting(
 /** Leave meeting */
 export async function leaveMeeting(meetingId: string): Promise<void> {
   await apiClient.delete(
-    endpoints.learningCircle.meetingLeave(meetingId),
+    learningCirclePaths.meetingLeave(meetingId),
     undefined,
     EmptyResponseSchema,
   );
@@ -475,7 +476,7 @@ export async function submitAttendeeReport(
   data: AttendeeReportRequest,
 ): Promise<void> {
   await apiClient.post(
-    endpoints.learningCircle.attendeeReport(meetingId),
+    learningCirclePaths.attendeeReport(meetingId),
     data,
     EmptyResponseSchema,
   );
@@ -484,7 +485,7 @@ export async function submitAttendeeReport(
 /** Get attendee report */
 export async function getAttendeeReport(meetingId: string) {
   const response = await apiClient.get(
-    endpoints.learningCircle.attendeeReport(meetingId),
+    learningCirclePaths.attendeeReport(meetingId),
     AttendeeReportResponseSchema,
   );
   return response.response;
@@ -493,7 +494,7 @@ export async function getAttendeeReport(meetingId: string) {
 /** Delete attendee report */
 export async function deleteAttendeeReport(meetingId: string): Promise<void> {
   await apiClient.delete(
-    endpoints.learningCircle.attendeeReport(meetingId),
+    learningCirclePaths.attendeeReport(meetingId),
     undefined,
     EmptyResponseSchema,
   );
@@ -505,7 +506,7 @@ export async function submitMeetingReport(
   data: MeetingReportRequest,
 ): Promise<void> {
   await apiClient.post(
-    endpoints.learningCircle.meetingReport(meetingId),
+    learningCirclePaths.meetingReport(meetingId),
     data,
     EmptyResponseSchema,
   );
@@ -514,7 +515,7 @@ export async function submitMeetingReport(
 /** Get meeting report (organizer) */
 export async function getMeetingReport(meetingId: string) {
   const response = await apiClient.get(
-    endpoints.learningCircle.meetingReport(meetingId),
+    learningCirclePaths.meetingReport(meetingId),
     MeetingReportResponseSchema,
   );
   return response.response;
@@ -523,7 +524,7 @@ export async function getMeetingReport(meetingId: string) {
 /** Delete meeting report (organizer) */
 export async function deleteMeetingReport(meetingId: string): Promise<void> {
   await apiClient.delete(
-    endpoints.learningCircle.meetingReport(meetingId),
+    learningCirclePaths.meetingReport(meetingId),
     undefined,
     EmptyResponseSchema,
   );
@@ -537,8 +538,8 @@ export async function getUserCircles(params?: {
   if (params?.ig) searchParams.set("ig", params.ig);
 
   const url = searchParams.toString()
-    ? `${endpoints.learningCircle.userCircles}?${searchParams}`
-    : endpoints.learningCircle.userCircles;
+    ? `${learningCirclePaths.userCircles}?${searchParams}`
+    : learningCirclePaths.userCircles;
   const response = await apiClient.get(url, UserCircleListResponseSchema);
   return response.response.data;
 }

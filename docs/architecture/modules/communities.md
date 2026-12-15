@@ -24,9 +24,10 @@ Decided today by the page-access layers in `src/lib/auth`, from every role a use
 
 ## Backend endpoints called today
 
+Learning circles call the paths in `src/features/learning-circle/api/paths.ts` (`learningCirclePaths`, for example `/api/v1/dashboard/learningcircle/join/`; moved from `endpoints.learningCircle` in issue 0039).
+
 Endpoint groups from `src/api/endpoints.ts`, most used first:
 
-- `endpoints.learningCircle` (for example `/api/v1/dashboard/learningcircle/join/`)
 - `endpoints.admin` (for example `/api/v1/dashboard/ig/`)
 - `endpoints.communityPartner` (for example `/api/v1/dashboard/community-partner/`)
 - `endpoints.interestGroups` (for example `/api/v1/dashboard/ig/request/`)

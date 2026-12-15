@@ -859,92 +859,6 @@ export const endpoints = {
   // ============================================
   // Learning Circle Endpoints
   // ============================================
-  learningCircle: {
-    // Circle Management
-    /** GET - List all learning circles */
-    list: "/api/v1/dashboard/learningcircle/list/",
-    /** GET - Get circle details */
-    info: (id: string) => `/api/v1/dashboard/learningcircle/info/${id}/`,
-    /** POST - Create learning circle */
-    create: "/api/v1/dashboard/learningcircle/create/",
-    /** PUT - Edit learning circle */
-    edit: (id: string) => `/api/v1/dashboard/learningcircle/edit/${id}/`,
-    /** DELETE - Delete learning circle */
-    delete: (id: string) => `/api/v1/dashboard/learningcircle/delete/${id}/`,
-    /** GET - Get circle members */
-    members: (id: string) => `/api/v1/dashboard/learningcircle/members/${id}/`,
-    /** POST - Accept/reject pending member */
-    membersAdd: (id: string) =>
-      `/api/v1/dashboard/learningcircle/members/add/${id}/`,
-    /** POST - Transfer lead role to a member */
-    transferLead: (id: string) =>
-      `/api/v1/dashboard/learningcircle/transfer-lead/${id}/`,
-    /** POST - Request to join a circle */
-    join: (id: string) => `/api/v1/dashboard/learningcircle/join/${id}/`,
-    /** DELETE - Leave a circle (member only, not creator/lead) */
-    leaveCircle: (id: string) =>
-      `/api/v1/dashboard/learningcircle/leave/${id}/`,
-    /** DELETE - Remove (kick) a member from a circle (lead/creator only) */
-    removeMember: (id: string) =>
-      `/api/v1/dashboard/learningcircle/members/remove/${id}/`,
-    /** GET - User's own circles */
-    userCircles: "/api/v1/dashboard/learningcircle/user-circles/",
-
-    // Invite Management
-    /** POST - Send an invite to a circle */
-    invite: (id: string) => `/api/v1/dashboard/learningcircle/invite/${id}/`,
-    /** GET - List sent invites for a circle */
-    inviteSent: (id: string) =>
-      `/api/v1/dashboard/learningcircle/invite/sent/${id}/`,
-    /** GET/POST - Current user's pending invites */
-    inviteStatus: "/api/v1/dashboard/learningcircle/invite/status/",
-    /** GET/POST - Invite by link_id */
-    inviteStatusByLink: (linkId: string) =>
-      `/api/v1/dashboard/learningcircle/invite/status/${linkId}/`,
-
-    // Meeting Management
-    /** POST - Create meeting for circle */
-    meetingCreate: (circleId: string) =>
-      `/api/v1/dashboard/learningcircle/meeting/create/${circleId}/`,
-    /** GET - List meetings for circle */
-    meetingList: (circleId: string) =>
-      `/api/v1/dashboard/learningcircle/meeting/list/${circleId}/`,
-    /** GET - List all public meetings */
-    meetingListPublic: "/api/v1/dashboard/learningcircle/meeting/list-public/",
-    /** GET - List user's meetings */
-    meetingListUser: "/api/v1/dashboard/learningcircle/meeting/list/",
-    /** GET - Get meeting details */
-    meetingInfo: (id: string) =>
-      `/api/v1/dashboard/learningcircle/meeting/info/${id}/`,
-    /** PUT - Edit meeting */
-    meetingEdit: (id: string) =>
-      `/api/v1/dashboard/learningcircle/meeting/edit/${id}/`,
-    /** DELETE - Delete meeting */
-    meetingDelete: (id: string) =>
-      `/api/v1/dashboard/learningcircle/meeting/delete/${id}/`,
-
-    // Meeting Participation
-    /** POST - RSVP to meeting */
-    meetingRsvp: (id: string) =>
-      `/api/v1/dashboard/learningcircle/meeting/rsvp/${id}/`,
-    /** POST - Join meeting with code */
-    meetingJoin: (id: string) =>
-      `/api/v1/dashboard/learningcircle/meeting/join/${id}/`,
-    /** DELETE - Leave meeting */
-    meetingLeave: (id: string) =>
-      `/api/v1/dashboard/learningcircle/meeting/leave/${id}/`,
-
-    // Meeting Reports
-    /** POST/GET/DELETE - Attendee report */
-    attendeeReport: (id: string) =>
-      `/api/v1/dashboard/learningcircle/meeting/attendee-report/${id}/`,
-    /** POST/GET/DELETE - Meeting report (organizer) */
-    meetingReport: (id: string) =>
-      `/api/v1/dashboard/learningcircle/meeting/report/${id}/`,
-    /** GET - Export meeting attendees as CSV (owner/lead only) */
-    meetingReportExport: (id: string) =>
-      `/api/v1/dashboard/learningcircle/meeting/report/export/${id}/`,
-  },
 
   // ============================================
   // Integrations - Courses (Wadhwani + OpenGrad)
@@ -1103,34 +1017,13 @@ export const endpoints = {
     },
 
     tasks: {
-      /** GET/POST - List tasks or Create task */
-      base: "/api/v1/dashboard/task/",
-      /** GET - List tasks pre-filtered to active: true (server-side, paginated correctly) */
-      active: "/api/v1/dashboard/task/active/",
-      /** GET - List tasks pre-filtered to active: false (server-side, paginated correctly) */
-      inactive: "/api/v1/dashboard/task/inactive/",
+      // The tasks feature's other paths are in src/features/tasks/api/paths.ts (issue 0038).
+      // These three are also used outside it: company-tasks (publicList, taskTypes) and
+      // company-jobs (skills).
       /** GET - Retrieve Task Public List */
       publicList: "/api/v1/dashboard/task/list/",
-      /** GET/PUT/DELETE - Single task operations */
-      detail: (taskId: string) => `/api/v1/dashboard/task/${taskId}/`,
-      /** GET - List tasks awaiting admin review */
-      pending: "/api/v1/dashboard/task/pending/",
-      /** PATCH - Approve or reject a pending task */
-      review: (taskId: string) => `/api/v1/dashboard/task/${taskId}/review/`,
-      /** GET/POST/PUT/DELETE - Task Types CRUD */
+      /** GET - Task types */
       taskTypes: "/api/v1/dashboard/task/list-task-type/",
-      taskTypeCreate: "/api/v1/dashboard/task/list-task-type/",
-      taskTypeDetail: (id: string) => `/api/v1/dashboard/task/task-type/${id}/`,
-      import: "/api/v1/dashboard/task/import/",
-      template: "/api/v1/dashboard/task/base-template/",
-      csv: "/api/v1/dashboard/task/csv/",
-      levels: "/api/v1/dashboard/task/level/",
-      igs: "/api/v1/dashboard/task/ig/",
-      organizations: "/api/v1/dashboard/task/organization/",
-      channels: "/api/v1/dashboard/task/channel/",
-      types: "/api/v1/dashboard/task/task-types/",
-      /** GET - Linkable events for the task "Event" picker (id, title, start_datetime) */
-      events: "/api/v1/dashboard/events/meta/linkable-events/",
       skills: "/api/v1/dashboard/skill/dropdown/",
     },
 
