@@ -349,19 +349,16 @@ export async function authedFetch(
     signal: init.signal ? eitherSignal(init.signal, signal) : signal,
   });
   // One attempt, and for a failure a peek at its body (via clone(), so the caller can still read
-  // the original) to see whether the token expired.
+  // the original) to see whether the token expired. The peek reads as request() does: the limit
+  // starts again when the headers arrive and at every chunk, so an error body that keeps arriving
+  // isn't turned into a timeout.
   const send = (token: string | undefined) =>
     withTimeout(
       timeoutMs,
       () => timeoutError(endpoint, method),
-      async (signal) => {
+      async (signal, restart) => {
         const res = await fetch(url, withAuth(token, signal));
-        const peeked = res.ok
-          ? null
-          : await res
-              .clone()
-              .json()
-              .catch(() => null);
+        const peeked = res.ok ? null : await readJson(res.clone(), restart);
         return { res, peeked };
       },
     );

@@ -1292,6 +1292,83 @@ describe("timeouts", () => {
     expect(body.value).toEqual({ ok: true });
   });
 
+  /** A 400 whose headers come at `headersAt` and whose JSON body comes in parts at `partsAt`. */
+  function slowFailure(headersAt: number, partsAt: number[]) {
+    const encoder = new TextEncoder();
+    const parts = [
+      '{"hasError": true, "statusCode": 400, ',
+      '"message": {"general": ["Bad file"]}}',
+    ];
+    return () =>
+      new Promise<Response>((resolve) => {
+        setTimeout(
+          () =>
+            resolve(
+              new Response(
+                new ReadableStream<Uint8Array>({
+                  start(controller) {
+                    partsAt.forEach((at, i) => {
+                      setTimeout(() => {
+                        controller.enqueue(encoder.encode(parts[i]));
+                        if (i === parts.length - 1) controller.close();
+                      }, at);
+                    });
+                  },
+                }),
+                {
+                  status: 400,
+                  headers: { "Content-Type": "application/json" },
+                },
+              ),
+            ),
+          headersAt,
+        );
+      });
+  }
+
+  it("keeps a failed authedFetch's answer while its error body keeps arriving", async () => {
+    // A small upload's limit is 120 s. Headers at 110 s, then a part 100 s later and another 100 s
+    // after that: 310 s in all, never silent for 120 s.
+    fetchMock.mockImplementationOnce(slowFailure(110_000, [100_000, 200_000]));
+
+    const call = track(
+      authedFetch("/api/v1/dashboard/profile/cover/", {
+        method: "POST",
+        body: formWith(1),
+      }),
+    );
+    await vi.advanceTimersByTimeAsync(320_000);
+
+    expect(call.error).toBeUndefined();
+    expect(call.value?.status).toBe(400);
+    expect(await call.value?.json()).toEqual({
+      hasError: true,
+      statusCode: 400,
+      message: { general: ["Bad file"] },
+    });
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(vi.getTimerCount()).toBe(0);
+  });
+
+  it("cuts a failed authedFetch whose error body goes quiet for the whole limit", async () => {
+    // Headers at once, the first part 10 s later, then nothing for longer than 120 s.
+    fetchMock.mockImplementationOnce(slowFailure(0, [10_000, 500_000]));
+
+    const call = track(
+      authedFetch("/api/v1/dashboard/profile/cover/", {
+        method: "POST",
+        body: formWith(1),
+      }),
+    );
+    await vi.advanceTimersByTimeAsync(129_000);
+    expect(call.settled).toBe(false);
+    await vi.advanceTimersByTimeAsync(2_000);
+
+    expect(call.error).toBeInstanceOf(ApiError);
+    expect((call.error as ApiError).kind).toBe("timeout");
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
   it("gives authedFetch's retry after a refresh its own limit", async () => {
     refreshAccessToken.mockResolvedValue("fresh-token");
     fetchMock
