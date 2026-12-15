@@ -1,7 +1,7 @@
 import { Star } from "lucide-react";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import type { CampusLeaderboardItem } from "@/features/campus-manage/types";
+import type { CampusLeaderboardItem } from "@/features/campus-manage";
 import { cn } from "@/lib/utils";
 
 type TopStudentsCardProps = {

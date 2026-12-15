@@ -7,7 +7,7 @@ import { WeeklyKarmaCard } from "@/features/campus";
 import {
   useCampusLeaderboard,
   useCampusOverview,
-} from "@/features/campus-manage/hooks";
+} from "@/features/campus-manage";
 import { useCampusHomeSummary, useDashboardCalendar } from "../hooks";
 import { flattenDashboardCalendar } from "../utils";
 import { CampusStatCards } from "./campus/campus-stat-cards";

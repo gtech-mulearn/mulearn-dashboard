@@ -48,7 +48,7 @@ vi.mock("@/hooks/use-permissions", () => ({
 vi.mock("@/features/interest-groups", () => ({
   useDashboardInterestGroups: query([]),
 }));
-vi.mock("@/features/campus-manage/hooks", () => ({
+vi.mock("@/features/campus-manage", () => ({
   useCampusOverview: query(),
   useCampusLeaderboard: query(),
 }));
