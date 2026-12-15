@@ -5,7 +5,6 @@ import { Combobox } from "@/components/ui/combobox";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useActiveTeams } from "../hooks/use-intern";
-import { getISTDateString } from "../utils/intern-helpers";
 
 export type TInternTeamValue = {
   team_id: string;
@@ -51,8 +50,6 @@ export function InternTeamFields({
     () => teams.map((t) => ({ id: t.id, title: `${t.name} (${t.code})` })),
     [teams],
   );
-  const today = getISTDateString();
-
   return (
     <div className="space-y-3">
       <div className="space-y-1.5">
@@ -80,7 +77,6 @@ export function InternTeamFields({
           <Input
             id="intern-team-join"
             type="date"
-            min={today}
             value={value.join_date}
             disabled={disabled}
             onChange={(e) => onChange({ ...value, join_date: e.target.value })}
@@ -97,7 +93,6 @@ export function InternTeamFields({
           <Input
             id="intern-team-end"
             type="date"
-            min={value.join_date || today}
             value={value.end_date}
             disabled={disabled}
             onChange={(e) => onChange({ ...value, end_date: e.target.value })}
