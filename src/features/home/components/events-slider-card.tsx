@@ -7,7 +7,7 @@ import { useEffect, useMemo, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { formatEventDate, useFeaturedEvents } from "@/features/events/hooks";
+import { formatEventDate, useFeaturedEvents } from "@/features/events";
 import { cn } from "@/lib/utils";
 
 export function EventsSliderCard() {
