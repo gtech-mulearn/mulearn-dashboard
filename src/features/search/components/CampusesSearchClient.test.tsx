@@ -32,7 +32,7 @@ vi.mock("../hooks", () => ({
     isFetchingNextPage: false,
   }),
 }));
-vi.mock("@/features/organizations/hooks", () => ({
+vi.mock("@/features/organizations", () => ({
   useCountriesDropdown: (enabled: boolean) => {
     mocks.enabled.countries.push(enabled);
     return { data: [] };
