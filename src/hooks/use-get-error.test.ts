@@ -1,7 +1,13 @@
 import { toast } from "sonner";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ApiError } from "@/api";
-import { MUTATION_TIMEOUT_MESSAGE, TIMEOUT_MESSAGE } from "@/api/errors";
+import {
+  MUTATION_TIMEOUT_MESSAGE,
+  MUTATION_UNAVAILABLE_MESSAGE,
+  parseApiError,
+  TIMEOUT_MESSAGE,
+  UNAVAILABLE_MESSAGE,
+} from "@/api/errors";
 import {
   getApiResponseError,
   getRequestId,
@@ -79,6 +85,25 @@ describe("getApiResponseError", () => {
       message: TIMEOUT_MESSAGE,
       requestId: RID,
     });
+  });
+
+  it("says a 502 is the server being unavailable, and a mutation's may still have gone through", () => {
+    const page = {
+      hasError: true,
+      statusCode: 502,
+      code: "bad_gateway",
+      message: { general: ["Bad gateway"] },
+    };
+    const read = parseApiError(502, page);
+    const write = parseApiError(502, page);
+    write.message = MUTATION_UNAVAILABLE_MESSAGE;
+
+    expect(getApiResponseError(read, { fallback: "Failed to load" })).toBe(
+      UNAVAILABLE_MESSAGE,
+    );
+    expect(getApiResponseError(write, { fallback: "Failed to save" })).toBe(
+      MUTATION_UNAVAILABLE_MESSAGE,
+    );
   });
 
   it("says a timed-out mutation may still go through", () => {

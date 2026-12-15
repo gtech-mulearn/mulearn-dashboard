@@ -17,6 +17,7 @@ import { authStore } from "../lib/auth";
 import { MAX_REQUEST_BODY_MB } from "../lib/constants/upload";
 import {
   ApiError,
+  gatewayMessageFor,
   logSchemaMismatch,
   parseApiError,
   timeoutMessageFor,
@@ -96,8 +97,8 @@ function assertUploadWithinLimit(body: unknown, endpoint: string): void {
 // of the body, so a response that keeps arriving is never cut off.
 //
 // The limits are off unless NEXT_PUBLIC_CLIENT_TIMEOUTS is "on" (config/env.ts): until nginx serves
-// the API (backend issues 0045 and 0047), a read can take longer than 12 s and still work. A 502 or
-// 504 is a timeout either way (src/api/errors.ts).
+// the API (backend issues 0045 and 0047), a read can take longer than 12 s and still work. A 504 is
+// a timeout either way, and a 502 says the server is unavailable (src/api/errors.ts).
 
 const CLIENT_TIMEOUTS_ON = env.NEXT_PUBLIC_CLIENT_TIMEOUTS === "on";
 
@@ -407,12 +408,11 @@ async function request<T>(
     );
   const wantsBlob = options.responseType === "blob";
 
-  // The ApiError for a failed response. A gateway timeout on a mutation says it may still go
+  // The ApiError for a failed response. A gateway timeout or 502 on a mutation says it may still go
   // through, like the client's own timeout; the backend's deadline stop changed nothing, and doesn't.
   const failure = (res: Response, data: unknown, status = res.status) => {
     const error = parseApiError(status, data, endpoint, undefined, res.headers);
-    if (error.kind === "timeout")
-      error.message = timeoutMessageFor(callKind, error.code);
+    error.message = gatewayMessageFor(error, callKind) ?? error.message;
     return error;
   };
 

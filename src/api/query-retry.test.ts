@@ -16,7 +16,7 @@ function retriesFor(
 
 const timeouts = [
   new ApiError(504, "x", undefined, { kind: "timeout" }),
-  parseApiError(502, null),
+  parseApiError(504, null),
   parseApiError(503, {
     hasError: true,
     code: "platform.deadline_exceeded",
@@ -35,8 +35,10 @@ describe("queryRetry", () => {
     expect(retriesFor(queryRetry(0), timeouts[0])).toBe(0);
   });
 
-  it("keeps the rule's own count for other failures", () => {
+  it("keeps the rule's own count for other failures, a 502 among them", () => {
     expect(retriesFor(queryRetry(2), new ApiError(500, "x"))).toBe(2);
+    expect(retriesFor(queryRetry(2), parseApiError(502, null))).toBe(2);
+    expect(retriesFor(queryRetry(3), parseApiError(502, null))).toBe(3);
     expect(retriesFor(queryRetry(3), new TypeError("Failed to fetch"))).toBe(3);
     // A rule without `skip` retries a 4xx, as leaderboard's `retry: 2` did.
     expect(retriesFor(queryRetry(2), new ApiError(404, "x"))).toBe(2);

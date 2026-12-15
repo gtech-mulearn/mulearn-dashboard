@@ -22,10 +22,13 @@ describe("the query retry rule", () => {
     const clientTimeout = new ApiError(504, "x", undefined, {
       kind: "timeout",
     });
-    const badGateway = new ApiError(502, "x", null, { kind: "timeout" });
 
     expect(retriesFor(clientTimeout)).toBe(1);
-    expect(retriesFor(badGateway)).toBe(1);
+    expect(retriesFor(parseApiError(504, null))).toBe(1);
+  });
+
+  it("retries a 502 three times, as before: it comes at once, during a restart", () => {
+    expect(retriesFor(parseApiError(502, null))).toBe(3);
   });
 
   it("retries the backend's deadline stop once, as a timeout", () => {

@@ -16,8 +16,9 @@ function statusOf(error: unknown): number | undefined {
 
 /**
  * A TanStack Query `retry` rule: up to `retries` retries, none for a status `skip` accepts, and at
- * most one for a timeout (`kind: "timeout"`: the client's own, a 502 or 504, or the backend's
- * deadline stop). Every query's own rule is built here, so none retries a timeout more than once.
+ * most one for a timeout (`kind: "timeout"`: the client's own, a 504, or the backend's deadline
+ * stop). Every query's own rule is built here, so none retries a timeout more than once. A 502 comes
+ * at once and is retried like any other error.
  */
 export function queryRetry(
   retries: number,

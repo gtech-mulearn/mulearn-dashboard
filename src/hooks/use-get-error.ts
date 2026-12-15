@@ -3,7 +3,9 @@ import { ApiError } from "@/api";
 import {
   extractDjangoMessage,
   MUTATION_TIMEOUT_MESSAGE,
+  MUTATION_UNAVAILABLE_MESSAGE,
   TIMEOUT_MESSAGE,
+  UNAVAILABLE_MESSAGE,
 } from "@/api/errors";
 
 export type ApiResponseErrorOptions = {
@@ -138,6 +140,12 @@ const messageFor = (
       return error.message === MUTATION_TIMEOUT_MESSAGE
         ? MUTATION_TIMEOUT_MESSAGE
         : TIMEOUT_MESSAGE;
+    }
+    // A gateway's 502 likewise: the server is unavailable, and a mutation may still have gone through.
+    if (error.kind === "unavailable" && error.status === 502) {
+      return error.message === MUTATION_UNAVAILABLE_MESSAGE
+        ? MUTATION_UNAVAILABLE_MESSAGE
+        : UNAVAILABLE_MESSAGE;
     }
 
     // 1. Django-style message extraction

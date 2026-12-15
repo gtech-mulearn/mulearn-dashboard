@@ -40,7 +40,7 @@ export const UPLOAD_TOO_LARGE_MESSAGE = `This upload is too large (${MAX_REQUEST
 
 /**
  * The message for a call that took too long: cut off by the client's own limit (src/api/client.ts),
- * or answered by the gateway with a 502 or 504 (issue 0022).
+ * or answered by the gateway with a 504 (issue 0022).
  */
 export const TIMEOUT_MESSAGE = "This is taking too long. Please try again.";
 
@@ -53,13 +53,29 @@ export const MUTATION_TIMEOUT_MESSAGE =
   "This is taking longer than expected. It may still go through: check before trying again.";
 
 /**
- * Gateway statuses handled as a timeout (issue 0022). nginx answers 504 when the app doesn't answer
- * in time (10 s on `/api/`, 30 s on admin paths, backend ADR-006), and 502 when it can't reach the app
- * or the app drops the connection: during a restart, or when a worker dies. Either way the user can
- * try again in a moment, so both are retried once and say it took too long. nginx's own pages carry
- * the envelope, with codes `gateway_timeout` and `bad_gateway` (backend issue 0033).
+ * The message for a 502: nginx couldn't reach the app, or the app dropped the connection, during a
+ * restart or when a worker died. It comes at once, so a query retries it as often as any other error.
+ * nginx's own page says the same (code `bad_gateway`, backend issue 0033).
  */
-const GATEWAY_TIMEOUT_STATUSES = new Set([502, 504]);
+export const UNAVAILABLE_MESSAGE =
+  "The server is unavailable. Try again in a moment.";
+
+/**
+ * The message for a 502 to a POST, PUT, PATCH or DELETE: a worker that died part-way through may
+ * already have made the change.
+ */
+export const MUTATION_UNAVAILABLE_MESSAGE =
+  "The server stopped answering. It may still have gone through: check before trying again.";
+
+/**
+ * The gateway status handled as a timeout (issue 0022): nginx answers 504 when the app doesn't answer
+ * in time (10 s on `/api/`, 30 s on admin paths, backend ADR-006). Each try can take that long, so a
+ * query retries it once. nginx's own page carries the envelope, code `gateway_timeout`.
+ */
+const GATEWAY_TIMEOUT_STATUS = 504;
+
+/** The gateway status handled as `unavailable`: see UNAVAILABLE_MESSAGE. */
+const BAD_GATEWAY_STATUS = 502;
 
 /**
  * The backend's code for a request it stopped at its deadline, a second before nginx would answer 504
@@ -80,10 +96,33 @@ export function timeoutMessageFor(
   method: string | undefined,
   code?: string,
 ): string {
-  const verb = method?.toUpperCase();
-  return verb === "GET" || verb === "HEAD" || code === DEADLINE_EXCEEDED_CODE
+  return isRead(method) || code === DEADLINE_EXCEEDED_CODE
     ? TIMEOUT_MESSAGE
     : MUTATION_TIMEOUT_MESSAGE;
+}
+
+/** The message for a 502 to a call made with `method`; an unknown method gets the careful one. */
+export function unavailableMessageFor(method: string | undefined): string {
+  return isRead(method) ? UNAVAILABLE_MESSAGE : MUTATION_UNAVAILABLE_MESSAGE;
+}
+
+/**
+ * The message a timeout or a 502 gets for a call made with `method`, whatever its body or a caller
+ * says; undefined for any other error.
+ */
+export function gatewayMessageFor(
+  error: ApiError,
+  method: string | undefined,
+): string | undefined {
+  if (error.kind === "timeout") return timeoutMessageFor(method, error.code);
+  if (error.kind === "unavailable" && error.status === BAD_GATEWAY_STATUS)
+    return unavailableMessageFor(method);
+  return undefined;
+}
+
+function isRead(method: string | undefined): boolean {
+  const verb = method?.toUpperCase();
+  return verb === "GET" || verb === "HEAD";
 }
 
 /**
@@ -199,9 +238,10 @@ function flattenFields(
  * from the response's `headers` (issue 0043). Without a message of their own and without a
  * `fallback`, they say so instead of the generic message.
  *
- * A 502 or 504 gets `kind: "timeout"` and TIMEOUT_MESSAGE, whatever its body says (issue 0022), and so
- * does the backend's own deadline stop (code `platform.deadline_exceeded`). The envelope's `code` and
- * `requestId` are still read: `kind` is the client's view, `code` the backend's.
+ * A 504 gets `kind: "timeout"` and TIMEOUT_MESSAGE, whatever its body says (issue 0022), and so does
+ * the backend's own deadline stop (code `platform.deadline_exceeded`). A 502 gets `kind: "unavailable"`
+ * and UNAVAILABLE_MESSAGE. The envelope's `code` and `requestId` are still read: `kind` is the
+ * client's view, `code` the backend's.
  */
 export function parseApiError(
   status: number,
@@ -212,14 +252,16 @@ export function parseApiError(
 ): ApiError {
   const envelope = isRecord(data) ? data : null;
   const kind: ApiErrorKind | undefined =
-    GATEWAY_TIMEOUT_STATUSES.has(status) ||
+    status === GATEWAY_TIMEOUT_STATUS ||
     envelope?.code === DEADLINE_EXCEEDED_CODE
       ? "timeout"
-      : status === 413
-        ? "upload_too_large"
-        : status === 429
-          ? "rate_limited"
-          : undefined;
+      : status === BAD_GATEWAY_STATUS
+        ? "unavailable"
+        : status === 413
+          ? "upload_too_large"
+          : status === 429
+            ? "rate_limited"
+            : undefined;
   const retryAfter =
     kind === "rate_limited"
       ? parseRetryAfter(headers?.get("Retry-After"))
@@ -240,12 +282,18 @@ export function parseApiError(
       ? flattenFields(message.fields)
       : { fieldErrors: {}, nonField: [] as string[] };
   const firstField = Object.values(fieldErrors)[0]?.[0];
-  // A gateway's 502 or 504 says only that it gave up; the user needs to know it took too long.
-  // The backend's deadline stop gets the same words, so every timeout reads alike.
+  // A gateway's 504 says only that it gave up; the user needs to know it took too long. The
+  // backend's deadline stop gets the same words, so every timeout reads alike. A 502 page (nginx's,
+  // or a load balancer's HTML) says the server is unavailable.
   const text =
     kind === "timeout"
       ? TIMEOUT_MESSAGE
-      : (extractDjangoMessage(data) ?? nonField[0] ?? firstField ?? lastResort);
+      : kind === "unavailable"
+        ? UNAVAILABLE_MESSAGE
+        : (extractDjangoMessage(data) ??
+          nonField[0] ??
+          firstField ??
+          lastResort);
   return new ApiError(status, text, data, {
     code: typeof envelope?.code === "string" ? envelope.code : undefined,
     requestId:
@@ -288,8 +336,9 @@ export async function toApiError(
     options.fallback,
     response.headers,
   );
-  if (error.kind === "timeout") {
-    error.message = timeoutMessageFor(options.method, error.code);
+  const gateway = gatewayMessageFor(error, options.method);
+  if (gateway !== undefined) {
+    error.message = gateway;
   } else if (options.message !== undefined) {
     error.message = options.message;
   }

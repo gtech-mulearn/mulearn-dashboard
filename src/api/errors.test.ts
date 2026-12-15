@@ -6,12 +6,14 @@ import {
   extractDjangoMessage,
   MAX_RETRY_AFTER_SECONDS,
   MUTATION_TIMEOUT_MESSAGE,
+  MUTATION_UNAVAILABLE_MESSAGE,
   parseApiError,
   parseRetryAfter,
   rateLimitedMessage,
   TIMEOUT_MESSAGE,
   timeoutMessageFor,
   toApiError,
+  UNAVAILABLE_MESSAGE,
   UPLOAD_TOO_LARGE_MESSAGE,
 } from "./errors";
 
@@ -98,12 +100,31 @@ describe("parseApiError for gateway failures", () => {
     expect(error.message).toBe(TIMEOUT_MESSAGE);
   });
 
-  it("gives a 502 without a body kind timeout", () => {
+  it("gives a 502 kind unavailable, not timeout: it comes at once", () => {
     const error = parseApiError(502, null);
 
-    expect(error.kind).toBe("timeout");
+    expect(error.kind).toBe("unavailable");
     expect(error.code).toBeUndefined();
-    expect(error.message).toBe(TIMEOUT_MESSAGE);
+    expect(error.message).toBe(UNAVAILABLE_MESSAGE);
+  });
+
+  it("gives nginx's 502 page kind unavailable and keeps its code", () => {
+    const error = parseApiError(502, {
+      hasError: true,
+      statusCode: 502,
+      code: "bad_gateway",
+      message: {
+        general: ["The server is unavailable. Try again in a moment."],
+        fields: {},
+      },
+      response: {},
+      requestId: RID,
+    });
+
+    expect(error.kind).toBe("unavailable");
+    expect(error.code).toBe("bad_gateway");
+    expect(error.requestId).toBe(RID);
+    expect(error.message).toBe(UNAVAILABLE_MESSAGE);
   });
 
   it("gives the backend's deadline stop kind timeout and keeps its code", () => {
@@ -303,11 +324,16 @@ describe("toApiError", () => {
     expect(error.kind).toBeUndefined();
   });
 
-  it("names a proxy's 502 or 504 page a timeout, over a caller's fallback, worded for its method", async () => {
-    const badGateway = await toApiError(
+  it("names a proxy's 504 page a timeout and its 502 page unavailable, over a caller's message, worded for its method", async () => {
+    const badGatewayPost = await toApiError(
       new Response("<html>Bad gateway</html>", { status: 502 }),
       "/api/v1/projects/",
-      { fallback: "Upload failed.", method: "POST" },
+      { fallback: "Upload failed.", message: "Couldn't save", method: "POST" },
+    );
+    const badGatewayGet = await toApiError(
+      new Response("<html>Bad gateway</html>", { status: 502 }),
+      "/api/v1/projects/",
+      { message: "Couldn't load", method: "GET" },
     );
     const gatewayTimeout = await toApiError(
       new Response("<html>Gateway timeout</html>", { status: 504 }),
@@ -315,11 +341,20 @@ describe("toApiError", () => {
       { method: "GET" },
     );
 
-    expect(badGateway.status).toBe(502);
-    expect(badGateway.kind).toBe("timeout");
-    expect(badGateway.message).toBe(MUTATION_TIMEOUT_MESSAGE);
+    expect(badGatewayPost.status).toBe(502);
+    expect(badGatewayPost.kind).toBe("unavailable");
+    expect(badGatewayPost.message).toBe(MUTATION_UNAVAILABLE_MESSAGE);
+    expect(badGatewayGet.message).toBe(UNAVAILABLE_MESSAGE);
     expect(gatewayTimeout.kind).toBe("timeout");
     expect(gatewayTimeout.message).toBe(TIMEOUT_MESSAGE);
+  });
+
+  it("takes a 502 without a method for a mutation's: it may still have gone through", async () => {
+    const error = await toApiError(
+      new Response("<html>Bad gateway</html>", { status: 502 }),
+    );
+
+    expect(error.message).toBe(MUTATION_UNAVAILABLE_MESSAGE);
   });
 
   it("takes a timeout without a method for a mutation's: it may still go through", async () => {

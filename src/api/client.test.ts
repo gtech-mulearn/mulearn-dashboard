@@ -15,7 +15,12 @@ const {
   publicApiClient,
   toApiError,
 } = await import("./client");
-const { MUTATION_TIMEOUT_MESSAGE, TIMEOUT_MESSAGE } = await import("./errors");
+const {
+  MUTATION_TIMEOUT_MESSAGE,
+  MUTATION_UNAVAILABLE_MESSAGE,
+  TIMEOUT_MESSAGE,
+  UNAVAILABLE_MESSAGE,
+} = await import("./errors");
 
 const RID = "req_0193a1b2c3d4e5f60718293a4b5c6d7e";
 
@@ -750,8 +755,8 @@ describe("timeouts", () => {
       .delete("/api/v1/register/x/")
       .catch((caught: unknown) => caught)) as InstanceType<typeof ApiError>;
 
-    expect(error.kind).toBe("timeout");
-    expect(error.message).toBe(MUTATION_TIMEOUT_MESSAGE);
+    expect(error.kind).toBe("unavailable");
+    expect(error.message).toBe(MUTATION_UNAVAILABLE_MESSAGE);
   });
 
   it("does not cut a blob download whose body keeps arriving", async () => {
@@ -1020,7 +1025,7 @@ describe("timeouts", () => {
     expect(refreshAccessToken).not.toHaveBeenCalled();
   });
 
-  it("gives a 502 page from the gateway kind timeout", async () => {
+  it("gives a 502 page from the gateway kind unavailable, worded for a read", async () => {
     fetchMock.mockResolvedValueOnce(
       new Response("<html>502 Bad Gateway</html>", {
         status: 502,
@@ -1036,8 +1041,9 @@ describe("timeouts", () => {
       .catch((caught: unknown) => caught)) as InstanceType<typeof ApiError>;
 
     expect(error.status).toBe(502);
-    expect(error.kind).toBe("timeout");
+    expect(error.kind).toBe("unavailable");
     expect(error.code).toBeUndefined();
+    expect(error.message).toBe(UNAVAILABLE_MESSAGE);
   });
 
   it("leaves a 500 and a 503 without a kind, as before", async () => {
