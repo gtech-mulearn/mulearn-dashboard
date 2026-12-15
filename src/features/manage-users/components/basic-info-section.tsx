@@ -21,6 +21,7 @@ import {
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { MultiSelectDropdown } from "@/components/ui/multi-select-dropdown";
 import {
   Select,
   SelectContent,
@@ -38,7 +39,6 @@ import { useAssignUserRole } from "../hooks";
 import type { ManageUserFormValues } from "../schemas";
 import { INTERN_ROLE_NAME, MENTOR_ROLE_NAME, type UiOption } from "../schemas";
 import { LocationSearchDropdown } from "./location-search-dropdown";
-import { MultiSelectDropdown } from "./multi-select-dropdown";
 import { OrganizationCombobox } from "./organisationSearch";
 
 interface BasicInfoSectionProps {

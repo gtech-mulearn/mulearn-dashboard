@@ -26,6 +26,7 @@ import {
 } from "@/components/ui/form";
 import { ImageCropDialog } from "@/components/ui/image-crop-dialog";
 import { Input } from "@/components/ui/input";
+import { MultiSelectDropdown } from "@/components/ui/multi-select-dropdown";
 import {
   Select,
   SelectContent,
@@ -34,7 +35,6 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Spinner } from "@/components/ui/spinner";
-import { MultiSelectDropdown } from "@/features/manage-users/components";
 import {
   MAX_IMAGE_UPLOAD_LABEL,
   MAX_IMAGE_UPLOAD_MB,

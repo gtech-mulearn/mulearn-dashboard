@@ -2,8 +2,6 @@
 # A new finding fails CI, and so does a listed one that no longer exists.
 # Format: <target feature> | <importing file> | <import as written>, or <feature> | missing-index; sorted.
 # After a fix, remove its line with: bun scripts/check-feature-imports.ts --update
-manage-users | src/app/(dashboard)/dashboard/management/manage-users/page.tsx | @/features/manage-users/components/manage-user-page
-manage-users | src/features/profile/components/edit-profile-modal.tsx | @/features/manage-users/components
 mujourney | src/app/(dashboard)/dashboard/mujourney/[muid]/mujourney-client.tsx | @/features/mujourney/hooks
 mujourney | src/app/(dashboard)/dashboard/mujourney/[muid]/mujourney-client.tsx | @/features/mujourney/schemas
 mujourney | src/app/(dashboard)/dashboard/profile/profile-client.tsx | @/features/mujourney/hooks/query-keys
