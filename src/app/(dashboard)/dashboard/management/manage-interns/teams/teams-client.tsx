@@ -1,7 +1,8 @@
 "use client";
 
-import { Crown, Edit, Plus, Power, Search, Users } from "lucide-react";
+import { Crown, Edit, Plus, Search, Users } from "lucide-react";
 import { useState } from "react";
+import { toast } from "sonner";
 import Pagination from "@/components/dashboard/table/pagination";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -60,7 +61,7 @@ export function TeamsPageClient() {
   const [editing, setEditing] = useState<TTeam | "new" | null>(null);
   const [form, setForm] = useState<FormState>(EMPTY_FORM);
   const [formError, setFormError] = useState<string | null>(null);
-  const [deactivateTarget, setDeactivateTarget] = useState<TTeam | null>(null);
+  const [toggleTarget, setToggleTarget] = useState<TTeam | null>(null);
 
   const { data, isLoading } = useManageTeams({
     page,
@@ -122,6 +123,11 @@ export function TeamsPageClient() {
     if (editing === "new") createTeam.mutate(payload, done);
     else updateTeam.mutate({ id: editing.id, payload }, done);
   };
+
+  // Only the card being changed is locked, not every card.
+  const isToggling = (id: string) =>
+    (activateTeam.isPending && activateTeam.variables === id) ||
+    (deactivateTeam.isPending && deactivateTeam.variables === id);
 
   const isSaving = createTeam.isPending || updateTeam.isPending;
   const leadEditOnly = !isAdmin && editing !== "new";
@@ -212,89 +218,102 @@ export function TeamsPageClient() {
         </p>
       ) : (
         <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {teams.map((team) => (
-            <div
-              key={team.id}
-              className={`rounded-2xl border border-border/40 bg-card p-5 space-y-3 ${team.is_active ? "" : "opacity-60"}`}
-            >
-              <div className="flex items-start justify-between gap-3">
-                <div className="min-w-0">
-                  <p className="font-semibold text-foreground truncate">
-                    {team.name}
-                  </p>
-                  <div className="flex items-center gap-2 mt-1">
-                    <Badge variant="outline" className="font-mono text-xs">
-                      {team.code}
-                    </Badge>
-                    {!team.is_active && (
-                      <Badge
-                        variant="outline"
-                        className="text-xs text-destructive border-destructive/30"
-                      >
-                        Inactive
+          {teams.map((team) => {
+            // Dim the content only, so the switch stays readable.
+            const dim = team.is_active ? "" : "opacity-60";
+            return (
+              <div
+                key={team.id}
+                className="rounded-2xl border border-border/40 bg-card p-5 space-y-3"
+              >
+                <div className="flex items-start justify-between gap-3">
+                  <div className={`min-w-0 ${dim}`}>
+                    <p className="font-semibold text-foreground truncate">
+                      {team.name}
+                    </p>
+                    <div className="flex items-center gap-2 mt-1">
+                      <Badge variant="outline" className="font-mono text-xs">
+                        {team.code}
                       </Badge>
-                    )}
+                      {team.is_active ? (
+                        <Badge
+                          variant="outline"
+                          className="text-xs text-success border-success/30"
+                        >
+                          Active
+                        </Badge>
+                      ) : (
+                        <Badge
+                          variant="outline"
+                          className="text-xs text-destructive border-destructive/30"
+                        >
+                          Inactive
+                        </Badge>
+                      )}
+                    </div>
                   </div>
-                </div>
-                <div className="flex gap-1 shrink-0">
-                  <Button
-                    size="icon-sm"
-                    variant="ghost"
-                    title="Edit team"
-                    onClick={() => openEditor(team)}
-                  >
-                    <Edit className="w-3.5 h-3.5" />
-                  </Button>
-                  {isAdmin && (
+                  <div className="flex items-center gap-2 shrink-0">
                     <Button
                       size="icon-sm"
                       variant="ghost"
-                      title={
-                        team.is_active ? "Deactivate team" : "Activate team"
-                      }
-                      disabled={activateTeam.isPending}
-                      className={
-                        team.is_active
-                          ? "hover:text-destructive"
-                          : "hover:text-success"
-                      }
-                      onClick={() =>
-                        team.is_active
-                          ? setDeactivateTarget(team)
-                          : activateTeam.mutate(team.id)
-                      }
+                      title="Edit team"
+                      onClick={() => openEditor(team)}
                     >
-                      <Power className="w-3.5 h-3.5" />
+                      <Edit className="w-3.5 h-3.5" />
                     </Button>
+                    {isAdmin && (
+                      <Button
+                        size="sm"
+                        variant={team.is_active ? "destructive" : "default"}
+                        disabled={isToggling(team.id)}
+                        aria-label={`${team.is_active ? "Deactivate" : "Activate"} ${team.name}`}
+                        onClick={() => {
+                          if (team.is_active && team.member_count > 0) {
+                            // Backend refuses (409) while the team has current members.
+                            toast.error(
+                              `Reassign the ${team.member_count} ${
+                                team.member_count === 1 ? "member" : "members"
+                              } before deactivating the team.`,
+                            );
+                            return;
+                          }
+                          setToggleTarget(team);
+                        }}
+                      >
+                        {team.is_active ? "Deactivate" : "Activate"}
+                      </Button>
+                    )}
+                  </div>
+                </div>
+
+                <div className={`space-y-3 ${dim}`}>
+                  <p className="text-xs text-muted-foreground line-clamp-2 min-h-8">
+                    {team.description || "No description."}
+                  </p>
+
+                  <div className="flex items-center gap-4 text-xs font-medium text-muted-foreground">
+                    <span>{team.active_member_count} active</span>
+                    <span>{team.member_count} total</span>
+                  </div>
+
+                  {team.leads.length > 0 && (
+                    <div className="flex flex-wrap gap-1.5">
+                      {team.leads.map((lead) => (
+                        <Badge
+                          key={lead.muid}
+                          variant="outline"
+                          className="gap-1 text-xs text-warning border-warning/30"
+                          title={lead.muid}
+                        >
+                          <Crown className="w-3 h-3" /> {lead.full_name}
+                        </Badge>
+                      ))}
+                    </div>
                   )}
                 </div>
               </div>
-
-              <p className="text-xs text-muted-foreground line-clamp-2 min-h-8">
-                {team.description || "No description."}
-              </p>
-
-              <div className="flex items-center gap-4 text-xs font-medium text-muted-foreground">
-                <span>{team.active_member_count} active</span>
-                <span>{team.member_count} total</span>
-              </div>
-
-              {team.leads.length > 0 && (
-                <div className="flex flex-wrap gap-1.5">
-                  {team.leads.map((lead) => (
-                    <Badge
-                      key={lead.muid}
-                      variant="outline"
-                      className="gap-1 text-xs text-warning border-warning/30"
-                      title={lead.muid}
-                    >
-                      <Crown className="w-3 h-3" /> {lead.full_name}
-                    </Badge>
-                  ))}
-                </div>
-              )}
-            </div>
-          ))}
+            );
+          })}
         </div>
       )}
 
@@ -379,18 +398,25 @@ export function TeamsPageClient() {
       </Dialog>
 
       <ConfirmDialog
-        open={!!deactivateTarget}
-        onOpenChange={(o) => !o && setDeactivateTarget(null)}
-        title="Deactivate team?"
-        description={`${deactivateTarget?.name ?? "This team"} can't be used for new interns. It must have no current members.`}
-        confirmLabel="Deactivate"
-        variant="warning"
-        isPending={deactivateTeam.isPending}
+        open={!!toggleTarget}
+        onOpenChange={(o) => !o && setToggleTarget(null)}
+        title={toggleTarget?.is_active ? "Deactivate team?" : "Activate team?"}
+        description={
+          toggleTarget?.is_active
+            ? `${toggleTarget.name} can't be used for new interns. It must have no current members.`
+            : `${toggleTarget?.name ?? "This team"} can be used for new interns again. Nobody is added back automatically.`
+        }
+        confirmLabel={toggleTarget?.is_active ? "Deactivate" : "Activate"}
+        variant={toggleTarget?.is_active ? "warning" : "success"}
+        isPending={deactivateTeam.isPending || activateTeam.isPending}
         onConfirm={() => {
-          if (!deactivateTarget) return;
-          deactivateTeam.mutate(deactivateTarget.id, {
-            onSettled: () => setDeactivateTarget(null),
-          });
+          if (!toggleTarget) return;
+          const done = { onSettled: () => setToggleTarget(null) };
+          if (toggleTarget.is_active) {
+            deactivateTeam.mutate(toggleTarget.id, done);
+          } else {
+            activateTeam.mutate(toggleTarget.id, done);
+          }
         }}
       />
     </div>
