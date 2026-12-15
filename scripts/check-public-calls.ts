@@ -4,22 +4,34 @@
  *   bun scripts/check-public-calls.ts            check
  *   bun scripts/check-public-calls.ts --update   remove listed endpoints that are no longer called
  *
- * Scans every .ts and .tsx file under src/, except tests (*.test.*, *.spec.*) and the files that
- * make the clients (src/api/client.ts, src/api/server.ts). It finds each call of
- * publicApiClient or publicServerClient .get/post/put/patch/delete, and of a local const bound to
- * one (`const client = authenticated ? apiClient : publicApiClient`), and works out the call's
+ * Scans every file under src/ the build compiles (.ts, .tsx, .js, .jsx and their .m and .c forms;
+ * tsconfig.json has allowJs), the files that make the clients included, except tests (*.test.*,
+ * *.spec.*). It finds each call of publicApiClient or publicServerClient
+ * .get/post/put/patch/delete, and of a local const bound to one
+ * (`const client = authenticated ? apiClient : publicApiClient`), and works out the call's
  * endpoint path from its first argument:
  *   - string and template literals, `+`, local consts, and the parameters around the call; the
- *     nearest declaration of a name wins, and a let, a loop variable or a destructured name can't
- *     be followed;
+ *     nearest declaration of a name wins, and a let, a var, a loop or catch variable or a
+ *     destructured name can't be followed;
  *   - `endpoints.*` and a feature's own path objects, following imports and re-exports, with the
  *     functions in them called (their parameters become `{name}`, and every value they can return
- *     counts);
- *   - a conditional on the same condition as the client's takes the client's public branch; any
- *     other conditional gives both paths.
- * The query string is dropped, and so is a parameter after the last "/" (`${path}${query}`), which
- * can only be one. A part it can't work out ({*}) is reported unless it is in the query string: a
- * query-string builder whose every return is "" or starts with "?" counts as one.
+ *     counts). The last property with a key counts; it can't be followed when a spread or a
+ *     computed key comes after it, or when some file changes the object (`paths.x = …`,
+ *     `Object.assign(paths, …)`, also through an import or a const that names it);
+ *   - a conditional on the same condition as the client's takes the client's public branch. The
+ *     same condition is the same text, with no call or assignment in it, and each name in it the
+ *     same declaration, one that can't change (a const, an import, a parameter never assigned).
+ *     Any other conditional gives both paths.
+ * The query string is dropped. A parameter stays in the path as `{name}`, at its end too
+ * (`badges/${muid}`). A part it can't work out ({*}) is reported unless it is in the query string:
+ * a query-string builder whose every return is "" or starts with "?" counts as one.
+ *
+ * A client is reached only by its name. Reported: a client's file imported as a namespace and used
+ * other than as `ns.client` or `ns["client"]`, exported again (`export * from`), or imported at run
+ * time (`import()`, `require`).
+ *
+ * Not seen: a fetch() made without a client (list it by hand as "raw fetch"), and a path object
+ * changed by a function it is passed to.
  *
  * The list has one line per endpoint and feature: `<endpoint path> | <feature> | <why it needs no
  * session>`. Lines whose reason starts with "signed-out apiClient" (apiClient calls made while the
@@ -56,7 +68,7 @@ function byHand(reason: string): boolean {
   return reason.startsWith(SIGNED_OUT) || reason.startsWith(RAW_FETCH);
 }
 
-/** The clients that send no session, each with the file that makes it (not scanned). */
+/** The clients that send no session, each with the file that makes it. */
 const CLIENTS = new Map([
   ["publicApiClient", "src/api/client.ts"],
   ["publicServerClient", "src/api/server.ts"],
@@ -78,14 +90,16 @@ interface Module {
 interface Context {
   root: string;
   modules: Map<string, Module | null>;
+  /** Names whose properties some file changes (mutatedNames), worked out once. */
+  mutated?: Set<string>;
 }
 
 /** Where an expression is evaluated: its module, and the parameters bound to placeholders. */
 interface Scope {
   module: Module;
   params: Set<string>;
-  /** The client's condition, and whether its true branch is publicApiClient. */
-  pick?: { condition: string; whenTrue: boolean };
+  /** The client's condition, and whether its true branch is the public client. */
+  pick?: { condition: ts.Expression; whenTrue: boolean };
 }
 
 export interface Finding {
@@ -101,12 +115,22 @@ export interface Scan {
   problems: string[];
 }
 
+// Every file the build compiles (tsconfig.json has allowJs), and the tests it leaves out.
+const SOURCE = /\.[cm]?[jt]sx?$/;
+const TEST = /\.(test|spec)\.[cm]?[jt]sx?$/;
+
+function scriptKind(file: string): ts.ScriptKind {
+  if (file.endsWith(".tsx")) return ts.ScriptKind.TSX;
+  if (/\.[cm]?ts$/.test(file)) return ts.ScriptKind.TS;
+  return ts.ScriptKind.JSX;
+}
+
 function sourceFiles(dir: string, root: string, out: string[] = []): string[] {
   for (const name of readdirSync(dir)) {
     const full = join(dir, name);
     if (statSync(full).isDirectory()) {
       if (name !== "node_modules") sourceFiles(full, root, out);
-    } else if (/\.tsx?$/.test(name) && !/\.(test|spec)\.tsx?$/.test(name)) {
+    } else if (SOURCE.test(name) && !TEST.test(name)) {
       out.push(
         posix.normalize(full.slice(root.length + 1).replace(/\\/g, "/")),
       );
@@ -132,7 +156,7 @@ function load(ctx: Context, file: string): Module | null {
           readFileSync(path, "utf8"),
           ts.ScriptTarget.Latest,
           true,
-          file.endsWith(".tsx") ? ts.ScriptKind.TSX : ts.ScriptKind.TS,
+          scriptKind(file),
         ),
       }
     : null;
@@ -151,12 +175,22 @@ function resolveImport(
   else if (spec.startsWith(".")) {
     base = posix.normalize(posix.join(posix.dirname(importer), spec));
   } else return null;
+  const extensions = [
+    ".ts",
+    ".tsx",
+    ".mts",
+    ".cts",
+    ".js",
+    ".jsx",
+    ".mjs",
+    ".cjs",
+  ];
   for (const candidate of [
     base,
-    `${base}.ts`,
-    `${base}.tsx`,
-    `${base}/index.ts`,
-    `${base}/index.tsx`,
+    // An ESM-style import of "./x.js" names x.ts.
+    ...(/\.[cm]?js$/.test(base) ? [base.replace(/js$/, "ts")] : []),
+    ...extensions.map((ext) => `${base}${ext}`),
+    ...extensions.map((ext) => `${base}/index${ext}`),
   ]) {
     const path = join(ctx.root, candidate);
     if (existsSync(path) && statSync(path).isFile())
@@ -275,13 +309,339 @@ function moduleBinding(
   return null;
 }
 
-function isFunctionLike(node: ts.Node): node is ts.SignatureDeclaration {
+function isFunctionLike(node: ts.Node): node is ts.FunctionLikeDeclaration {
   return (
     ts.isArrowFunction(node) ||
     ts.isFunctionDeclaration(node) ||
     ts.isFunctionExpression(node) ||
-    ts.isMethodDeclaration(node)
+    ts.isMethodDeclaration(node) ||
+    ts.isConstructorDeclaration(node) ||
+    ts.isGetAccessorDeclaration(node) ||
+    ts.isSetAccessorDeclaration(node)
   );
+}
+
+/** Every node under `node` in its own function: nested functions and classes are skipped. */
+function walkOwn(node: ts.Node, visit: (n: ts.Node) => void): void {
+  ts.forEachChild(node, (child) => {
+    visit(child);
+    if (!isFunctionLike(child) && !ts.isClassLike(child)) walkOwn(child, visit);
+  });
+}
+
+/** A `var` that binds `name` anywhere in a function's body or a file's top level, which it hoists. */
+function hoistedVar(
+  scope: ts.FunctionLikeDeclaration | ts.SourceFile,
+  name: string,
+): ts.VariableDeclaration | null {
+  const body = ts.isSourceFile(scope) ? scope : scope.body;
+  if (!body) return null;
+  let found: ts.VariableDeclaration | null = null;
+  walkOwn(body, (n) => {
+    if (
+      !found &&
+      ts.isVariableDeclarationList(n) &&
+      !(n.flags & (ts.NodeFlags.Let | ts.NodeFlags.Const))
+    ) {
+      found = n.declarations.find((d) => bindsName(d.name, name)) ?? null;
+    }
+  });
+  return found;
+}
+
+/** The statements a node holds as one scope: a block, a file, or every clause of a switch. */
+function scopeStatements(node: ts.Node): readonly ts.Statement[] | null {
+  if (ts.isBlock(node) || ts.isSourceFile(node) || ts.isModuleBlock(node)) {
+    return node.statements;
+  }
+  if (ts.isCaseBlock(node))
+    return node.clauses.flatMap((c) => [...c.statements]);
+  return null;
+}
+
+/** The node a statement declares `name` with, if it does. */
+function declaredIn(statement: ts.Statement, name: string): ts.Node | null {
+  if (ts.isVariableStatement(statement)) {
+    return (
+      statement.declarationList.declarations.find((d) =>
+        bindsName(d.name, name),
+      ) ?? null
+    );
+  }
+  if (
+    (ts.isFunctionDeclaration(statement) ||
+      ts.isClassDeclaration(statement) ||
+      ts.isEnumDeclaration(statement)) &&
+    statement.name?.text === name
+  ) {
+    return statement;
+  }
+  if (ts.isImportDeclaration(statement) && statement.importClause) {
+    const clause = statement.importClause;
+    if (clause.name?.text === name) return clause;
+    const bindings = clause.namedBindings;
+    if (bindings && ts.isNamespaceImport(bindings)) {
+      return bindings.name.text === name ? bindings : null;
+    }
+    return bindings?.elements.find((s) => s.name.text === name) ?? null;
+  }
+  return null;
+}
+
+/** The node that declares `name` where `at` stands, or null for a global. */
+function declarationOf(at: ts.Node, name: string): ts.Node | null {
+  for (let node = at.parent; node; node = node.parent) {
+    for (const statement of scopeStatements(node) ?? []) {
+      const found = declaredIn(statement, name);
+      if (found) return found;
+    }
+    if (
+      (ts.isForStatement(node) ||
+        ts.isForOfStatement(node) ||
+        ts.isForInStatement(node)) &&
+      node.initializer &&
+      ts.isVariableDeclarationList(node.initializer)
+    ) {
+      const found = node.initializer.declarations.find((d) =>
+        bindsName(d.name, name),
+      );
+      if (found) return found;
+    }
+    if (
+      ts.isCatchClause(node) &&
+      node.variableDeclaration &&
+      bindsName(node.variableDeclaration.name, name)
+    ) {
+      return node.variableDeclaration;
+    }
+    if (isFunctionLike(node) || ts.isSourceFile(node)) {
+      const hoisted = hoistedVar(node, name);
+      if (hoisted) return hoisted;
+    }
+    if (isFunctionLike(node)) {
+      const param = node.parameters.find((p) => bindsName(p.name, name));
+      if (param) return param;
+      if (ts.isFunctionExpression(node) && node.name?.text === name)
+        return node;
+    }
+  }
+  return null;
+}
+
+/** The identifiers an expression reads, in order (not the names after a dot). */
+function readNames(e: ts.Node, out: ts.Identifier[] = []): ts.Identifier[] {
+  if (ts.isIdentifier(e)) out.push(e);
+  else if (ts.isPropertyAccessExpression(e)) readNames(e.expression, out);
+  else ts.forEachChild(e, (child) => void readNames(child, out));
+  return out;
+}
+
+/** Whether an expression gives the same value each time it is read: no calls, no assignments. */
+function stable(e: ts.Expression): boolean {
+  if (
+    ts.isParenthesizedExpression(e) ||
+    ts.isNonNullExpression(e) ||
+    ts.isTypeOfExpression(e)
+  ) {
+    return stable(e.expression);
+  }
+  if (
+    ts.isIdentifier(e) ||
+    ts.isLiteralExpression(e) ||
+    ts.isNoSubstitutionTemplateLiteral(e) ||
+    e.kind === ts.SyntaxKind.TrueKeyword ||
+    e.kind === ts.SyntaxKind.FalseKeyword ||
+    e.kind === ts.SyntaxKind.NullKeyword
+  ) {
+    return true;
+  }
+  if (ts.isPropertyAccessExpression(e)) return stable(e.expression);
+  if (ts.isPrefixUnaryExpression(e)) {
+    return e.operator === ts.SyntaxKind.ExclamationToken && stable(e.operand);
+  }
+  if (ts.isBinaryExpression(e)) {
+    return (
+      LOGICAL.has(e.operatorToken.kind) && stable(e.left) && stable(e.right)
+    );
+  }
+  return false;
+}
+
+const LOGICAL = new Set([
+  ts.SyntaxKind.AmpersandAmpersandToken,
+  ts.SyntaxKind.BarBarToken,
+  ts.SyntaxKind.QuestionQuestionToken,
+  ts.SyntaxKind.EqualsEqualsEqualsToken,
+  ts.SyntaxKind.ExclamationEqualsEqualsToken,
+  ts.SyntaxKind.EqualsEqualsToken,
+  ts.SyntaxKind.ExclamationEqualsToken,
+]);
+
+/** Whether `name` is assigned to anywhere in `fn`, nested functions included. */
+function assignedIn(fn: ts.Node, name: string): boolean {
+  let assigned = false;
+  const visit = (n: ts.Node): void => {
+    if (
+      (ts.isBinaryExpression(n) &&
+        n.operatorToken.kind >= ts.SyntaxKind.FirstAssignment &&
+        n.operatorToken.kind <= ts.SyntaxKind.LastAssignment &&
+        readNames(n.left).some((id) => id.text === name) &&
+        !ts.isPropertyAccessExpression(n.left) &&
+        !ts.isElementAccessExpression(n.left)) ||
+      ((ts.isPrefixUnaryExpression(n) || ts.isPostfixUnaryExpression(n)) &&
+        (n.operator === ts.SyntaxKind.PlusPlusToken ||
+          n.operator === ts.SyntaxKind.MinusMinusToken) &&
+        ts.isIdentifier(n.operand) &&
+        n.operand.text === name)
+    ) {
+      assigned = true;
+    }
+    if (!assigned) ts.forEachChild(n, visit);
+  };
+  visit(fn);
+  return assigned;
+}
+
+/** Whether a declaration's value can't change after it is made. */
+function fixed(declaration: ts.Node | null, name: string): boolean {
+  if (declaration === null) return true; // a global
+  if (ts.isVariableDeclaration(declaration)) {
+    const list = declaration.parent;
+    return (
+      ts.isVariableDeclarationList(list) &&
+      Boolean(list.flags & ts.NodeFlags.Const)
+    );
+  }
+  if (ts.isParameter(declaration)) {
+    return !assignedIn(declaration.parent, name);
+  }
+  return (
+    ts.isImportClause(declaration) ||
+    ts.isImportSpecifier(declaration) ||
+    ts.isNamespaceImport(declaration) ||
+    ts.isFunctionDeclaration(declaration) ||
+    ts.isClassDeclaration(declaration) ||
+    ts.isEnumDeclaration(declaration)
+  );
+}
+
+/**
+ * Whether two conditions are the same value: the same text, with no call or assignment in it, and
+ * each name in it the same declaration, one that can't change in between.
+ */
+function sameCondition(a: ts.Expression, b: ts.Expression): boolean {
+  if (a.getSourceFile() !== b.getSourceFile() || a.getText() !== b.getText()) {
+    return false;
+  }
+  if (!stable(a) || !stable(b)) return false;
+  const left = readNames(a);
+  const right = readNames(b);
+  return (
+    left.length === right.length &&
+    left.every((id, i) => {
+      const declaration = declarationOf(id, id.text);
+      return (
+        declaration === declarationOf(right[i], right[i].text) &&
+        fixed(declaration, id.text)
+      );
+    })
+  );
+}
+
+/** The identifier a chain of property accesses starts from, if any. */
+function rootName(e: ts.Expression): ts.Identifier | null {
+  let node = unwrap(e);
+  while (
+    ts.isPropertyAccessExpression(node) ||
+    ts.isElementAccessExpression(node)
+  ) {
+    node = unwrap(node.expression);
+  }
+  return ts.isIdentifier(node) ? node : null;
+}
+
+/** The name `local` has in the module it is imported from, if it is imported. */
+function importedName(module: Module, local: string): string | null {
+  for (const statement of module.source.statements) {
+    const found = declaredIn(statement, local);
+    if (found && ts.isImportSpecifier(found)) {
+      return (found.propertyName ?? found.name).text;
+    }
+  }
+  return null;
+}
+
+/**
+ * The names whose properties some source file changes: `x.a = …`, `x.a++`, `delete x.a`,
+ * `Object.assign(x, …)`, under the local name, the name it is imported as, and the name a const
+ * or let it changes through was given from (`const p = paths; p.x = …` changes paths). A path
+ * object with one of these names isn't followed: its value may not be what its literal says.
+ */
+function mutatedNames(ctx: Context): Set<string> {
+  if (ctx.mutated) return ctx.mutated;
+  const names = new Set<string>();
+  const add = (module: Module, target: ts.Expression, depth = 0): void => {
+    const root = rootName(target);
+    if (!root || depth > MAX_DEPTH) return;
+    names.add(root.text);
+    const original = importedName(module, root.text);
+    if (original) names.add(original);
+    const declaration = declarationOf(root, root.text);
+    if (
+      declaration &&
+      ts.isVariableDeclaration(declaration) &&
+      declaration.initializer
+    ) {
+      add(module, declaration.initializer, depth + 1);
+    }
+  };
+  const targets = (module: Module, left: ts.Node): void => {
+    const e = ts.isExpression(left) ? unwrap(left) : left;
+    if (ts.isPropertyAccessExpression(e) || ts.isElementAccessExpression(e)) {
+      add(module, e);
+    } else if (
+      ts.isObjectLiteralExpression(e) ||
+      ts.isArrayLiteralExpression(e) ||
+      ts.isPropertyAssignment(e) ||
+      ts.isSpreadElement(e) ||
+      ts.isSpreadAssignment(e)
+    ) {
+      ts.forEachChild(e, (child) => targets(module, child));
+    }
+  };
+  for (const file of sourceFiles(join(ctx.root, "src"), ctx.root)) {
+    const module = load(ctx, file);
+    if (!module) continue;
+    const visit = (n: ts.Node): void => {
+      if (
+        ts.isBinaryExpression(n) &&
+        n.operatorToken.kind >= ts.SyntaxKind.FirstAssignment &&
+        n.operatorToken.kind <= ts.SyntaxKind.LastAssignment
+      ) {
+        targets(module, n.left);
+      } else if (
+        (ts.isPrefixUnaryExpression(n) || ts.isPostfixUnaryExpression(n)) &&
+        (n.operator === ts.SyntaxKind.PlusPlusToken ||
+          n.operator === ts.SyntaxKind.MinusMinusToken)
+      ) {
+        targets(module, n.operand);
+      } else if (ts.isDeleteExpression(n)) {
+        targets(module, n.expression);
+      } else if (
+        ts.isCallExpression(n) &&
+        n.arguments[0] &&
+        /^(Object\.(assign|defineProperty|defineProperties|setPrototypeOf)|Reflect\.(set|defineProperty|deleteProperty))$/.test(
+          n.expression.getText(),
+        )
+      ) {
+        add(module, n.arguments[0]);
+      }
+      ts.forEachChild(n, visit);
+    };
+    visit(module.source);
+  }
+  ctx.mutated = names;
+  return names;
 }
 
 /** Whether a binding (a name, or a destructuring pattern) binds `name`. */
@@ -340,17 +700,17 @@ function lookup(
 ): Binding | null {
   if (scope.params.has(name)) return { kind: "param" };
   for (let node = at.parent; node; node = node.parent) {
+    for (const statement of scopeStatements(node) ?? []) {
+      const found = declares(statement, name);
+      if (found === "other") return null;
+      if (found) return { kind: "value", node: found, module: scope.module };
+    }
+    // A var anywhere in the function (or at the file's top level) is hoisted over an outer const.
     if (
-      ts.isBlock(node) ||
-      ts.isSourceFile(node) ||
-      ts.isCaseClause(node) ||
-      ts.isDefaultClause(node)
+      (isFunctionLike(node) || ts.isSourceFile(node)) &&
+      hoistedVar(node, name)
     ) {
-      for (const statement of node.statements) {
-        const found = declares(statement, name);
-        if (found === "other") return null;
-        if (found) return { kind: "value", node: found, module: scope.module };
-      }
+      return null;
     }
     if (
       (ts.isForStatement(node) ||
@@ -377,6 +737,28 @@ function lookup(
   return moduleBinding(ctx, scope.module, name, depth + 1);
 }
 
+/** A property's key: its text, null for a spread, undefined for a computed key that isn't a literal. */
+function propertyKey(
+  property: ts.ObjectLiteralElementLike,
+): string | null | undefined {
+  if (ts.isSpreadAssignment(property)) return null;
+  const name = property.name;
+  if (
+    ts.isIdentifier(name) ||
+    ts.isStringLiteralLike(name) ||
+    ts.isNumericLiteral(name)
+  ) {
+    return name.text;
+  }
+  if (
+    ts.isComputedPropertyName(name) &&
+    ts.isStringLiteralLike(name.expression)
+  ) {
+    return name.expression.text;
+  }
+  return undefined;
+}
+
 /** An expression resolved through names and property accesses to the node that holds its value. */
 function resolveNode(
   ctx: Context,
@@ -399,33 +781,48 @@ function resolveNode(
   if (ts.isPropertyAccessExpression(e) || ts.isElementAccessExpression(e)) {
     const key = ts.isPropertyAccessExpression(e)
       ? e.name.text
-      : ts.isStringLiteralLike(e.argumentExpression)
+      : ts.isStringLiteralLike(e.argumentExpression) ||
+          ts.isNumericLiteral(e.argumentExpression)
         ? e.argumentExpression.text
         : null;
     if (key === null) return null;
+    // An object some file changes may not hold what its literal says.
+    const root = rootName(e.expression);
+    if (root) {
+      const mutated = mutatedNames(ctx);
+      const original = importedName(scope.module, root.text);
+      if (mutated.has(root.text) || (original && mutated.has(original))) {
+        return null;
+      }
+    }
     const owner = resolveNode(ctx, scope, e.expression, depth + 1);
     if (!owner || "param" in owner) return null;
     const object = unwrap(owner.node);
     if (!ts.isObjectLiteralExpression(object)) return null;
-    for (const property of object.properties) {
-      const name =
-        property.name &&
-        (ts.isIdentifier(property.name) || ts.isStringLiteral(property.name))
-          ? property.name.text
-          : null;
-      if (name !== key) continue;
-      if (ts.isPropertyAssignment(property)) {
-        return resolveNode(ctx, owner.scope, property.initializer, depth + 1);
+    // The last property with the key wins; a spread or a computed key after it may replace it.
+    const properties = object.properties;
+    let index = -1;
+    properties.forEach((property, i) => {
+      if (propertyKey(property) === key) index = i;
+    });
+    if (index === -1) return null;
+    for (const later of properties.slice(index + 1)) {
+      if (ts.isSpreadAssignment(later) || propertyKey(later) === undefined) {
+        return null;
       }
-      if (ts.isShorthandPropertyAssignment(property)) {
-        return resolveNode(ctx, owner.scope, property.name, depth + 1);
-      }
-      if (ts.isMethodDeclaration(property)) {
-        return {
-          node: property as unknown as ts.Expression,
-          scope: owner.scope,
-        };
-      }
+    }
+    const property = properties[index];
+    if (ts.isPropertyAssignment(property)) {
+      return resolveNode(ctx, owner.scope, property.initializer, depth + 1);
+    }
+    if (ts.isShorthandPropertyAssignment(property)) {
+      return resolveNode(ctx, owner.scope, property.name, depth + 1);
+    }
+    if (ts.isMethodDeclaration(property)) {
+      return {
+        node: property as unknown as ts.Expression,
+        scope: owner.scope,
+      };
     }
     return null;
   }
@@ -482,7 +879,7 @@ function evaluate(
     );
   }
   if (ts.isConditionalExpression(e)) {
-    if (scope.pick && e.condition.getText() === scope.pick.condition) {
+    if (scope.pick && sameCondition(e.condition, scope.pick.condition)) {
       return evaluate(
         ctx,
         scope,
@@ -547,12 +944,12 @@ function evaluate(
 }
 
 /**
- * A path without its query string, or a trailing parameter that can only be one. A trailing part
- * that can't be worked out ({*}) stays, so the call is reported: it could be a path segment.
+ * A path without its query string. A trailing parameter stays: some paths end in one
+ * (`badges/${muid}`), so it is listed as `{muid}`. A query string built elsewhere must come from a
+ * function whose every return is "" or starts with "?".
  */
 export function normalizePath(path: string): string {
-  const noQuery = path.split("?")[0];
-  return noQuery.replace(/\/\{[A-Za-z_$][\w$]*\}$/, "/");
+  return path.split("?")[0];
 }
 
 function lineOf(node: ts.Node): number {
@@ -588,17 +985,67 @@ function scanFile(ctx: Context, module: Module, scan: Scan): void {
   // The names each client has here (local name → client), and the places they are used.
   const names = new Map<string, string>();
   const uses: { node: ts.Expression; client: string }[] = [];
-  const clientOf = (name: ts.Node | undefined): string | undefined =>
-    name && (ts.isIdentifier(name) || ts.isStringLiteral(name))
-      ? CLIENTS.has(name.text)
-        ? name.text
-        : undefined
+  const clientOf = (name: ts.Node | undefined): string | undefined => {
+    const literal =
+      name && ts.isComputedPropertyName(name) ? name.expression : name;
+    return literal &&
+      (ts.isIdentifier(literal) || ts.isStringLiteralLike(literal)) &&
+      CLIENTS.has(literal.text)
+      ? literal.text
       : undefined;
+  };
+  // The file that makes a client, if a module specifier names one.
+  const clientFile = (spec: ts.Node | undefined): string | undefined => {
+    if (!spec || !ts.isStringLiteralLike(spec)) return undefined;
+    const target = resolveImport(ctx, file, spec.text);
+    return target && CLIENT_FILES.has(target.file) ? target.file : undefined;
+  };
+  // Namespace imports of a client's file: `import * as api from "@/api/client"`.
+  const namespaces = new Map<string, string>();
+  // In the file that makes a client, the client's own name.
+  for (const [client, made] of CLIENTS) {
+    if (made === file) names.set(client, client);
+  }
+  // Every import first: an import placed after its use still binds the name there.
+  for (const statement of source.statements) {
+    if (!ts.isImportDeclaration(statement)) continue;
+    const clause = statement.importClause;
+    if (!clause || clause.isTypeOnly) continue;
+    const bindings = clause.namedBindings;
+    if (bindings && ts.isNamespaceImport(bindings)) {
+      const made = clientFile(statement.moduleSpecifier);
+      if (made) namespaces.set(bindings.name.text, made);
+      continue;
+    }
+    for (const spec of bindings?.elements ?? []) {
+      const client = clientOf(spec.propertyName ?? spec.name);
+      if (client && !spec.isTypeOnly) names.set(spec.name.text, client);
+    }
+  }
   const visit = (node: ts.Node): void => {
-    if (ts.isImportSpecifier(node)) {
-      const client = clientOf(node.propertyName ?? node.name);
-      if (client && !node.isTypeOnly && !node.parent.parent.isTypeOnly)
-        names.set(node.name.text, client);
+    if (ts.isImportSpecifier(node) || ts.isImportDeclaration(node)) {
+      // Read above.
+    } else if (
+      ts.isExportDeclaration(node) &&
+      !node.isTypeOnly &&
+      (!node.exportClause || ts.isNamespaceExport(node.exportClause)) &&
+      clientFile(node.moduleSpecifier)
+    ) {
+      problem(
+        node,
+        `${clientFile(node.moduleSpecifier)} is exported again: import the client by name where it is called`,
+      );
+    } else if (
+      ts.isCallExpression(node) &&
+      (node.expression.kind === ts.SyntaxKind.ImportKeyword ||
+        (ts.isIdentifier(node.expression) &&
+          node.expression.text === "require")) &&
+      clientFile(node.arguments[0])
+    ) {
+      problem(
+        node,
+        `${clientFile(node.arguments[0])} is imported at run time: import the client by name`,
+      );
     } else if (ts.isExportSpecifier(node)) {
       // Passed on under any name, its calls would be made where this script can't see them.
       const local = node.propertyName ?? node.name;
@@ -636,9 +1083,26 @@ function scanFile(ctx: Context, module: Module, scan: Scan): void {
         ts.isImportSpecifier(parent) ||
         ts.isExportSpecifier(parent) ||
         ts.isTypeQueryNode(parent) ||
+        (ts.isVariableDeclaration(parent) && parent.name === node) ||
         (ts.isPropertyAccessExpression(parent) && parent.name === node);
       if (!declaration)
         uses.push({ node, client: names.get(node.text) as string });
+    } else if (ts.isIdentifier(node) && namespaces.has(node.text)) {
+      // Only `api.name` or `api["name"]`: the client's uses are then found by its name.
+      const parent = node.parent;
+      const byName =
+        ts.isNamespaceImport(parent) ||
+        ts.isTypeQueryNode(parent) ||
+        (ts.isPropertyAccessExpression(parent) && parent.expression === node) ||
+        (ts.isPropertyAccessExpression(parent) && parent.name === node) ||
+        (ts.isElementAccessExpression(parent) &&
+          parent.expression === node &&
+          ts.isStringLiteralLike(parent.argumentExpression));
+      if (!byName)
+        problem(
+          node,
+          `${node.text} (${namespaces.get(node.text)}) is used other than by name: import the client by name`,
+        );
     }
     ts.forEachChild(node, visit);
   };
@@ -680,11 +1144,14 @@ function scanFile(ctx: Context, module: Module, scan: Scan): void {
       }
       const pick = conditional
         ? {
-            condition: conditional.condition.getText(),
+            condition: conditional.condition,
             whenTrue: conditional.whenTrue === holder,
           }
         : undefined;
-      const block = declaration.parent.parent.parent;
+      // A const in a switch case is in scope in every case after it.
+      let block: ts.Node = declaration.parent.parent.parent;
+      if (ts.isCaseClause(block) || ts.isDefaultClause(block))
+        block = block.parent;
       const visitBound = (node: ts.Node): void => {
         if (
           ts.isIdentifier(node) &&
@@ -747,9 +1214,6 @@ export function findings(root: string): Scan {
   const ctx: Context = { root, modules: new Map() };
   const scan: Scan = { found: [], problems: [] };
   for (const file of sourceFiles(join(root, "src"), root)) {
-    if (CLIENT_FILES.has(file)) continue;
-    const text = readFileSync(join(root, file), "utf8");
-    if (![...CLIENTS.keys()].some((name) => text.includes(name))) continue;
     const module = load(ctx, file);
     if (module) scanFile(ctx, module, scan);
   }
