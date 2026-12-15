@@ -14,7 +14,12 @@ import {
   setServerAccessToken,
 } from "@/lib/auth/token-cookies";
 import { getBaseUrl } from "./base-url.server";
-import { ApiError, logSchemaMismatch, parseApiError } from "./errors";
+import {
+  ApiError,
+  gatewayMessageFor,
+  logSchemaMismatch,
+  parseApiError,
+} from "./errors";
 import { refreshAccessTokenServer } from "./refresh.server";
 
 // ─── URL + Headers ──────────────────────────────────────────────────────────
@@ -94,6 +99,27 @@ type ServerOptions = {
 
 // ─── Core request fn ────────────────────────────────────────────────────────
 
+/**
+ * The error for a failed response. A 504 or 502 gets the gateway's message for the method, as in
+ * the browser client: a write that timed out may still go through, so it isn't "try again".
+ */
+function failure(
+  res: Response,
+  data: unknown,
+  endpoint: string,
+  method: string,
+): ApiError {
+  const error = parseApiError(
+    res.status,
+    data,
+    endpoint,
+    undefined,
+    res.headers,
+  );
+  error.message = gatewayMessageFor(error, method) ?? error.message;
+  return error;
+}
+
 async function request<T>(
   endpoint: string,
   options: RequestOptions<T> & { authenticated: boolean },
@@ -156,17 +182,11 @@ async function request<T>(
         }
 
         // The retry is the request that failed: its status, code and request id, not the 401's.
-        throw parseApiError(
-          retryRes.status,
-          retryData,
-          endpoint,
-          undefined,
-          retryRes.headers,
-        );
+        throw failure(retryRes, retryData, endpoint, options.method);
       }
     }
 
-    throw parseApiError(res.status, rawData, endpoint, undefined, res.headers);
+    throw failure(res, rawData, endpoint, options.method);
   }
 
   if (options.schema) {

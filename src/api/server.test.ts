@@ -19,6 +19,12 @@ vi.mock("./refresh.server", () => ({
 }));
 
 const { serverApiClient } = await import("./server");
+const {
+  MUTATION_TIMEOUT_MESSAGE,
+  MUTATION_UNAVAILABLE_MESSAGE,
+  TIMEOUT_MESSAGE,
+  UNAVAILABLE_MESSAGE,
+} = await import("./errors");
 
 const NOW = new Date("2026-11-29T10:00:00.000Z");
 
@@ -186,5 +192,57 @@ describe("serverApiClient — refresh after a 401", () => {
       kind: "rate_limited",
       retryAfter: 7,
     });
+  });
+});
+
+describe("serverApiClient — gateway errors", () => {
+  // nginx's own pages, as backend issue 0033 makes them.
+  const gateway = (status: 502 | 504) =>
+    json(status, {
+      hasError: true,
+      statusCode: status,
+      code: status === 504 ? "gateway_timeout" : "bad_gateway",
+      message: { general: ["The server took too long to respond."] },
+    });
+
+  it.each([
+    ["get", 504, "timeout", TIMEOUT_MESSAGE],
+    ["post", 504, "timeout", MUTATION_TIMEOUT_MESSAGE],
+    ["delete", 504, "timeout", MUTATION_TIMEOUT_MESSAGE],
+    ["get", 502, "unavailable", UNAVAILABLE_MESSAGE],
+    ["patch", 502, "unavailable", MUTATION_UNAVAILABLE_MESSAGE],
+  ] as const)("a %s answered %i says what the method means", async (method, status, kind, message) => {
+    fetchMock.mockResolvedValueOnce(gateway(status));
+    const call =
+      method === "get" || method === "delete"
+        ? serverApiClient[method]("/api/v1/thing/")
+        : serverApiClient[method]("/api/v1/thing/", {});
+    await expect(call).rejects.toMatchObject({ status, kind, message });
+  });
+
+  it("words the retried request's 504 by its method too", async () => {
+    fetchMock
+      .mockResolvedValueOnce(json(401, {}))
+      .mockResolvedValueOnce(gateway(504));
+    refreshAccessTokenServer.mockResolvedValue({
+      status: "ok",
+      accessToken: "fresh-access",
+    });
+    await expect(
+      serverApiClient.put("/api/v1/thing/", {}),
+    ).rejects.toMatchObject({ status: 504, message: MUTATION_TIMEOUT_MESSAGE });
+  });
+
+  it("keeps the backend's own message on any other error", async () => {
+    fetchMock.mockResolvedValueOnce(
+      json(400, {
+        hasError: true,
+        statusCode: 400,
+        message: { general: ["Title is required"] },
+      }),
+    );
+    await expect(
+      serverApiClient.post("/api/v1/thing/", {}),
+    ).rejects.toMatchObject({ status: 400, message: "Title is required" });
   });
 });
