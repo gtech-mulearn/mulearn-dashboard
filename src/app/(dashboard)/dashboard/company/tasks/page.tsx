@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { CompanyTasksPage } from "@/features/company-tasks/components/tasks-page";
+import { CompanyTasksPage } from "@/features/company-tasks";
 
 export const metadata: Metadata = {
   title: "Company Tasks | μLearn",
