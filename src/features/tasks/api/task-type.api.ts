@@ -1,5 +1,4 @@
 import { apiClient } from "@/api";
-import { endpoints } from "@/api/endpoints";
 import { fetchAllPages } from "@/lib/fetch-all-pages";
 import {
   type CreateTaskTypeInput,
@@ -8,6 +7,7 @@ import {
   TaskTypeListResponseSchema,
   type UpdateTaskTypeInput,
 } from "../schemas/task-type.schema";
+import { taskPaths } from "./paths";
 
 export interface TaskTypeParams {
   page: number;
@@ -42,7 +42,7 @@ export async function fetchTaskTypes(
   }
 
   const response = await apiClient.get(
-    `${endpoints.admin.tasks.taskTypes}?${query.toString()}`,
+    `${taskPaths.taskTypes}?${query.toString()}`,
     TaskTypeListResponseSchema,
   );
 
@@ -65,11 +65,7 @@ export async function fetchAllTaskTypes(
 }
 
 export async function createTaskType(data: CreateTaskTypeInput): Promise<void> {
-  await apiClient.post(
-    endpoints.admin.tasks.taskTypeCreate,
-    data,
-    MutationResponseSchema,
-  );
+  await apiClient.post(taskPaths.taskTypeCreate, data, MutationResponseSchema);
 }
 
 export async function updateTaskType(
@@ -77,12 +73,12 @@ export async function updateTaskType(
   data: UpdateTaskTypeInput,
 ): Promise<void> {
   await apiClient.put(
-    endpoints.admin.tasks.taskTypeDetail(id),
+    taskPaths.taskTypeDetail(id),
     data,
     MutationResponseSchema,
   );
 }
 
 export async function deleteTaskType(id: string): Promise<void> {
-  await apiClient.delete(endpoints.admin.tasks.taskTypeDetail(id));
+  await apiClient.delete(taskPaths.taskTypeDetail(id));
 }

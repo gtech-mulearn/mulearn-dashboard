@@ -1,6 +1,5 @@
 import { z } from "zod";
 import { apiClient } from "@/api/client";
-import { endpoints } from "@/api/endpoints";
 import { ApiResponseSchema } from "../schemas/task-type.schema";
 import {
   DropdownResponseSchema,
@@ -17,6 +16,7 @@ import type {
   TaskListData,
   TaskListParams,
 } from "../types/tasks.types";
+import { taskPaths } from "./paths";
 
 function buildTaskListQuery(params: TaskListParams): URLSearchParams {
   const query = new URLSearchParams({
@@ -59,14 +59,14 @@ async function fetchTaskList(
 export async function fetchActiveTasks(
   params: TaskListParams,
 ): Promise<TaskListData> {
-  return fetchTaskList(endpoints.admin.tasks.active, params);
+  return fetchTaskList(taskPaths.active, params);
 }
 
 /** Tasks pre-filtered to active: false, server-side (GET /task/inactive/) */
 export async function fetchInactiveTasks(
   params: TaskListParams,
 ): Promise<TaskListData> {
-  return fetchTaskList(endpoints.admin.tasks.inactive, params);
+  return fetchTaskList(taskPaths.inactive, params);
 }
 
 export async function fetchPublicTasks(
@@ -100,7 +100,7 @@ export async function fetchPublicTasks(
   }
 
   const response = await apiClient.get(
-    `${endpoints.admin.tasks.publicList}?${query.toString()}`,
+    `${taskPaths.publicList}?${query.toString()}`,
     TasksResponseSchema,
     { skipAuthRedirectOn403: true },
   );
@@ -116,7 +116,7 @@ export async function fetchPublicTasks(
 
 export async function fetchTaskDetail(id: string): Promise<Task> {
   const response = await apiClient.get(
-    endpoints.admin.tasks.detail(id),
+    taskPaths.detail(id),
     SingleTaskResponseSchema,
     { skipAuthRedirectOn403: true },
   );
@@ -132,7 +132,7 @@ export async function createTask(
   data: TaskCreateRequest,
 ): Promise<Task | undefined> {
   const response = await apiClient.post(
-    endpoints.admin.tasks.base,
+    taskPaths.base,
     data,
     TaskMutationResponseSchema,
     { skipAuthRedirectOn403: true },
@@ -146,7 +146,7 @@ export async function updateTask(
   data: Partial<TaskCreateRequest>,
 ): Promise<Task | undefined> {
   const response = await apiClient.put(
-    endpoints.admin.tasks.detail(id),
+    taskPaths.detail(id),
     data,
     TaskMutationResponseSchema,
     { skipAuthRedirectOn403: true },
@@ -156,7 +156,7 @@ export async function updateTask(
 }
 
 export async function deleteTask(id: string): Promise<void> {
-  await apiClient.delete(endpoints.admin.tasks.detail(id), {
+  await apiClient.delete(taskPaths.detail(id), {
     skipAuthRedirectOn403: true,
   });
 }
@@ -166,15 +166,10 @@ export async function importTasks(file: File): Promise<unknown> {
   formData.append("file", file);
 
   const schema = ApiResponseSchema(z.unknown());
-  const response = await apiClient.post(
-    endpoints.admin.tasks.import,
-    formData,
-    schema,
-    {
-      isFormData: true,
-      skipAuthRedirectOn403: true,
-    },
-  );
+  const response = await apiClient.post(taskPaths.import, formData, schema, {
+    isFormData: true,
+    skipAuthRedirectOn403: true,
+  });
 
   return response.response ?? response.data;
 }
@@ -205,13 +200,13 @@ export async function fetchTaskReferences(): Promise<TaskReferenceData> {
 
   const [levels, igs, organizations, channels, types, events, skills] =
     await Promise.all([
-      safeFetch(endpoints.admin.tasks.levels),
-      safeFetch(endpoints.admin.tasks.igs),
-      safeFetch(endpoints.admin.tasks.organizations),
-      safeFetch(endpoints.admin.tasks.channels),
-      safeFetch(endpoints.admin.tasks.types),
-      safeFetch(endpoints.admin.tasks.events),
-      safeFetch(endpoints.admin.tasks.skills),
+      safeFetch(taskPaths.levels),
+      safeFetch(taskPaths.igs),
+      safeFetch(taskPaths.organizations),
+      safeFetch(taskPaths.channels),
+      safeFetch(taskPaths.types),
+      safeFetch(taskPaths.events),
+      safeFetch(taskPaths.skills),
     ]);
 
   return {

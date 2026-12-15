@@ -21,9 +21,10 @@ Decided today by the page-access layers in `src/lib/auth`, from every role a use
 
 ## Backend endpoints called today
 
+Task management calls the paths in `src/features/tasks/api/paths.ts` (`taskPaths`, for example `/api/v1/dashboard/task/`; moved from `endpoints.admin.tasks` in issue 0038). Three of them stay in `endpoints.admin.tasks`, because other features use them too.
+
 Endpoint groups from `src/api/endpoints.ts`, most used first:
 
-- `endpoints.admin` (for example `/api/v1/dashboard/task/`)
 - `endpoints.mujourney` (for example `/api/v1/dashboard/task/list/`)
 
 ## Imported from outside

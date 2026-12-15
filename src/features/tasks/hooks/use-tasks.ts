@@ -1,8 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { endpoints } from "@/api/endpoints";
 import { useCsvDownload } from "@/hooks/use-csv-download";
 import { getApiResponseError } from "@/hooks/use-get-error";
+import { taskPaths } from "../api/paths";
 import {
   createTask,
   deleteTask,
@@ -181,7 +181,7 @@ export const useTaskReferences = (options?: { enabled?: boolean }) => {
 };
 
 export const useDownloadTasksCsv = () =>
-  useCsvDownload(endpoints.admin.tasks.csv, "tasks.csv");
+  useCsvDownload(taskPaths.csv, "tasks.csv");
 
 export const useDownloadTasksTemplate = () =>
-  useCsvDownload(endpoints.admin.tasks.template, "tasks_template.xlsx");
+  useCsvDownload(taskPaths.template, "tasks_template.xlsx");

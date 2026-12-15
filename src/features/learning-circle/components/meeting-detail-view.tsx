@@ -35,7 +35,6 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
-import { endpoints } from "@/api/endpoints";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { Button } from "@/components/ui/button";
 import {
@@ -47,6 +46,7 @@ import {
 import { Spinner } from "@/components/ui/spinner";
 import { useUserInfo } from "@/features/auth";
 import { useCsvDownload } from "@/hooks/use-csv-download";
+import { learningCirclePaths } from "../api/paths";
 import {
   useCircleDetail,
   useCircleMeetings,
@@ -196,7 +196,7 @@ export function MeetingDetailView({
 
   const csvFilename = `meeting-attendees-${meetingId}-${format(new Date(), "yyyy-MM-dd")}.csv`;
   const { downloadCsv, isDownloading } = useCsvDownload(
-    endpoints.learningCircle.meetingReportExport(meetingId),
+    learningCirclePaths.meetingReportExport(meetingId),
     csvFilename,
   );
 

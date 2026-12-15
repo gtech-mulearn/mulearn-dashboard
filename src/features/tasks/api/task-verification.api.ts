@@ -1,6 +1,5 @@
 import { z } from "zod";
 import { apiClient } from "@/api/client";
-import { endpoints } from "@/api/endpoints";
 import { ApiResponseSchema } from "@/lib/schemas/api-response";
 import type {
   ReviewActionValues,
@@ -8,6 +7,7 @@ import type {
   TaskVerificationItem,
 } from "../schemas/task-verification.schema";
 import { TaskVerificationListResponseSchema } from "../schemas/task-verification.schema";
+import { taskPaths } from "./paths";
 
 interface ListParams {
   approval_status?: TaskApprovalStatus;
@@ -36,9 +36,7 @@ export async function fetchPendingTasks(params: ListParams = {}): Promise<{
   if (params.sortBy) q.set("sortBy", params.sortBy);
 
   const query = q.toString();
-  const url = query
-    ? `${endpoints.admin.tasks.pending}?${query}`
-    : endpoints.admin.tasks.pending;
+  const url = query ? `${taskPaths.pending}?${query}` : taskPaths.pending;
 
   const res = await apiClient.get(url, TaskVerificationListResponseSchema, {
     skipAuthRedirectOn403: true,
@@ -57,7 +55,7 @@ export async function reviewTask(
   data: ReviewActionValues,
 ): Promise<void> {
   const schema = ApiResponseSchema(z.unknown());
-  await apiClient.patch(endpoints.admin.tasks.review(taskId), data, schema, {
+  await apiClient.patch(taskPaths.review(taskId), data, schema, {
     skipAuthRedirectOn403: true,
   });
 }
