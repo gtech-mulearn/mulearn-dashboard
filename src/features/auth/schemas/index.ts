@@ -33,6 +33,8 @@ export {
   type LoginResponseData,
   LoginResponseDataSchema,
   LoginResponseSchema,
+  type PreferredMentorTier,
+  PreferredMentorTierSchema,
   type RefreshTokenRequest,
   RefreshTokenRequestSchema,
   type RefreshTokenResponse,
