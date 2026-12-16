@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { endpoints } from "@/api";
-import { itMakesOnlyGatewayPaths } from "@/test-utils/gateway-paths";
+import { itChecksPaths } from "@/test-utils/gateway-paths";
 import { taskPaths } from "./paths";
 
 describe("taskPaths", () => {
@@ -47,5 +47,5 @@ describe("taskPaths", () => {
     ]);
   });
 
-  itMakesOnlyGatewayPaths("taskPaths", taskPaths);
+  itChecksPaths("taskPaths", taskPaths);
 });

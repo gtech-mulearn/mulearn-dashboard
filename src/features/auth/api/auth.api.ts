@@ -155,7 +155,7 @@ export async function fetchGoogleAuthUrl(): Promise<{ redirect_url: string }> {
     typeof window !== "undefined" ? `${window.location.origin}/callback/` : "";
 
   const response = await publicApiClient.get(
-    endpoints.auth.signinWithGoogle(encodeURIComponent(redirectUri)),
+    endpoints.auth.signinWithGoogle(redirectUri),
     GoogleAuthUrlResponseSchema,
   );
   return response.response;
@@ -171,7 +171,7 @@ export async function fetchGoogleCallback(
     typeof window !== "undefined" ? `${window.location.origin}/callback/` : "";
 
   const response = await publicApiClient.get(
-    endpoints.auth.googleCallback(code, encodeURIComponent(redirectUri)),
+    endpoints.auth.googleCallback(code, redirectUri),
     GoogleCallbackResponseSchema,
   );
   return response.response;

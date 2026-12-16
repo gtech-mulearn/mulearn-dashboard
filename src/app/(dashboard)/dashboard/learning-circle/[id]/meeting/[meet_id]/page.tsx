@@ -8,6 +8,7 @@
 
 import type { Metadata } from "next";
 import { MeetingDetailView } from "@/features/learning-circle";
+import { routeParam } from "@/lib/route-param";
 
 export const metadata: Metadata = {
   title: "Meeting Details",
@@ -21,5 +22,10 @@ interface PageProps {
 export default async function MeetingDetailPage({ params }: PageProps) {
   const { id, meet_id } = await params;
 
-  return <MeetingDetailView meetingId={meet_id} circleId={id} />;
+  return (
+    <MeetingDetailView
+      meetingId={routeParam(meet_id)}
+      circleId={routeParam(id)}
+    />
+  );
 }

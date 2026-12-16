@@ -93,7 +93,7 @@ export function PublicUserJourneyPageClient({
     );
   }
 
-  const displayName = decodeURIComponent(muid) || muid;
+  const displayName = muid;
 
   return (
     <div className="space-y-8">

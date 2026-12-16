@@ -1223,6 +1223,41 @@ describe("findings", () => {
     ).toEqual([5, 6, 9, 10, 15, 17]);
   });
 
+  it("reads seg() from src/api/paths.ts as its value, encoded, and no other function of that name", () => {
+    const root = tree({
+      ...BASE,
+      "src/api/paths.ts": [
+        "export function definePaths<T extends object>(paths: T): T { return paths; }",
+        "export function seg(value: string | number): string { return encodeURIComponent(String(value)); }",
+        "",
+      ].join("\n"),
+      "src/features/x/api/paths.ts": [
+        'import { definePaths, seg } from "@/api/paths";',
+        "export const xPaths = definePaths({",
+        "  item: (id: string) => `/api/v1/public/x/${seg(id)}/`,",
+        '  named: () => `/api/v1/public/x/${seg("a b")}/`,',
+        "} as const);",
+        "",
+      ].join("\n"),
+      "src/features/x/api/x.api.ts": [
+        'import { publicApiClient } from "@/api/client";',
+        'import { xPaths } from "./paths";',
+        "function seg(value: string) { return encodeURIComponent(value); }",
+        "export const a = (id: string) => publicApiClient.get(xPaths.item(id));",
+        "export const b = () => publicApiClient.get(xPaths.named());",
+        "export const c = (id: string) => publicApiClient.get(`/api/v1/public/y/${seg(id)}/`);",
+        "",
+      ].join("\n"),
+    });
+    expect(keys(root)).toEqual(["/api/v1/public/x/{id}/ | x"]);
+    const problems = findings(root).problems;
+    // Line 5: the encoded literal is read as a%20b, which isn't a written-out name. Line 6: a
+    // function named seg declared elsewhere is followed like any other, and its
+    // encodeURIComponent can't be worked out.
+    expect(problems.map((p) => Number(p.split(":")[1]))).toEqual([5, 6]);
+    expect(problems[0]).toContain("/api/v1/public/x/a%20b/");
+  });
+
   it("counts the undefined a helper returns when it can reach its end", () => {
     const root = tree({
       ...BASE,

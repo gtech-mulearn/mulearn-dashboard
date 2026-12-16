@@ -8,7 +8,7 @@
  * No hardcoded URLs anywhere else.
  */
 
-import { definePaths } from "./paths";
+import { definePaths, seg } from "./paths";
 
 export const endpoints = definePaths({
   // ============================================
@@ -27,10 +27,10 @@ export const endpoints = definePaths({
     verifyToken: "/api/v1/auth/token-verification/",
     /** GET - Get Google OAuth2 redirect URL */
     signinWithGoogle: (redirectUri: string) =>
-      `/api/v1/auth/signin-with-google/?redirect_uri=${redirectUri}`,
+      `/api/v1/auth/signin-with-google/?redirect_uri=${seg(redirectUri)}`,
     /** GET - Google OAuth2 callback to exchange code for tokens */
     googleCallback: (code: string, redirectUri: string) =>
-      `/api/v1/auth/google/login/callback/?code=${code}&redirect_uri=${redirectUri}`,
+      `/api/v1/auth/google/login/callback/?code=${seg(code)}&redirect_uri=${seg(redirectUri)}`,
   },
 
   // ============================================
@@ -40,10 +40,11 @@ export const endpoints = definePaths({
     /** POST - Request password reset email */
     forgot: "/api/v1/dashboard/user/forgot-password/",
     /** POST - Reset password with token (token in URL) */
-    reset: (token: string) => `/api/v1/dashboard/user/reset-password/${token}/`,
+    reset: (token: string) =>
+      `/api/v1/dashboard/user/reset-password/${seg(token)}/`,
     /** POST - Verify reset token is valid */
     verifyResetToken: (token: string) =>
-      `/api/v1/dashboard/user/reset-password/verify-token/${token}/`,
+      `/api/v1/dashboard/user/reset-password/verify-token/${seg(token)}/`,
     /** POST - Change password (authenticated) */
     change: "/api/v1/dashboard/profile/change-password/",
   },
@@ -87,7 +88,7 @@ export const endpoints = definePaths({
     /** GET - List of areas of interest */
     areasOfInterest: "/api/v1/register/area-of-interest/list/",
     /** GET - Search locations */
-    location: (query: string) => `/api/v1/register/location/?q=${query}`,
+    location: (query: string) => `/api/v1/register/location/?q=${seg(query)}`,
     /** POST - Select organization (college/company) after registration */
     selectOrganization: "/api/v1/dashboard/user/organization/",
     /** POST - Create new organization if not in list (use org_type: "Company" for companies) */
@@ -130,21 +131,21 @@ export const endpoints = definePaths({
     profile: "/api/v1/dashboard/company/profile/",
     /** GET - Public company profile (🌐 Public) */
     publicProfile: (slug: string) =>
-      `/api/v1/dashboard/company/profile/public/${slug}/`,
+      `/api/v1/dashboard/company/profile/public/${seg(slug)}/`,
     /** GET - Active jobs for a verified company (🌐 Public) */
     publicJobsBySlug: (slug: string) =>
-      `/api/v1/dashboard/company/profile/public/${slug}/jobs/`,
+      `/api/v1/dashboard/company/profile/public/${seg(slug)}/jobs/`,
     /** POST - Invite a platform user as co-admin */
     adminLink: "/api/v1/dashboard/company/admin-link/",
     /** POST - Invitee accepts or declines a co-admin invitation */
     adminLinkRespond: (linkId: string) =>
-      `/api/v1/dashboard/company/admin-link/${linkId}/respond/`,
+      `/api/v1/dashboard/company/admin-link/${seg(linkId)}/respond/`,
     /** DELETE - Owner revokes an accepted co-admin (pending invites can't be cancelled) */
     adminLinkRemove: (linkId: string) =>
-      `/api/v1/dashboard/company/admin-link/${linkId}/`,
+      `/api/v1/dashboard/company/admin-link/${seg(linkId)}/`,
     /** DELETE - Co-admin voluntarily leaves the company */
     adminLinkLeave: (linkId: string) =>
-      `/api/v1/dashboard/company/admin-link/${linkId}/leave/`,
+      `/api/v1/dashboard/company/admin-link/${seg(linkId)}/leave/`,
     /** GET - List all co-admins and invitations */
     adminLinkList: "/api/v1/dashboard/company/admin-link/list/",
     /** GET - The caller's pending co-admin invitations (BE-1) */
@@ -153,19 +154,20 @@ export const endpoints = definePaths({
     deactivateSelf: "/api/v1/dashboard/company/deactivate/",
     /** POST - Platform admin deactivates a company */
     deactivateAdmin: (companyId: string) =>
-      `/api/v1/dashboard/company/${companyId}/deactivate/`,
+      `/api/v1/dashboard/company/${seg(companyId)}/deactivate/`,
     /** POST - Platform admin reactivates a deactivated company */
     reactivateAdmin: (companyId: string) =>
-      `/api/v1/dashboard/company/${companyId}/reactivate/`,
+      `/api/v1/dashboard/company/${seg(companyId)}/reactivate/`,
 
     // ── §3 Admin — Company Management ───────────────────────
     /** GET - Admin list of all companies with filters */
     list: "/api/v1/dashboard/company/list/",
     /** GET - Admin detail view for one company */
-    detail: (companyId: string) => `/api/v1/dashboard/company/${companyId}/`,
+    detail: (companyId: string) =>
+      `/api/v1/dashboard/company/${seg(companyId)}/`,
     /** PATCH - Approve or reject a pending company */
     verify: (companyId: string) =>
-      `/api/v1/dashboard/company/verify/${companyId}/`,
+      `/api/v1/dashboard/company/verify/${seg(companyId)}/`,
 
     // ── §4 Job Management ───────────────────────────────────
     /** POST - Create a new job */
@@ -177,41 +179,42 @@ export const endpoints = definePaths({
     /** GET - Pending jobs queue for admin review */
     jobsPending: "/api/v1/dashboard/company/jobs/pending/",
     /** GET/PATCH/DELETE - Single job detail / Update / Soft-delete */
-    jobDetail: (jobId: string) => `/api/v1/dashboard/company/jobs/${jobId}/`,
+    jobDetail: (jobId: string) =>
+      `/api/v1/dashboard/company/jobs/${seg(jobId)}/`,
     /** POST - Admin approves a pending job */
     jobApprove: (jobId: string) =>
-      `/api/v1/dashboard/company/jobs/${jobId}/approve/`,
+      `/api/v1/dashboard/company/jobs/${seg(jobId)}/approve/`,
     /** POST - Admin rejects a pending job */
     jobReject: (jobId: string) =>
-      `/api/v1/dashboard/company/jobs/${jobId}/reject/`,
+      `/api/v1/dashboard/company/jobs/${seg(jobId)}/reject/`,
     /** POST - Admin requests changes on a pending job */
     jobRequestChanges: (jobId: string) =>
-      `/api/v1/dashboard/company/jobs/${jobId}/request-changes/`,
+      `/api/v1/dashboard/company/jobs/${seg(jobId)}/request-changes/`,
     /** POST - Apply to an active job */
     applyJob: (jobId: string) =>
-      `/api/v1/dashboard/company/jobs/${jobId}/apply/`,
+      `/api/v1/dashboard/company/jobs/${seg(jobId)}/apply/`,
     /** GET - List applicants for a job owned by the company */
     jobApplications: (jobId: string) =>
-      `/api/v1/dashboard/company/jobs/${jobId}/applications/`,
+      `/api/v1/dashboard/company/jobs/${seg(jobId)}/applications/`,
     /** GET - List all jobs the current user has applied to */
     myApplications: "/api/v1/dashboard/company/applications/me/",
     /** PATCH - Company updates an application's status */
     applicationStatus: (appId: string) =>
-      `/api/v1/dashboard/company/applications/${appId}/status/`,
+      `/api/v1/dashboard/company/applications/${seg(appId)}/status/`,
     /** DELETE - Applicant withdraws their application */
     applicationWithdraw: (appId: string) =>
-      `/api/v1/dashboard/company/applications/${appId}/withdraw/`,
+      `/api/v1/dashboard/company/applications/${seg(appId)}/withdraw/`,
     /** PATCH - Resubmit a rejected application */
     applicationResubmit: (appId: string) =>
-      `/api/v1/dashboard/company/applications/${appId}/resubmit/`,
+      `/api/v1/dashboard/company/applications/${seg(appId)}/resubmit/`,
 
     // ── §5 Analytics & Engagement ───────────────────────────
     /** POST - Track view on a job (🌐 Public/Auth) */
     trackJobView: (jobId: string) =>
-      `/api/v1/dashboard/company/jobs/${jobId}/view/`,
+      `/api/v1/dashboard/company/jobs/${seg(jobId)}/view/`,
     /** GET - Per-job engagement metrics */
     jobAnalytics: (jobId: string) =>
-      `/api/v1/dashboard/company/jobs/${jobId}/analytics/`,
+      `/api/v1/dashboard/company/jobs/${seg(jobId)}/analytics/`,
     /** GET - Campus-level analytics */
     analyticsCampus: "/api/v1/dashboard/company/analytics/campus/",
     /** GET - Campus quarterly trend */
@@ -230,7 +233,7 @@ export const endpoints = definePaths({
     shortlistAdd: "/api/v1/dashboard/company/mulearners/shortlist/",
     /** DELETE - Remove learner from shortlist */
     shortlistRemove: (userId: string) =>
-      `/api/v1/dashboard/company/mulearners/shortlist/${userId}/`,
+      `/api/v1/dashboard/company/mulearners/shortlist/${seg(userId)}/`,
     /** GET - Talent directory of public muLearn users */
     mulearners: "/api/v1/dashboard/company/mulearners/",
     /** GET - Aggregated talent pool metrics & recommendations */
@@ -243,12 +246,12 @@ export const endpoints = definePaths({
     tasks: "/api/v1/dashboard/company/tasks/",
     /** GET/PUT/DELETE - Get / Update / Delete task detail */
     taskDetail: (taskId: string) =>
-      `/api/v1/dashboard/company/tasks/${taskId}/`,
+      `/api/v1/dashboard/company/tasks/${seg(taskId)}/`,
     /** GET/POST - List / Create company task templates */
     taskTemplates: "/api/v1/dashboard/company/tasks/templates/",
     /** DELETE - Delete a company task template */
     taskTemplateDetail: (templateId: string) =>
-      `/api/v1/dashboard/company/tasks/templates/${templateId}/`,
+      `/api/v1/dashboard/company/tasks/templates/${seg(templateId)}/`,
 
     // ── §8 Feedback, Reviews & Impact ───────────────────────
     /** POST - Submit structured feedback (Company <-> Learner) */
@@ -271,30 +274,30 @@ export const endpoints = definePaths({
     collaborationsIncoming:
       "/api/v1/dashboard/company/collaborations/incoming/",
     collaborationRespond: (id: string) =>
-      `/api/v1/dashboard/company/collaborations/${id}/respond/`,
+      `/api/v1/dashboard/company/collaborations/${seg(id)}/respond/`,
     /** DELETE - Withdraw an open or pending collaboration */
     collaborationDetail: (id: string) =>
-      `/api/v1/dashboard/company/collaborations/${id}/`,
+      `/api/v1/dashboard/company/collaborations/${seg(id)}/`,
 
     // ── §10 Interest Group (IG) Sponsorship & Requests ──────
     /** POST - Submit sponsorship proposal for an Interest Group */
     igSponsorship: (igId: string) =>
-      `/api/v1/dashboard/company/ig-sponsorship/${igId}/`,
+      `/api/v1/dashboard/company/ig-sponsorship/${seg(igId)}/`,
     /** PATCH - Admin review IG sponsorship proposal */
     /** GET - Admin queue of pending IG sponsorship requests (BE-3) */
     igSponsorshipPending: "/api/v1/dashboard/company/ig-sponsorship/pending/",
     igSponsorshipReview: (igId: string) =>
-      `/api/v1/dashboard/company/ig-sponsorship/${igId}/review/`,
+      `/api/v1/dashboard/company/ig-sponsorship/${seg(igId)}/review/`,
     /** GET - Sponsor performance metrics for sponsored IG */
     igSponsorshipMetrics: (igId: string) =>
-      `/api/v1/dashboard/company/ig-sponsorship/${igId}/metrics/`,
+      `/api/v1/dashboard/company/ig-sponsorship/${seg(igId)}/metrics/`,
 
     // ── §11 Company Event Templates ─────────────────────────
     /** GET/POST - List / Create reusable event templates */
     eventTemplates: "/api/v1/dashboard/company/events/templates/",
     /** DELETE - Delete event template */
     eventTemplateDetail: (templateId: string) =>
-      `/api/v1/dashboard/company/events/templates/${templateId}/`,
+      `/api/v1/dashboard/company/events/templates/${seg(templateId)}/`,
 
     // ── §12 Company Mentor Integration ──────────────────────
     /** POST - Nominate a Company Mentor */
@@ -321,15 +324,15 @@ export const endpoints = definePaths({
     status: "/api/v1/dashboard/mentor/status/",
     /** PATCH - Tier-specific verifier: approve or reject a mentor application */
     verify: (mentorId: string) =>
-      `/api/v1/dashboard/mentor/verify/${mentorId}/`,
+      `/api/v1/dashboard/mentor/verify/${seg(mentorId)}/`,
 
     // ── §15 Public Profile ───────────────────────────────────────────────────
     /** GET - Public profile of an approved mentor (auth required) */
     publicProfile: (mentorId: string) =>
-      `/api/v1/dashboard/mentor/public/profile/${mentorId}/`,
+      `/api/v1/dashboard/mentor/public/profile/${seg(mentorId)}/`,
     /** GET - Public availability of an approved mentor (auth required) */
     publicAvailability: (mentorId: string) =>
-      `/api/v1/dashboard/mentor/public/availability/${mentorId}/`,
+      `/api/v1/dashboard/mentor/public/availability/${seg(mentorId)}/`,
 
     // ── §16 Overview, Activity, Analytics, Profile ───────────────────────────
     /** GET - Mentor overview (scopes + metrics) */
@@ -354,30 +357,30 @@ export const endpoints = definePaths({
     changeRequests: "/api/v1/dashboard/mentor/change-requests/",
     /** GET - Admin: single mentor application detail */
     detail: (mentorId: string) =>
-      `/api/v1/dashboard/mentor/detail/${mentorId}/`,
+      `/api/v1/dashboard/mentor/detail/${seg(mentorId)}/`,
 
     // ── §18 Admin Assignment ─────────────────────────────────────────────────
     /** POST - Bulk-assign users as mentors of one tier (Admin) */
     adminAssign: "/api/v1/dashboard/mentor/admin/assign/",
     /** DELETE - Revoke a user's mentor tier(s); ?mentor_tier= narrows to one */
     adminRevoke: (muid: string) =>
-      `/api/v1/dashboard/mentor/admin/assign/${muid}/`,
+      `/api/v1/dashboard/mentor/admin/assign/${seg(muid)}/`,
     /** POST - Deactivate a mentor by user_mentor_id (Admin) */
     adminDeactivate: (userMentorId: string) =>
-      `/api/v1/dashboard/mentor/admin/deactivate/${userMentorId}/`,
+      `/api/v1/dashboard/mentor/admin/deactivate/${seg(userMentorId)}/`,
     /** GET - Deactivated mentors, UserMentor rows (Admin, BE-5) */
     adminDeactivated: "/api/v1/dashboard/mentor/admin/deactivated/",
     /** POST - Reactivate a mentor by user_mentor_id (Admin) */
     adminReactivate: (userMentorId: string) =>
-      `/api/v1/dashboard/mentor/admin/reactivate/${userMentorId}/`,
+      `/api/v1/dashboard/mentor/admin/reactivate/${seg(userMentorId)}/`,
 
     // ── §19 Scope Grants ─────────────────────────────────────────────────────
     /** GET - List a mentor's scope grants (Admin / owning Company user) */
     grants: (mentorId: string) =>
-      `/api/v1/dashboard/mentor/${mentorId}/grants/`,
+      `/api/v1/dashboard/mentor/${seg(mentorId)}/grants/`,
     /** DELETE - Revoke a single scope grant (Admin / owning Company user) */
     grantRevoke: (mentorId: string, grantId: string) =>
-      `/api/v1/dashboard/mentor/${mentorId}/grants/${grantId}/`,
+      `/api/v1/dashboard/mentor/${seg(mentorId)}/grants/${seg(grantId)}/`,
 
     // ── §20 Persona Switching ────────────────────────────────────────────────
     /** GET - Persona switching status (Mentor) */
@@ -394,7 +397,7 @@ export const endpoints = definePaths({
      * current IGs stay active until it is approved.
      */
     preferredIgs: (applicationId: string) =>
-      `/api/v1/dashboard/mentor/${applicationId}/preferred-igs/`,
+      `/api/v1/dashboard/mentor/${seg(applicationId)}/preferred-igs/`,
 
     // ── §22 Sessions ─────────────────────────────────────────────────────────
     /** POST - Create a mentorship session */
@@ -403,14 +406,14 @@ export const endpoints = definePaths({
     sessionList: "/api/v1/dashboard/mentor/session/list/",
     /** GET - Single session detail */
     sessionDetail: (sessionId: string) =>
-      `/api/v1/dashboard/mentor/session/list/${sessionId}/`,
+      `/api/v1/dashboard/mentor/session/list/${seg(sessionId)}/`,
     /** PATCH/DELETE - Update or soft-delete a session */
     sessionUpdate: (sessionId: string) =>
-      `/api/v1/dashboard/mentor/session/update/${sessionId}/`,
+      `/api/v1/dashboard/mentor/session/update/${seg(sessionId)}/`,
 
     /** POST - Mark a session as complete */
     sessionComplete: (sessionId: string) =>
-      `/api/v1/dashboard/mentor/session/complete/${sessionId}/`,
+      `/api/v1/dashboard/mentor/session/complete/${seg(sessionId)}/`,
 
     // ── #15 GET  session/available/ ──────────────────────────────────────────
     /** GET - Learner: list SCHEDULED sessions for the user's IGs */
@@ -419,34 +422,34 @@ export const endpoints = definePaths({
     sessionAdminList: "/api/v1/dashboard/mentor/session/admin/list/",
     /** PATCH - Admin: approve or reject a PENDING_APPROVAL session */
     sessionAdminVerify: (sessionId: string) =>
-      `/api/v1/dashboard/mentor/session/admin/verify/${sessionId}/`,
+      `/api/v1/dashboard/mentor/session/admin/verify/${seg(sessionId)}/`,
 
     // ── §23 Availability ─────────────────────────────────────────────────────
     /** GET/POST - Mentor's own availability slots */
     availabilitySlots: "/api/v1/dashboard/mentor/availability/",
     /** GET/PATCH/DELETE - Single availability slot */
     availabilitySlot: (slotId: string) =>
-      `/api/v1/dashboard/mentor/availability/${slotId}/`,
+      `/api/v1/dashboard/mentor/availability/${seg(slotId)}/`,
 
     // ── §24 Participation ────────────────────────────────────────────────────
     /** POST - Join a SCHEDULED session as a learner */
     sessionJoin: (sessionId: string) =>
-      `/api/v1/dashboard/mentor/session/participation/join/${sessionId}/`,
+      `/api/v1/dashboard/mentor/session/participation/join/${seg(sessionId)}/`,
     /** POST - Add a participant to a session (Mentor owner) */
     sessionParticipantAdd: (sessionId: string) =>
-      `/api/v1/dashboard/mentor/session/participant/add/${sessionId}/`,
+      `/api/v1/dashboard/mentor/session/participant/add/${seg(sessionId)}/`,
     /** GET - Sessions the current user has joined (learner history) */
     sessionParticipantHistory:
       "/api/v1/dashboard/mentor/session/participant/history/",
     /** GET - List participants for a session */
     sessionParticipantList: (sessionId: string) =>
-      `/api/v1/dashboard/mentor/session/participant/list/${sessionId}/`,
+      `/api/v1/dashboard/mentor/session/participant/list/${seg(sessionId)}/`,
     /** PATCH - Mentor updates attendance/progress for one participant */
     sessionParticipantUpdate: (linkId: string) =>
-      `/api/v1/dashboard/mentor/session/participant/update/${linkId}/`,
+      `/api/v1/dashboard/mentor/session/participant/update/${seg(linkId)}/`,
     /** PATCH - Participant submits feedback after attending a session */
     sessionParticipantFeedback: (sessionId: string) =>
-      `/api/v1/dashboard/mentor/session/participant/feedback/${sessionId}/`,
+      `/api/v1/dashboard/mentor/session/participant/feedback/${seg(sessionId)}/`,
 
     // ── §25 Student Requests ─────────────────────────────────────────────────
     /** POST - Submit a session request (Auth student) */
@@ -460,7 +463,7 @@ export const endpoints = definePaths({
       "/api/v1/dashboard/mentor/session/student-requests/",
     /** PATCH - Verify/Approve a student request */
     studentSessionVerify: (sessionId: string) =>
-      `/api/v1/dashboard/mentor/session/student-requests/${sessionId}/verify/`,
+      `/api/v1/dashboard/mentor/session/student-requests/${seg(sessionId)}/verify/`,
 
     // ── §26 Tasks ────────────────────────────────────────────────────────────
     /** GET - IGs where the mentor has an active assignment (for task creation) */
@@ -468,7 +471,7 @@ export const endpoints = definePaths({
     /** GET/POST - List mentor-submitted tasks or create a new task */
     tasks: "/api/v1/dashboard/mentor/tasks/",
     /** GET/PUT/DELETE - Single mentor task by ID */
-    task: (taskId: string) => `/api/v1/dashboard/mentor/tasks/${taskId}/`,
+    task: (taskId: string) => `/api/v1/dashboard/mentor/tasks/${seg(taskId)}/`,
 
     // ── §27 IG Opportunities ─────────────────────────────────────────────────
     /** GET - List IG opportunities for the logged-in mentor */
@@ -477,19 +480,19 @@ export const endpoints = definePaths({
     opportunitiesCreate: "/api/v1/dashboard/mentor/opportunities/",
     /** GET - Single opportunity detail (Mentor managing) */
     opportunityDetail: (opportunityId: string) =>
-      `/api/v1/dashboard/mentor/opportunities/${opportunityId}/`,
+      `/api/v1/dashboard/mentor/opportunities/${seg(opportunityId)}/`,
     /** PATCH - Update an opportunity (Mentor managing, active) */
     opportunityUpdate: (opportunityId: string) =>
-      `/api/v1/dashboard/mentor/opportunities/${opportunityId}/`,
+      `/api/v1/dashboard/mentor/opportunities/${seg(opportunityId)}/`,
     /** DELETE - Delete an opportunity (Mentor managing) */
     opportunityDelete: (opportunityId: string) =>
-      `/api/v1/dashboard/mentor/opportunities/${opportunityId}/`,
+      `/api/v1/dashboard/mentor/opportunities/${seg(opportunityId)}/`,
     /** POST - Publish an opportunity (Mentor managing, active) */
     opportunityPublish: (opportunityId: string) =>
-      `/api/v1/dashboard/mentor/opportunities/${opportunityId}/publish/`,
+      `/api/v1/dashboard/mentor/opportunities/${seg(opportunityId)}/publish/`,
     /** POST - Close an opportunity (Mentor managing, active) */
     opportunityClose: (opportunityId: string) =>
-      `/api/v1/dashboard/mentor/opportunities/${opportunityId}/close/`,
+      `/api/v1/dashboard/mentor/opportunities/${seg(opportunityId)}/close/`,
     /** GET - Public catalogue of all open opportunities (public) */
     opportunitiesPublic: "/api/v1/dashboard/mentor/opportunities/public/",
   },
@@ -514,7 +517,7 @@ export const endpoints = definePaths({
     /** GET - Public job listings (AllowAny) — use pagination.total for count */
     jobs: "/api/v1/public/jobs/",
     /** GET - Public interest group detail (AllowAny) */
-    igDetail: (id: string) => `/api/v1/public/ig/${id}/`,
+    igDetail: (id: string) => `/api/v1/public/ig/${seg(id)}/`,
   },
 
   // ============================================
@@ -527,25 +530,26 @@ export const endpoints = definePaths({
     profile: "/api/v1/dashboard/profile/user-profile/",
     /** GET - Get public user profile */
     publicProfile: (muid: string) =>
-      `/api/v1/dashboard/profile/user-profile/${muid}/`,
+      `/api/v1/dashboard/profile/user-profile/${seg(muid)}/`,
     /** GET/PUT - User preferences */
     preferences: "/api/v1/dashboard/user/preferences/",
     /** GET - User activity log */
     log: "/api/v1/dashboard/profile/user-log/",
     /** GET - Public user activity log */
-    publicLog: (muid: string) => `/api/v1/dashboard/profile/user-log/${muid}/`,
+    publicLog: (muid: string) =>
+      `/api/v1/dashboard/profile/user-log/${seg(muid)}/`,
     /** GET - User levels */
     levels: "/api/v1/dashboard/profile/get-user-levels/",
     /** GET - Public user levels */
     publicLevels: (muid: string) =>
-      `/api/v1/dashboard/profile/get-user-levels/${muid}/`,
+      `/api/v1/dashboard/profile/get-user-levels/${seg(muid)}/`,
     /** PUT - Toggle profile public/private */
     shareProfile: "/api/v1/dashboard/profile/share-user-profile/",
     /** GET - User socials (current user) */
     socials: "/api/v1/dashboard/profile/socials/",
     /** GET - Public socials of another user by muid */
     publicSocials: (muid: string) =>
-      `/api/v1/dashboard/profile/socials/${muid}/`,
+      `/api/v1/dashboard/profile/socials/${seg(muid)}/`,
     /** PUT - Update user socials */
     socialsEdit: "/api/v1/dashboard/profile/socials/edit/",
     /** PATCH - Update user's interest groups */
@@ -559,7 +563,7 @@ export const endpoints = definePaths({
     /** DELETE - Delete user account */
     delete: "/api/v1/dashboard/user/",
     /** GET - User badges (completed task titles tagged as TFP) */
-    badges: (muid: string) => `/api/v1/dashboard/profile/badges/${muid}`,
+    badges: (muid: string) => `/api/v1/dashboard/profile/badges/${seg(muid)}`,
   },
 
   // ============================================
@@ -570,20 +574,21 @@ export const endpoints = definePaths({
     list: "/api/v1/dashboard/projects/",
     /** POST - Create project (multipart: title, description, status, logo, images[], links_json, skill_ids_json) */
     create: "/api/v1/dashboard/projects/",
-    detail: (id: string) => `/api/v1/dashboard/projects/${id}/`,
-    update: (id: string) => `/api/v1/dashboard/projects/${id}/`,
-    delete: (id: string) => `/api/v1/dashboard/projects/${id}/`,
+    detail: (id: string) => `/api/v1/dashboard/projects/${seg(id)}/`,
+    update: (id: string) => `/api/v1/dashboard/projects/${seg(id)}/`,
+    delete: (id: string) => `/api/v1/dashboard/projects/${seg(id)}/`,
     /** PATCH - Update status only */
-    status: (id: string) => `/api/v1/dashboard/projects/${id}/status/`,
+    status: (id: string) => `/api/v1/dashboard/projects/${seg(id)}/status/`,
     members: (projectId: string) =>
-      `/api/v1/dashboard/projects/${projectId}/members/`,
+      `/api/v1/dashboard/projects/${seg(projectId)}/members/`,
     member: (projectId: string, memberId: string) =>
-      `/api/v1/dashboard/projects/${projectId}/members/${memberId}/`,
+      `/api/v1/dashboard/projects/${seg(projectId)}/members/${seg(memberId)}/`,
     vote: "/api/v1/dashboard/projects/vote/",
-    voteById: (voteId: string) => `/api/v1/dashboard/projects/vote/${voteId}/`,
+    voteById: (voteId: string) =>
+      `/api/v1/dashboard/projects/vote/${seg(voteId)}/`,
     comment: "/api/v1/dashboard/projects/comment/",
     commentById: (commentId: string) =>
-      `/api/v1/dashboard/projects/comment/${commentId}/`,
+      `/api/v1/dashboard/projects/comment/${seg(commentId)}/`,
   },
 
   // ============================================
@@ -611,10 +616,10 @@ export const endpoints = definePaths({
   // ============================================
   campus: {
     /** GET - Currrent campus info */
-    info: (campusId: string) => `/api/v1/dashboard/campus/${campusId}/`,
+    info: (campusId: string) => `/api/v1/dashboard/campus/${seg(campusId)}/`,
     /** GET - Campus weekly karma */
     weeklykarma: (campusId: string) =>
-      `/api/v1/dashboard/campus/weekly-karma/${campusId}/`,
+      `/api/v1/dashboard/campus/weekly-karma/${seg(campusId)}/`,
 
     // ── Campus Mentor & Sessions ─────────────────────────────────────────────
     /** POST - Nominate a student as a Campus Mentor (Campus Lead / Lead Enabler) */
@@ -632,31 +637,32 @@ export const endpoints = definePaths({
     /** GET - Authenticated Campus Lead/Enabler's campus details */
     details: "/api/v1/dashboard/campus/campus-details/",
     /** GET - Public campus details for a specific org */
-    publicCampusDetail: (orgId: string) => `/api/v1/dashboard/campus/${orgId}/`,
+    publicCampusDetail: (orgId: string) =>
+      `/api/v1/dashboard/campus/${seg(orgId)}/`,
 
     // --- Students & Leaderboard ---
     /** GET - Count of students in each MuLearn level */
     studentLevel: "/api/v1/dashboard/campus/student-level/",
     /** GET - Student levels for a specific org (public) */
     studentLevelByOrg: (orgId: string) =>
-      `/api/v1/dashboard/campus/student-level/${orgId}/`,
+      `/api/v1/dashboard/campus/student-level/${seg(orgId)}/`,
     /** GET - Paginated student details (supports is_alumni filter) */
     studentDetails: "/api/v1/dashboard/campus/student-details/",
     /** GET - Download student details as CSV */
     studentDetailsCsv: "/api/v1/dashboard/campus/student-details/csv/",
     /** GET - Paginated student leaderboard for a specific campus */
     leaderboard: (orgId: string) =>
-      `/api/v1/dashboard/campus/${orgId}/leaderboard/`,
+      `/api/v1/dashboard/campus/${seg(orgId)}/leaderboard/`,
 
     // --- Karma & Insights ---
     /** GET - Weekly karma insights for the authenticated campus */
     weeklyKarma: "/api/v1/dashboard/campus/weekly-karma/",
     /** GET - Weekly karma for a specific org (public) */
     weeklyKarmaByOrg: (orgId: string) =>
-      `/api/v1/dashboard/campus/weekly-karma/${orgId}/`,
+      `/api/v1/dashboard/campus/weekly-karma/${seg(orgId)}/`,
     /** GET - Karma distribution by cluster for a specific campus */
     karmaByCluster: (orgId: string) =>
-      `/api/v1/dashboard/campus/${orgId}/karma-by-cluster/`,
+      `/api/v1/dashboard/campus/${seg(orgId)}/karma-by-cluster/`,
 
     // --- Role Management & Execom ---
     /** GET - List Execom members | POST - Appoint a member to an Execom role */
@@ -667,7 +673,7 @@ export const endpoints = definePaths({
     execomSearch: "/api/v1/dashboard/campus/execom/search/",
     /** DELETE - Remove an Execom role from a member by role link ID */
     execomDelete: (memberId: string) =>
-      `/api/v1/dashboard/campus/execom/${memberId}/`,
+      `/api/v1/dashboard/campus/execom/${seg(memberId)}/`,
     /** POST - Transfer the Campus Lead role to another user by MUID */
     transferLeadRole: "/api/v1/dashboard/campus/transfer-lead-role/",
     /** POST - Transfer the Lead Enabler role to another user */
@@ -684,24 +690,24 @@ export const endpoints = definePaths({
     // --- Other Utilities ---
     /** PATCH - Update a student's type/status within the campus org */
     changeStudentType: (memberId: string) =>
-      `/api/v1/dashboard/campus/change-student-type/${memberId}/`,
+      `/api/v1/dashboard/campus/change-student-type/${seg(memberId)}/`,
     /** GET/POST - Campus IG chapters (authenticated user's campus) */
     igChapters: "/api/v1/dashboard/campus/ig-chapters/",
     /** PATCH/DELETE - Specific IG chapter management */
     igChapterDetail: (chapterId: string) =>
-      `/api/v1/dashboard/campus/ig-chapters/${chapterId}/`,
+      `/api/v1/dashboard/campus/ig-chapters/${seg(chapterId)}/`,
     /** GET/PUT - Campus social links (authenticated user's info from token) */
     socialLinks: "/api/v1/dashboard/campus/social-links/",
     /** DELETE - Delete a specific social link record (requires bearer token) */
     socialLinkDetail: (linkId: string) =>
-      `/api/v1/dashboard/campus/social-links/${linkId}/`,
+      `/api/v1/dashboard/campus/social-links/${seg(linkId)}/`,
 
     // --- Organization Link Verification ---
     /** GET - Paginated list of unverified organization link users (Admin / Campus Lead) */
     unverifiedOrgLinks: "/api/v1/dashboard/user/unverified-org-links/",
     /** PATCH - Update verification status of a specific organization link */
     updateOrgLinkVerification: (linkId: string) =>
-      `/api/v1/dashboard/user/unverified-org-links/${linkId}/`,
+      `/api/v1/dashboard/user/unverified-org-links/${seg(linkId)}/`,
   },
 
   // ============================================
@@ -735,19 +741,19 @@ export const endpoints = definePaths({
     /** GET - List all interest groups (optional: order_by field name) */
     list: (orderBy?: string) =>
       orderBy
-        ? `/api/v1/dashboard/ig/list/?order_by=${encodeURIComponent(orderBy)}`
+        ? `/api/v1/dashboard/ig/list/?order_by=${seg(orderBy)}`
         : "/api/v1/dashboard/ig/list/",
     /** GET - Interest group details by ID */
-    detail: (id: string) => `/api/v1/dashboard/ig/get/${id}/`,
+    detail: (id: string) => `/api/v1/dashboard/ig/get/${seg(id)}/`,
 
     /** GET — List IG creation requests (filter by status) */
     requestList: "/api/v1/dashboard/ig/request/",
     /** POST — Submit a new IG creation request */
     requestCreate: "/api/v1/dashboard/ig/request/",
     /** PATCH — Update IG request status (admin only, used by Issue #3) */
-    requestUpdate: (pk: string) => `/api/v1/dashboard/ig/request/${pk}/`,
+    requestUpdate: (pk: string) => `/api/v1/dashboard/ig/request/${seg(pk)}/`,
     /** DELETE — Cancel an active IG request */
-    requestDelete: (pk: string) => `/api/v1/dashboard/ig/request/${pk}/`,
+    requestDelete: (pk: string) => `/api/v1/dashboard/ig/request/${seg(pk)}/`,
   },
 
   // ============================================
@@ -756,13 +762,14 @@ export const endpoints = definePaths({
   // ============================================
   impactProjects: {
     /** GET - List impact projects for an IG | POST - Create one */
-    list: (igId: string) => `/api/v1/dashboard/ig/${igId}/impact-projects/`,
+    list: (igId: string) =>
+      `/api/v1/dashboard/ig/${seg(igId)}/impact-projects/`,
     /** PATCH - Update | DELETE - Remove */
     detail: (igId: string, projectId: string) =>
-      `/api/v1/dashboard/ig/${igId}/impact-projects/${projectId}/`,
+      `/api/v1/dashboard/ig/${seg(igId)}/impact-projects/${seg(projectId)}/`,
     /** POST - Upload/replace project image (multipart, field: image) */
     image: (igId: string, projectId: string) =>
-      `/api/v1/dashboard/ig/${igId}/impact-projects/${projectId}/image/`,
+      `/api/v1/dashboard/ig/${seg(igId)}/impact-projects/${seg(projectId)}/image/`,
   },
 
   // ============================================
@@ -774,7 +781,7 @@ export const endpoints = definePaths({
     /** GET - List community partners (optional: ?ig_id=<id>) | POST - Create */
     list: "/api/v1/dashboard/community-partner/",
     /** GET/PATCH/DELETE - Community partner by ID */
-    detail: (id: string) => `/api/v1/dashboard/community-partner/${id}/`,
+    detail: (id: string) => `/api/v1/dashboard/community-partner/${seg(id)}/`,
   },
 
   // ============================================
@@ -793,7 +800,7 @@ export const endpoints = definePaths({
   achievements: {
     /** GET - List user achievements */
     userAchievements: (muid: string) =>
-      `/api/v1/dashboard/achievement/list/user/${muid}/`,
+      `/api/v1/dashboard/achievement/list/user/${seg(muid)}/`,
     /** POST - Issue VC and save URL */
     issueVC: "/api/v1/dashboard/achievement/issue-vc/",
 
@@ -801,36 +808,37 @@ export const endpoints = definePaths({
     list: "/api/v1/dashboard/achievement/list/",
     /** GET - List all achievements with has_achievement flag for a user */
     listByUser: (muid: string) =>
-      `/api/v1/dashboard/achievement/list/?user_id=${muid}`,
+      `/api/v1/dashboard/achievement/list/?user_id=${seg(muid)}`,
     /** POST - Create new achievement */
     create: "/api/v1/dashboard/achievement/create/",
     /** PUT - Update achievement */
-    update: (id: string) => `/api/v1/dashboard/achievement/update/${id}/`,
+    update: (id: string) => `/api/v1/dashboard/achievement/update/${seg(id)}/`,
     /** DELETE - Delete achievement */
-    delete: (id: string) => `/api/v1/dashboard/achievement/delete/${id}/`,
+    delete: (id: string) => `/api/v1/dashboard/achievement/delete/${seg(id)}/`,
 
     /** GET - Rules */
     rules: "/api/v1/dashboard/achievement/rules/",
     createRule: "/api/v1/dashboard/achievement/rules/create/",
     updateRule: (ruleId: string) =>
-      `/api/v1/dashboard/achievement/rules/${ruleId}/`,
+      `/api/v1/dashboard/achievement/rules/${seg(ruleId)}/`,
     deactivateRule: (ruleId: string) =>
-      `/api/v1/dashboard/achievement/rules/${ruleId}/deactivate/`,
+      `/api/v1/dashboard/achievement/rules/${seg(ruleId)}/deactivate/`,
     activateRule: (ruleId: string) =>
-      `/api/v1/dashboard/achievement/rules/${ruleId}/activate/`,
+      `/api/v1/dashboard/achievement/rules/${seg(ruleId)}/activate/`,
 
     /** Simulation */
     simulate: (muid: string) =>
-      `/api/v1/dashboard/achievement/simulate/${muid}/`,
+      `/api/v1/dashboard/achievement/simulate/${seg(muid)}/`,
     debug: (muid: string, achievementId: string) =>
-      `/api/v1/dashboard/achievement/debug/${muid}/${achievementId}/`,
+      `/api/v1/dashboard/achievement/debug/${seg(muid)}/${seg(achievementId)}/`,
 
     /** Manual Issue / Revoke */
     manualIssue: "/api/v1/dashboard/achievement/manual-issue/",
     revoke: "/api/v1/dashboard/achievement/revoke/",
 
     /** Audit & Logs */
-    auditLogs: (muid: string) => `/api/v1/dashboard/achievement/audit/${muid}/`,
+    auditLogs: (muid: string) =>
+      `/api/v1/dashboard/achievement/audit/${seg(muid)}/`,
     auditLogsAll: "/api/v1/dashboard/achievement/audit/",
     bulkIssue: "/api/v1/dashboard/achievement/bulk-issue/",
     bulkIssueTemplate: "/api/v1/dashboard/achievement/bulk-issue/template/",
@@ -840,7 +848,7 @@ export const endpoints = definePaths({
     /** GET - Check progress for all achievements */
     progress: "/api/v1/dashboard/achievement/progress/",
     /** POST - Claim a specific achievement */
-    claim: (id: string) => `/api/v1/dashboard/achievement/claim/${id}/`,
+    claim: (id: string) => `/api/v1/dashboard/achievement/claim/${seg(id)}/`,
     /** POST - Bulk claim achievements */
     bulkClaim: "/api/v1/dashboard/achievement/bulk-claim/",
   },
@@ -853,7 +861,7 @@ export const endpoints = definePaths({
     issueVC: "/api/v1/integrations/qseverse/issue-vc/",
     /** GET - Get connected DIDs for user */
     connectedUsers: (muid: string) =>
-      `/api/v1/integrations/qseverse/connected-users/search?key=muid&value=${muid}`,
+      `/api/v1/integrations/qseverse/connected-users/search?key=muid&value=${seg(muid)}`,
     /** GET - List QSeverse credential templates (used to autofill achievement creation) */
     getCredentials: "/api/v1/integrations/qseverse/qs-credentials/",
   },
@@ -895,7 +903,7 @@ export const endpoints = definePaths({
     taskList: "/api/v1/dashboard/task/list/",
     /** GET - Get public user journey by MUID */
     getPublicUserLevels: (muid: string) =>
-      `/api/v1/dashboard/profile/get-user-levels/${muid}/`,
+      `/api/v1/dashboard/profile/get-user-levels/${seg(muid)}/`,
     /** GET - Get user level feed/history */
     userLevelFeed: "/api/v1/dashboard/profile/user-level-feed/",
   },
@@ -931,11 +939,12 @@ export const endpoints = definePaths({
     /** POST - Create new short URL */
     create: "/api/v1/url-shortener/create/",
     /** PUT - Edit short URL */
-    edit: (id: string) => `/api/v1/url-shortener/edit/${id}/`,
+    edit: (id: string) => `/api/v1/url-shortener/edit/${seg(id)}/`,
     /** DELETE - Delete short URL */
-    delete: (id: string) => `/api/v1/url-shortener/delete/${id}/`,
+    delete: (id: string) => `/api/v1/url-shortener/delete/${seg(id)}/`,
     /** GET - Get analytics for short URL */
-    analytics: (id: string) => `/api/v1/url-shortener/get-analytics/${id}/`,
+    analytics: (id: string) =>
+      `/api/v1/url-shortener/get-analytics/${seg(id)}/`,
   },
 
   // ============================================
@@ -951,11 +960,12 @@ export const endpoints = definePaths({
       /** GET - List all error log entries */
       list: "/api/v1/dashboard/error-log/",
       /** GET - Download log file by type (error, root, request), returns Blob */
-      download: (type: string) => `/api/v1/dashboard/error-log/${type}/`,
+      download: (type: string) => `/api/v1/dashboard/error-log/${seg(type)}/`,
       /** POST - Clear all logs of a given type */
-      clear: (type: string) => `/api/v1/dashboard/error-log/clear/${type}/`,
+      clear: (type: string) =>
+        `/api/v1/dashboard/error-log/clear/${seg(type)}/`,
       /** PATCH - Dismiss / delete a single log entry */
-      dismiss: (id: string) => `/api/v1/dashboard/error-log/patch/${id}`,
+      dismiss: (id: string) => `/api/v1/dashboard/error-log/patch/${seg(id)}`,
     },
     dynamicType: {
       /** GET - List available roles for select dropdown */
@@ -971,10 +981,10 @@ export const endpoints = definePaths({
         "/api/v1/dashboard/dynamic-management/dynamic-role/create/",
       /** PATCH - Update a role-type mapping */
       updateDynamicRole: (id: string) =>
-        `/api/v1/dashboard/dynamic-management/dynamic-role/update/${id}/`,
+        `/api/v1/dashboard/dynamic-management/dynamic-role/update/${seg(id)}/`,
       /** DELETE - Delete a role-type mapping */
       deleteDynamicRole: (id: string) =>
-        `/api/v1/dashboard/dynamic-management/dynamic-role/delete/${id}/`,
+        `/api/v1/dashboard/dynamic-management/dynamic-role/delete/${seg(id)}/`,
 
       // Dynamic User-Type CRUD
       /** GET - List dynamic user-type mappings */
@@ -984,10 +994,10 @@ export const endpoints = definePaths({
         "/api/v1/dashboard/dynamic-management/dynamic-user/create/",
       /** PATCH - Update a user-type mapping */
       updateDynamicUser: (id: string) =>
-        `/api/v1/dashboard/dynamic-management/dynamic-user/update/${id}/`,
+        `/api/v1/dashboard/dynamic-management/dynamic-user/update/${seg(id)}/`,
       /** DELETE - Delete a user-type mapping */
       deleteDynamicUser: (id: string) =>
-        `/api/v1/dashboard/dynamic-management/dynamic-user/delete/${id}/`,
+        `/api/v1/dashboard/dynamic-management/dynamic-user/delete/${seg(id)}/`,
     },
     karmaVoucher: {
       /** GET - List karma vouchers (paginated, sortable, searchable) */
@@ -995,9 +1005,11 @@ export const endpoints = definePaths({
       /** POST - Create a single karma voucher */
       create: "/api/v1/dashboard/karma-voucher/create/",
       /** PATCH - Update a karma voucher's task/karma */
-      update: (id: string) => `/api/v1/dashboard/karma-voucher/update/${id}/`,
+      update: (id: string) =>
+        `/api/v1/dashboard/karma-voucher/update/${seg(id)}/`,
       /** DELETE - Delete a karma voucher */
-      delete: (id: string) => `/api/v1/dashboard/karma-voucher/delete/${id}/`,
+      delete: (id: string) =>
+        `/api/v1/dashboard/karma-voucher/delete/${seg(id)}/`,
       /** GET - Export voucher log as CSV */
       exportCSV: "/api/v1/dashboard/karma-voucher/export/",
       /** POST - Bulk import vouchers via XLSX */
@@ -1010,10 +1022,10 @@ export const endpoints = definePaths({
       list: "/api/v1/dashboard/user/verification/",
       /** PATCH - Update verification status */
       update: (linkId: string) =>
-        `/api/v1/dashboard/user/verification/${linkId}/`,
+        `/api/v1/dashboard/user/verification/${seg(linkId)}/`,
       /** DELETE - Delete a user-role link */
       delete: (linkId: string) =>
-        `/api/v1/dashboard/user/verification/${linkId}/`,
+        `/api/v1/dashboard/user/verification/${seg(linkId)}/`,
       /** GET - Download CSV of unverified links */
       csv: "/api/v1/dashboard/user/verification/csv/",
     },
@@ -1037,16 +1049,16 @@ export const endpoints = definePaths({
       create: "/api/v1/dashboard/ig/",
 
       /** PUT - Full update IG */
-      edit: (id: string) => `/api/v1/dashboard/ig/${id}/`,
+      edit: (id: string) => `/api/v1/dashboard/ig/${seg(id)}/`,
 
       /** DELETE - Delete IG */
-      delete: (id: string) => `/api/v1/dashboard/ig/${id}/`,
+      delete: (id: string) => `/api/v1/dashboard/ig/${seg(id)}/`,
 
       /** GET - Get single IG detail */
-      detail: (id: string) => `/api/v1/dashboard/ig/get/${id}/`,
+      detail: (id: string) => `/api/v1/dashboard/ig/get/${seg(id)}/`,
 
       /** PATCH - Partial update (lead-editable) */
-      partialUpdate: (id: string) => `/api/v1/dashboard/ig/get/${id}/`,
+      partialUpdate: (id: string) => `/api/v1/dashboard/ig/get/${seg(id)}/`,
 
       /** GET - Download IGs as CSV */
       csv: "/api/v1/dashboard/ig/csv/",
@@ -1058,19 +1070,20 @@ export const endpoints = definePaths({
       requestSubmit: "/api/v1/dashboard/ig/request/",
 
       /** PATCH - Update IG request status */
-      requestUpdate: (id: string) => `/api/v1/dashboard/ig/request/${id}/`,
+      requestUpdate: (id: string) => `/api/v1/dashboard/ig/request/${seg(id)}/`,
 
       /** POST/DELETE - Upload/replace or remove an IG's cover image (multipart, field "image") */
-      coverImage: (id: string) => `/api/v1/dashboard/ig/${id}/cover-image/`,
+      coverImage: (id: string) =>
+        `/api/v1/dashboard/ig/${seg(id)}/cover-image/`,
 
       /** POST/DELETE - Upload/replace or remove an IG's icon image (multipart, field "image") */
-      iconImage: (id: string) => `/api/v1/dashboard/ig/${id}/icon-image/`,
+      iconImage: (id: string) => `/api/v1/dashboard/ig/${seg(id)}/icon-image/`,
 
       /** POST - Activate an IG (ADMIN, IG_LEAD) */
-      activate: (id: string) => `/api/v1/dashboard/ig/${id}/activate/`,
+      activate: (id: string) => `/api/v1/dashboard/ig/${seg(id)}/activate/`,
 
       /** POST - Deactivate an IG (ADMIN, IG_LEAD) */
-      deactivate: (id: string) => `/api/v1/dashboard/ig/${id}/deactivate/`,
+      deactivate: (id: string) => `/api/v1/dashboard/ig/${seg(id)}/deactivate/`,
     },
   },
 
@@ -1084,11 +1097,11 @@ export const endpoints = definePaths({
     csv: "/api/v1/dashboard/user/csv/",
 
     /** GET - Get user details by ID */
-    detail: (id: string) => `/api/v1/dashboard/user/${id}/`,
+    detail: (id: string) => `/api/v1/dashboard/user/${seg(id)}/`,
     /** PATCH - Update user by ID */
-    update: (id: string) => `/api/v1/dashboard/user/${id}/`,
+    update: (id: string) => `/api/v1/dashboard/user/${seg(id)}/`,
     /** DELETE - Delete user by ID */
-    delete: (id: string) => `/api/v1/dashboard/user/${id}/`,
+    delete: (id: string) => `/api/v1/dashboard/user/${seg(id)}/`,
 
     /** GET - List communities */
     communities: "/api/v1/register/community/list/",
@@ -1104,7 +1117,7 @@ export const endpoints = definePaths({
     schoolsByDistrict: "/api/v1/register/schools/list/",
     /** GET - Search locations */
     locationSearch: (param: string) =>
-      `/api/v1/register/location/?q=${param || "india"}`,
+      `/api/v1/register/location/?q=${seg(param || "india")}`,
   },
   // ============================================
   // Discord Moderation Endpoints
@@ -1135,9 +1148,9 @@ export const endpoints = definePaths({
     list: "/api/v1/dashboard/location/countries/", // GET (paginated)
     create: "/api/v1/dashboard/location/countries/", // POST
     update: (countryId: string | number) =>
-      `/api/v1/dashboard/location/countries/${countryId}/`, // PATCH
+      `/api/v1/dashboard/location/countries/${seg(countryId)}/`, // PATCH
     delete: (countryId: string | number) =>
-      `/api/v1/dashboard/location/countries/${countryId}/`, // DELETE
+      `/api/v1/dashboard/location/countries/${seg(countryId)}/`, // DELETE
 
     // Public
     dropdownList: "/api/v1/dashboard/location/countries/list/", // GET (simple list)
@@ -1151,9 +1164,9 @@ export const endpoints = definePaths({
     list: "/api/v1/dashboard/location/states/", // GET (paginated)
     create: "/api/v1/dashboard/location/states/", // POST
     update: (stateId: string | number) =>
-      `/api/v1/dashboard/location/states/${stateId}/`, // PATCH
+      `/api/v1/dashboard/location/states/${seg(stateId)}/`, // PATCH
     delete: (stateId: string | number) =>
-      `/api/v1/dashboard/location/states/${stateId}/`, // DELETE
+      `/api/v1/dashboard/location/states/${seg(stateId)}/`, // DELETE
 
     // Public
     dropdownList: "/api/v1/dashboard/location/states/list/", // GET (simple list)
@@ -1167,9 +1180,9 @@ export const endpoints = definePaths({
     list: "/api/v1/dashboard/location/zones/", // GET (paginated)
     create: "/api/v1/dashboard/location/zones/", // POST
     update: (zoneId: string | number) =>
-      `/api/v1/dashboard/location/zones/${zoneId}/`, // PATCH
+      `/api/v1/dashboard/location/zones/${seg(zoneId)}/`, // PATCH
     delete: (zoneId: string | number) =>
-      `/api/v1/dashboard/location/zones/${zoneId}/`, // DELETE
+      `/api/v1/dashboard/location/zones/${seg(zoneId)}/`, // DELETE
 
     // Public
     dropdownList: "/api/v1/dashboard/location/zones/list/", // GET (simple list)
@@ -1183,9 +1196,9 @@ export const endpoints = definePaths({
     list: "/api/v1/dashboard/location/districts/", // GET (paginated)
     create: "/api/v1/dashboard/location/districts/", // POST
     update: (districtId: string | number) =>
-      `/api/v1/dashboard/location/districts/${districtId}/`, // PATCH
+      `/api/v1/dashboard/location/districts/${seg(districtId)}/`, // PATCH
     delete: (districtId: string | number) =>
-      `/api/v1/dashboard/location/districts/${districtId}/`,
+      `/api/v1/dashboard/location/districts/${seg(districtId)}/`,
   }, // DELETE
 
   // Manage Roles Endpoints
@@ -1196,19 +1209,19 @@ export const endpoints = definePaths({
     /**POST-Create a new role */
     create: "/api/v1/dashboard/roles/",
     /** PATCH - Update a role */
-    update: (roleId: string) => `/api/v1/dashboard/roles/${roleId}/`,
+    update: (roleId: string) => `/api/v1/dashboard/roles/${seg(roleId)}/`,
     /** DELETE - Delete a role */
-    delete: (roleId: string) => `/api/v1/dashboard/roles/${roleId}/`,
+    delete: (roleId: string) => `/api/v1/dashboard/roles/${seg(roleId)}/`,
     /** GET - Download roles CSV */
     csv: "/api/v1/dashboard/roles/csv/",
     /** GET - Search users with a specific role */
     userRoleSearch: (roleId: string) =>
-      `/api/v1/dashboard/roles/user-role/${roleId}/`,
+      `/api/v1/dashboard/roles/user-role/${seg(roleId)}/`,
     /** POST - Assign role to single user | DELETE - Remove role from single user */
     userRole: "/api/v1/dashboard/roles/user-role/",
     /** GET - List users with role | PUT - List users without role | POST - Bulk assign | PATCH - Bulk remove */
     bulkAssign: (roleId: string) =>
-      `/api/v1/dashboard/roles/bulk-assign/${roleId}/`,
+      `/api/v1/dashboard/roles/bulk-assign/${seg(roleId)}/`,
     /** GET - Download Excel template */
     baseTemplate: "/api/v1/dashboard/roles/base-template/",
     /** POST - Bulk assign from Excel upload */
@@ -1224,9 +1237,9 @@ export const endpoints = definePaths({
       list: "/api/v1/dashboard/career-lab/hiring/",
       create: "/api/v1/dashboard/career-lab/hiring/",
       /** GET/PUT/DELETE - Retrieve, update, delete a hiring posting */
-      detail: (id: string) => `/api/v1/dashboard/career-lab/hiring/${id}/`,
-      update: (id: string) => `/api/v1/dashboard/career-lab/hiring/${id}/`,
-      delete: (id: string) => `/api/v1/dashboard/career-lab/hiring/${id}/`,
+      detail: (id: string) => `/api/v1/dashboard/career-lab/hiring/${seg(id)}/`,
+      update: (id: string) => `/api/v1/dashboard/career-lab/hiring/${seg(id)}/`,
+      delete: (id: string) => `/api/v1/dashboard/career-lab/hiring/${seg(id)}/`,
       /** GET - Download hiring postings as CSV */
       csvExport: "/api/v1/dashboard/career-lab/hiring/csv/",
       /** POST - Bulk import hiring postings from CSV (multipart, field "file") */
@@ -1239,9 +1252,9 @@ export const endpoints = definePaths({
     List: "/api/v1/dashboard/channels/",
     Create: "/api/v1/dashboard/channels/",
     update: (channel_id: string | number) =>
-      `/api/v1/dashboard/channels/${channel_id}/`,
+      `/api/v1/dashboard/channels/${seg(channel_id)}/`,
     delete: (channel_id: string | number) =>
-      `/api/v1/dashboard/channels/${channel_id}/`,
+      `/api/v1/dashboard/channels/${seg(channel_id)}/`,
   },
 
   // ============================================
@@ -1314,21 +1327,21 @@ export const endpoints = definePaths({
   organizations: {
     /** GET - List organizations by type (path segment: college|company|community|school) */
     listByType: (orgType: string) =>
-      `/api/v1/dashboard/organisation/institutes/${orgType.toLowerCase()}/`,
+      `/api/v1/dashboard/organisation/institutes/${seg(orgType.toLowerCase())}/`,
     /** GET - Get organization details by ID */
     detail: (id: string) =>
-      `/api/v1/dashboard/organisation/institutes/info/${id}/`,
+      `/api/v1/dashboard/organisation/institutes/info/${seg(id)}/`,
     /** POST - Create new organization */
     create: "/api/v1/dashboard/organisation/institutes/create/",
     /** PUT - Edit organization by code */
     edit: (code: string) =>
-      `/api/v1/dashboard/organisation/institutes/edit/${code}/`,
+      `/api/v1/dashboard/organisation/institutes/edit/${seg(code)}/`,
     /** DELETE - Delete organization by code */
     delete: (code: string) =>
-      `/api/v1/dashboard/organisation/institutes/delete/${code}/`,
+      `/api/v1/dashboard/organisation/institutes/delete/${seg(code)}/`,
     /** GET - Export organizations as CSV by org_type */
     csv: (orgType: string) =>
-      `/api/v1/dashboard/organisation/institutes/${orgType.toLowerCase()}/csv/`,
+      `/api/v1/dashboard/organisation/institutes/${seg(orgType.toLowerCase())}/csv/`,
     /** GET - List affiliations for dropdown */
     affiliationList: "/api/v1/dashboard/organisation/affiliation/list/",
   },
@@ -1341,9 +1354,9 @@ export const endpoints = definePaths({
     /** POST - Create a new affiliation */
     create: "/api/v1/dashboard/affiliation/",
     /** PUT - Update affiliation by UUID */
-    update: (id: string) => `/api/v1/dashboard/affiliation/${id}/`,
+    update: (id: string) => `/api/v1/dashboard/affiliation/${seg(id)}/`,
     /** DELETE - Delete affiliation by UUID */
-    delete: (id: string) => `/api/v1/dashboard/affiliation/${id}/`,
+    delete: (id: string) => `/api/v1/dashboard/affiliation/${seg(id)}/`,
   },
 
   intern: {
@@ -1353,20 +1366,21 @@ export const endpoints = definePaths({
     timesheets: "/api/v1/dashboard/intern/timesheets/",
     timesheetsPrefill: "/api/v1/dashboard/intern/timesheets/prefill/",
     timesheetDetail: (id: string) =>
-      `/api/v1/dashboard/intern/timesheets/${id}/`,
+      `/api/v1/dashboard/intern/timesheets/${seg(id)}/`,
     timesheetToday: "/api/v1/dashboard/intern/timesheets/today/",
     timesheetHistory: "/api/v1/dashboard/intern/timesheets/history/",
     monthlyReviews: "/api/v1/dashboard/intern/monthly-reviews/",
     monthlyReviewsPrefill: "/api/v1/dashboard/intern/monthly-reviews/prefill/",
     monthlyReviewDetail: (id: string) =>
-      `/api/v1/dashboard/intern/monthly-reviews/${id}/`,
+      `/api/v1/dashboard/intern/monthly-reviews/${seg(id)}/`,
     monthlyReviewCurrent: "/api/v1/dashboard/intern/monthly-reviews/current/",
     monthlyReviewHistory: "/api/v1/dashboard/intern/monthly-reviews/history/",
     tasksMine: "/api/v1/dashboard/intern/tasks/mine/",
-    taskDetail: (id: string) => `/api/v1/dashboard/intern/tasks/${id}/detail/`,
-    taskSubmit: (id: string) => `/api/v1/dashboard/intern/tasks/${id}/`,
+    taskDetail: (id: string) =>
+      `/api/v1/dashboard/intern/tasks/${seg(id)}/detail/`,
+    taskSubmit: (id: string) => `/api/v1/dashboard/intern/tasks/${seg(id)}/`,
     leave: "/api/v1/dashboard/intern/leave/",
-    leaveDetail: (id: string) => `/api/v1/dashboard/intern/leave/${id}/`,
+    leaveDetail: (id: string) => `/api/v1/dashboard/intern/leave/${seg(id)}/`,
     leaveHistory: "/api/v1/dashboard/intern/leave/history/",
     leaveBalance: "/api/v1/dashboard/intern/leave/balance/",
     leaderboard: "/api/v1/dashboard/intern/leaderboard/",
@@ -1380,29 +1394,31 @@ export const endpoints = definePaths({
     interns: "/api/v1/dashboard/manage-interns/interns/",
     /** GET / PATCH / DELETE by user id */
     internDetail: (userId: string) =>
-      `/api/v1/dashboard/manage-interns/interns/${userId}/`,
+      `/api/v1/dashboard/manage-interns/interns/${seg(userId)}/`,
     reassign: "/api/v1/dashboard/manage-interns/interns/reassign/",
     teams: "/api/v1/dashboard/manage-interns/teams/",
-    teamDetail: (id: string) => `/api/v1/dashboard/manage-interns/teams/${id}/`,
+    teamDetail: (id: string) =>
+      `/api/v1/dashboard/manage-interns/teams/${seg(id)}/`,
     teamActivate: (id: string) =>
-      `/api/v1/dashboard/manage-interns/teams/${id}/activate/`,
+      `/api/v1/dashboard/manage-interns/teams/${seg(id)}/activate/`,
     status: "/api/v1/dashboard/manage-interns/status/",
     export: "/api/v1/dashboard/manage-interns/interns/export/",
     tasks: "/api/v1/dashboard/manage-interns/tasks/",
-    taskDetail: (id: string) => `/api/v1/dashboard/manage-interns/tasks/${id}/`,
+    taskDetail: (id: string) =>
+      `/api/v1/dashboard/manage-interns/tasks/${seg(id)}/`,
     tasksByIntern: (muid: string) =>
-      `/api/v1/dashboard/manage-interns/tasks/by-intern/${muid}/`,
+      `/api/v1/dashboard/manage-interns/tasks/by-intern/${seg(muid)}/`,
     taskVerify: (id: string) =>
-      `/api/v1/dashboard/manage-interns/tasks/${id}/verify/`,
+      `/api/v1/dashboard/manage-interns/tasks/${seg(id)}/verify/`,
     leave: "/api/v1/dashboard/manage-interns/leave/",
     leaveDetail: (id: string) =>
-      `/api/v1/dashboard/manage-interns/leave/${id}/`,
+      `/api/v1/dashboard/manage-interns/leave/${seg(id)}/`,
     leaveReview: (id: string) =>
-      `/api/v1/dashboard/manage-interns/leave/${id}/review/`,
+      `/api/v1/dashboard/manage-interns/leave/${seg(id)}/review/`,
     timesheetsReview: "/api/v1/dashboard/manage-interns/reviews/timesheets/",
     /** PATCH - Save a review note `{ review_note }` */
     timesheetReview: (id: string) =>
-      `/api/v1/dashboard/manage-interns/reviews/timesheets/${id}/review/`,
+      `/api/v1/dashboard/manage-interns/reviews/timesheets/${seg(id)}/review/`,
     missingTimesheets:
       "/api/v1/dashboard/manage-interns/reviews/timesheets/missing/",
     missingTimesheetsExport:
@@ -1413,7 +1429,7 @@ export const endpoints = definePaths({
       "/api/v1/dashboard/manage-interns/reviews/monthly/missing/export/",
     monthlyReviews: "/api/v1/dashboard/manage-interns/reviews/monthly/",
     monthlyReviewDetail: (id: string) =>
-      `/api/v1/dashboard/manage-interns/reviews/monthly/${id}/review/`,
+      `/api/v1/dashboard/manage-interns/reviews/monthly/${seg(id)}/review/`,
     importTemplate: "/api/v1/dashboard/manage-interns/interns/import/template/",
     bulkImport: "/api/v1/dashboard/manage-interns/interns/import/",
   },
@@ -1428,60 +1444,60 @@ export const endpoints = definePaths({
       list: "/api/v1/dashboard/media-content/office-hours/",
       /** GET - Single Office Hours session (public) */
       detail: (id: string) =>
-        `/api/v1/dashboard/media-content/office-hours/${id}/`,
+        `/api/v1/dashboard/media-content/office-hours/${seg(id)}/`,
       /** POST - Create Office Hours session (admin) */
       create: "/api/v1/dashboard/media-content/office-hours/",
       /** PATCH - Update Office Hours session (admin) */
       update: (id: string) =>
-        `/api/v1/dashboard/media-content/office-hours/${id}/`,
+        `/api/v1/dashboard/media-content/office-hours/${seg(id)}/`,
       /** DELETE - Soft-delete Office Hours session (admin) */
       delete: (id: string) =>
-        `/api/v1/dashboard/media-content/office-hours/${id}/`,
+        `/api/v1/dashboard/media-content/office-hours/${seg(id)}/`,
     },
     saltMangoTree: {
       /** GET - List Salt Mango Tree episodes (public) */
       list: "/api/v1/dashboard/media-content/salt-mango-tree/",
       /** GET - Single SMT episode (public) */
       detail: (id: string) =>
-        `/api/v1/dashboard/media-content/salt-mango-tree/${id}/`,
+        `/api/v1/dashboard/media-content/salt-mango-tree/${seg(id)}/`,
       /** POST - Create SMT episode (admin) */
       create: "/api/v1/dashboard/media-content/salt-mango-tree/",
       /** PATCH - Update SMT episode (admin) */
       update: (id: string) =>
-        `/api/v1/dashboard/media-content/salt-mango-tree/${id}/`,
+        `/api/v1/dashboard/media-content/salt-mango-tree/${seg(id)}/`,
       /** DELETE - Soft-delete SMT episode (admin) */
       delete: (id: string) =>
-        `/api/v1/dashboard/media-content/salt-mango-tree/${id}/`,
+        `/api/v1/dashboard/media-content/salt-mango-tree/${seg(id)}/`,
     },
     inspirationStation: {
       /** GET - List Inspiration Station episodes (public) */
       list: "/api/v1/dashboard/media-content/inspiration-station/",
       /** GET - Single Inspiration Station episode (public) */
       detail: (id: string) =>
-        `/api/v1/dashboard/media-content/inspiration-station/${id}/`,
+        `/api/v1/dashboard/media-content/inspiration-station/${seg(id)}/`,
       /** POST - Create Inspiration Station episode (admin) */
       create: "/api/v1/dashboard/media-content/inspiration-station/",
       /** PATCH - Update Inspiration Station episode (admin) */
       update: (id: string) =>
-        `/api/v1/dashboard/media-content/inspiration-station/${id}/`,
+        `/api/v1/dashboard/media-content/inspiration-station/${seg(id)}/`,
       /** DELETE - Soft-delete Inspiration Station episode (admin) */
       delete: (id: string) =>
-        `/api/v1/dashboard/media-content/inspiration-station/${id}/`,
+        `/api/v1/dashboard/media-content/inspiration-station/${seg(id)}/`,
     },
     grabYourSuperpowers: {
       /** GET - List GYS sessions (public) */
       list: "/api/v1/dashboard/media-content/grab-your-superpowers/",
       /** GET - Single GYS session (public) */
       detail: (id: string) =>
-        `/api/v1/dashboard/media-content/grab-your-superpowers/${id}/`,
+        `/api/v1/dashboard/media-content/grab-your-superpowers/${seg(id)}/`,
       /** POST - Create GYS session (admin) */
       create: "/api/v1/dashboard/media-content/grab-your-superpowers/",
       /** PATCH - Update GYS session (admin) */
       update: (id: string) =>
-        `/api/v1/dashboard/media-content/grab-your-superpowers/${id}/`,
+        `/api/v1/dashboard/media-content/grab-your-superpowers/${seg(id)}/`,
       /** DELETE - Soft-delete GYS session (admin) */
       delete: (id: string) =>
-        `/api/v1/dashboard/media-content/grab-your-superpowers/${id}/`,
+        `/api/v1/dashboard/media-content/grab-your-superpowers/${seg(id)}/`,
     },
   },
 
@@ -1496,7 +1512,7 @@ export const endpoints = definePaths({
     adminCampaigns: "/api/v1/push/admin/campaigns/",
     /** POST - send now | cancel */
     adminCampaignAction: (id: string, action: "send" | "cancel") =>
-      `/api/v1/push/admin/campaigns/${id}/${action}/`,
+      `/api/v1/push/admin/campaigns/${seg(id)}/${seg(action)}/`,
     /** POST - push to the admin's own devices */
     adminTest: "/api/v1/push/admin/test/",
     /** GET - sent / skipped / opened by source and rule */
@@ -1516,13 +1532,13 @@ export const endpoints = definePaths({
     /** GET - Unread count for authenticated user */
     unreadCount: "/api/v1/notification/unread-count/",
     /** PATCH - Mark a single notification as read */
-    markOneRead: (id: string) => `/api/v1/notification/${id}/read/`,
+    markOneRead: (id: string) => `/api/v1/notification/${seg(id)}/read/`,
     /** PATCH - Mark specific notifications as read */
     markManyRead: "/api/v1/notification/read/",
     /** PATCH - Mark all notifications as read */
     markAllRead: "/api/v1/notification/read-all/",
     /** DELETE - Soft-delete one notification (new unified path) */
-    deleteNotification: (id: string) => `/api/v1/notification/${id}/`,
+    deleteNotification: (id: string) => `/api/v1/notification/${seg(id)}/`,
 
     // ── Admin dispatch (new API) ─────────────────────────────────────────────
     /** POST - Admin: dispatch a free-text announcement to every active user */
@@ -1535,10 +1551,11 @@ export const endpoints = definePaths({
       /** POST - Admin: create global broadcast */
       create: "/api/v1/notification/broadcast/create/",
       /** PATCH - Admin: partial update broadcast */
-      update: (id: string) => `/api/v1/notification/broadcast/update/id/${id}/`,
+      update: (id: string) =>
+        `/api/v1/notification/broadcast/update/id/${seg(id)}/`,
       /** DELETE - Admin: delete single broadcast */
       deleteOne: (id: string) =>
-        `/api/v1/notification/broadcast/delete/id/${id}/`,
+        `/api/v1/notification/broadcast/delete/id/${seg(id)}/`,
       /** DELETE - Admin: delete all broadcasts */
       deleteAll: "/api/v1/notification/broadcast/delete/all/",
     },
@@ -1555,7 +1572,7 @@ export const endpoints = definePaths({
     // MERGE (Preview + Execute)
     /** GET - Preview merge impact | PATCH - Execute merge */
     merge: (orgId: string) =>
-      `/api/v1/dashboard/organisation/merge_organizations/${orgId}/`,
+      `/api/v1/dashboard/organisation/merge_organizations/${seg(orgId)}/`,
 
     // DEPARTMENTS
     /** GET - Paginated department list */
@@ -1564,17 +1581,17 @@ export const endpoints = definePaths({
     departmentsCreate: "/api/v1/dashboard/organisation/departments/create/",
     /** PUT - Update department by id */
     departmentsEdit: (id: string) =>
-      `/api/v1/dashboard/organisation/departments/edit/${id}/`,
+      `/api/v1/dashboard/organisation/departments/edit/${seg(id)}/`,
     /** DELETE - Delete department by id */
     departmentsDelete: (id: string) =>
-      `/api/v1/dashboard/organisation/departments/delete/${id}/`,
+      `/api/v1/dashboard/organisation/departments/delete/${seg(id)}/`,
 
     // VERIFICATION
     /** GET - List unverified organizations (pending review) */
     verificationList: "/api/v1/dashboard/organisation/verify/list/",
     /** POST - Approve or reject an unverified org */
     verification: (uorgId: string) =>
-      `/api/v1/dashboard/organisation/verify/${uorgId}/`,
+      `/api/v1/dashboard/organisation/verify/${seg(uorgId)}/`,
   },
 
   // ============================================
@@ -1588,25 +1605,25 @@ export const endpoints = definePaths({
     /** GET - Paginated feed of Published statements (🌐 Public, optional auth for my_interaction) */
     feed: "/api/v1/dashboard/problem-statements/",
     /** GET - Single statement by UUID (🌐 Public; Draft/Unpublished returns 404 to learners) */
-    detail: (id: string) => `/api/v1/dashboard/problem-statements/${id}/`,
+    detail: (id: string) => `/api/v1/dashboard/problem-statements/${seg(id)}/`,
     /** GET - Learner's current interaction ({ status, created_at, updated_at }); null if none */
     interaction: (id: string) =>
-      `/api/v1/dashboard/problem-statements/${id}/interaction/`,
+      `/api/v1/dashboard/problem-statements/${seg(id)}/interaction/`,
     /** PUT - Add / change interaction ({ status: "Trying" }) */
     interactionPut: (id: string) =>
-      `/api/v1/dashboard/problem-statements/${id}/interaction/`,
+      `/api/v1/dashboard/problem-statements/${seg(id)}/interaction/`,
     /** DELETE - Remove own interaction (still allowed after deadline) */
     interactionDelete: (id: string) =>
-      `/api/v1/dashboard/problem-statements/${id}/interaction/`,
+      `/api/v1/dashboard/problem-statements/${seg(id)}/interaction/`,
     /** GET - Interaction counts object ({ "Trying": N, "Submitted": M }) */
     interactionCounts: (id: string) =>
-      `/api/v1/dashboard/problem-statements/${id}/interaction/counts/`,
+      `/api/v1/dashboard/problem-statements/${seg(id)}/interaction/counts/`,
     /** PUT - Submit or replace solution link ({ submission_url: "https://..." }) */
     submissionPut: (id: string) =>
-      `/api/v1/dashboard/problem-statements/${id}/submission/`,
+      `/api/v1/dashboard/problem-statements/${seg(id)}/submission/`,
     /** DELETE - Withdraw submission (clears link and reverts status to Trying) */
     submissionDelete: (id: string) =>
-      `/api/v1/dashboard/problem-statements/${id}/submission/`,
+      `/api/v1/dashboard/problem-statements/${seg(id)}/submission/`,
 
     // ── §2 Company Endpoints (company/) ─────────────────────────
     // Requires Company role + verified company. Only own company's statements.
@@ -1616,22 +1633,22 @@ export const endpoints = definePaths({
     companyCreate: "/api/v1/dashboard/problem-statements/company/",
     /** GET - Single statement detail (own company only; another company's returns 404) */
     companyDetail: (id: string) =>
-      `/api/v1/dashboard/problem-statements/company/${id}/`,
+      `/api/v1/dashboard/problem-statements/company/${seg(id)}/`,
     /** PATCH - Partial update (same fields as create; works in any status) */
     companyUpdate: (id: string) =>
-      `/api/v1/dashboard/problem-statements/company/${id}/`,
+      `/api/v1/dashboard/problem-statements/company/${seg(id)}/`,
     /** DELETE - Permanently delete statement and all its interactions (confirm first) */
     companyDelete: (id: string) =>
-      `/api/v1/dashboard/problem-statements/company/${id}/`,
+      `/api/v1/dashboard/problem-statements/company/${seg(id)}/`,
     /** POST - Transition to Published; 409 if already published or deadline passed */
     companyPublish: (id: string) =>
-      `/api/v1/dashboard/problem-statements/company/${id}/publish/`,
+      `/api/v1/dashboard/problem-statements/company/${seg(id)}/publish/`,
     /** POST - Transition to Unpublished; 409 if not currently Published */
     companyUnpublish: (id: string) =>
-      `/api/v1/dashboard/problem-statements/company/${id}/unpublish/`,
+      `/api/v1/dashboard/problem-statements/company/${seg(id)}/unpublish/`,
     /** GET - Counts + paginated list of learners trying this statement */
     companyInteractions: (id: string) =>
-      `/api/v1/dashboard/problem-statements/company/${id}/interactions/`,
+      `/api/v1/dashboard/problem-statements/company/${seg(id)}/interactions/`,
 
     // ── §3 Admin Endpoints (admin/) ──────────────────────────────
     // Requires Admins role. Can act on any statement in any status.
@@ -1641,25 +1658,25 @@ export const endpoints = definePaths({
     adminCreate: "/api/v1/dashboard/problem-statements/admin/",
     /** GET - Any single statement detail */
     adminDetail: (id: string) =>
-      `/api/v1/dashboard/problem-statements/admin/${id}/`,
+      `/api/v1/dashboard/problem-statements/admin/${seg(id)}/`,
     /** PATCH - Update any statement (company cannot be changed) */
     adminUpdate: (id: string) =>
-      `/api/v1/dashboard/problem-statements/admin/${id}/`,
+      `/api/v1/dashboard/problem-statements/admin/${seg(id)}/`,
     /** DELETE - Delete any statement (with its interactions) */
     adminDelete: (id: string) =>
-      `/api/v1/dashboard/problem-statements/admin/${id}/`,
+      `/api/v1/dashboard/problem-statements/admin/${seg(id)}/`,
     /** POST - Publish any statement */
     adminPublish: (id: string) =>
-      `/api/v1/dashboard/problem-statements/admin/${id}/publish/`,
+      `/api/v1/dashboard/problem-statements/admin/${seg(id)}/publish/`,
     /** POST - Unpublish any statement */
     adminUnpublish: (id: string) =>
-      `/api/v1/dashboard/problem-statements/admin/${id}/unpublish/`,
+      `/api/v1/dashboard/problem-statements/admin/${seg(id)}/unpublish/`,
     /** GET - Counts + list of learners trying a statement */
     adminInteractions: (id: string) =>
-      `/api/v1/dashboard/problem-statements/admin/${id}/interactions/`,
+      `/api/v1/dashboard/problem-statements/admin/${seg(id)}/interactions/`,
     /** DELETE - Remove a specific user's interaction (404 if it does not exist) */
     adminDeleteInteraction: (id: string, userId: string) =>
-      `/api/v1/dashboard/problem-statements/admin/${id}/interactions/${userId}/`,
+      `/api/v1/dashboard/problem-statements/admin/${seg(id)}/interactions/${seg(userId)}/`,
   },
 } as const);
 

@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { routeParam } from "@/lib/route-param";
 import { JobDetailPageClient } from "./job-detail-client";
 
 export const metadata: Metadata = {
@@ -12,5 +13,5 @@ interface PageProps {
 
 export default async function JobDetailPage({ params }: PageProps) {
   const { jobId } = await params;
-  return <JobDetailPageClient jobId={jobId} />;
+  return <JobDetailPageClient jobId={routeParam(jobId)} />;
 }

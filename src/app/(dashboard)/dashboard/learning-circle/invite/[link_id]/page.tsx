@@ -8,6 +8,7 @@
 
 import type { Metadata } from "next";
 import { InviteLinkView } from "@/features/learning-circle";
+import { routeParam } from "@/lib/route-param";
 
 export const metadata: Metadata = {
   title: "Circle Invitation",
@@ -21,5 +22,5 @@ interface PageProps {
 export default async function InviteLinkPage({ params }: PageProps) {
   const { link_id } = await params;
 
-  return <InviteLinkView linkId={link_id} />;
+  return <InviteLinkView linkId={routeParam(link_id)} />;
 }

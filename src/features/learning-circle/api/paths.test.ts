@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { itMakesOnlyGatewayPaths } from "@/test-utils/gateway-paths";
+import { itChecksPaths } from "@/test-utils/gateway-paths";
 import { learningCirclePaths } from "./paths";
 
 describe("learningCirclePaths", () => {
@@ -45,5 +45,5 @@ describe("learningCirclePaths", () => {
     `);
   });
 
-  itMakesOnlyGatewayPaths("learningCirclePaths", learningCirclePaths);
+  itChecksPaths("learningCirclePaths", learningCirclePaths);
 });

@@ -8,7 +8,7 @@
  */
 
 import { endpoints } from "@/api";
-import { definePaths } from "@/api/paths";
+import { definePaths, seg } from "@/api/paths";
 
 export const taskPaths = definePaths({
   /** GET/POST - List tasks or Create task */
@@ -20,17 +20,18 @@ export const taskPaths = definePaths({
   /** GET - Retrieve Task Public List. company-tasks uses it too, so it stays in endpoints.ts. */
   publicList: endpoints.admin.tasks.publicList,
   /** GET/PUT/DELETE - Single task operations */
-  detail: (taskId: string) => `/api/v1/dashboard/task/${taskId}/`,
+  detail: (taskId: string) => `/api/v1/dashboard/task/${seg(taskId)}/`,
   /** GET - List tasks awaiting admin review */
   pending: "/api/v1/dashboard/task/pending/",
   /** PATCH - Approve or reject a pending task */
-  review: (taskId: string) => `/api/v1/dashboard/task/${taskId}/review/`,
+  review: (taskId: string) => `/api/v1/dashboard/task/${seg(taskId)}/review/`,
   /** GET - Task types. company-tasks uses it too, so it stays in endpoints.ts. */
   taskTypes: endpoints.admin.tasks.taskTypes,
   /** POST - Create a task type */
   taskTypeCreate: "/api/v1/dashboard/task/list-task-type/",
   /** PUT/DELETE - Single task type */
-  taskTypeDetail: (id: string) => `/api/v1/dashboard/task/task-type/${id}/`,
+  taskTypeDetail: (id: string) =>
+    `/api/v1/dashboard/task/task-type/${seg(id)}/`,
   import: "/api/v1/dashboard/task/import/",
   template: "/api/v1/dashboard/task/base-template/",
   csv: "/api/v1/dashboard/task/csv/",

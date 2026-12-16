@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { routeParam } from "@/lib/route-param";
 import { PublicProfilePageClient } from "./publicprofile-client";
 
 export const metadata: Metadata = {
@@ -12,5 +13,5 @@ interface PageProps {
 
 export default async function PublicProfilePage({ params }: PageProps) {
   const { muid } = await params;
-  return <PublicProfilePageClient muid={muid} />;
+  return <PublicProfilePageClient muid={routeParam(muid)} />;
 }
