@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { describe, expect, it } from "vitest";
 import { seg } from "@/api/paths";
-import { routeParam } from "./route-param";
+import { PATH_SEPARATORS, routeParam } from "./route-param";
 
 const SRC = path.resolve(__dirname, "..");
 
@@ -58,6 +58,12 @@ describe("routeParam", () => {
     }
   });
 
+  it("keeps every separator the proxy refuses", () => {
+    for (const char of PATH_SEPARATORS) {
+      expect(routeParam(handedOver(`a${char}b`))).toBe(handedOver(`a${char}b`));
+    }
+  });
+
   it("gives seg() a separator value it keeps inside one segment", () => {
     const sent = seg(routeParam(handedOver("5/co-owners/9")));
     expect(sent).not.toMatch(/[/?#\\]/);
@@ -75,11 +81,12 @@ describe("routeParam", () => {
 });
 
 describe("route params are read through routeParam", () => {
-  // `params` in a page (awaited, passed to use() or read with .then()), and useParams() in a
-  // component, typed or not. A file is checked as a whole: it reads a param, so it holds a
-  // routeParam( call. The page tests check what the muid pages pass on.
+  // `params` in a page, under any name for the page's props (awaited, passed to use() or read with
+  // .then()), and any mention of useParams, its import included. A file is checked as a whole: it
+  // reads a param, so it holds a routeParam( call. That can't tell a file that wraps one of two
+  // params; the page tests check what the muid pages pass on.
   const READS_PARAMS =
-    /\bawait\s+(?:props\.)?params\b|\buse\(\s*(?:props\.)?params\b|\bparams\s*\.\s*then\s*\(|\buseParams\s*(?:<[^>]*>)?\s*\(/;
+    /\bawait\s+(?:[\w$]+\.)*params\b|\buse\(\s*(?:[\w$]+\.)*params\b|\bparams\s*\.\s*then\s*\(|\buseParams\b/;
 
   it("recognises each way of reading a param", () => {
     for (const read of [
@@ -90,6 +97,11 @@ describe("route params are read through routeParam", () => {
       "params.then(({ id }) => id);",
       "const params = useParams();",
       "const params = useParams<{ id: string }>();",
+      "const { id } = await pageProps.params;",
+      "const { id } = await context.params;",
+      "const { id } = use(pageProps.params);",
+      "const params = useParams<Record<string, string>>();",
+      'import { useParams as useRouteParams } from "next/navigation";',
     ]) {
       expect(READS_PARAMS.test(read)).toBe(true);
     }

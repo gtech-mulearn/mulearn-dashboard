@@ -116,8 +116,10 @@ The API layer is centralized and opinionated. Treat deviations as bugs.
   page or component takes it (`params`, `useParams()`). Next hands it over encoded, so
   passing it on as it is makes `seg()` encode it twice (`john@mulearn` is sent as
   `john%2540mulearn` and names no one). Flag a route param passed on without it, and a
-  second `decodeURIComponent` of one. The value it gives is decoded: put it back into a
-  page link with `encodeURIComponent` (as the intern leaderboard does for a muid).
+  second `decodeURIComponent` of one. The value it gives is decoded, except one that would
+  hold `/`, `?`, `#` or `\` decoded, which it keeps as Next encoded it. Put a decoded value
+  back into a new page link with `encodeURIComponent` (as the intern leaderboard does for a
+  muid).
 - **CRITICAL — Use the gateways, never raw `fetch` to the backend.**
   - `apiClient` — authenticated calls (attaches Bearer token, refreshes on expiry,
     redirects to `/login` on hard auth failure).

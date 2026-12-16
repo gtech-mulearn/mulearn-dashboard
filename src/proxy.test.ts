@@ -1,6 +1,7 @@
 import { unstable_doesMiddlewareMatch } from "next/experimental/testing/server";
 import { NextRequest } from "next/server";
 import { describe, expect, it } from "vitest";
+import { PATH_SEPARATORS } from "@/lib/route-param";
 import { config, proxy } from "./proxy";
 
 /**
@@ -255,6 +256,16 @@ describe("proxy: an encoded separator in a page address (dashboard #712)", () =>
       expect(res.status).toBe(400);
       expect(res.headers.get("location")).toBeNull();
       expect(await res.text()).toBe("This address isn't valid.");
+    }
+  });
+
+  it("refuses each separator routeParam keeps encoded, in either case", () => {
+    for (const char of PATH_SEPARATORS) {
+      const encoded = encodeURIComponent(char);
+      for (const spelling of [encoded.toUpperCase(), encoded.toLowerCase()]) {
+        const res = proxy(requestFor(`/dashboard/campus/a${spelling}b`, {}));
+        expect(res.status).toBe(400);
+      }
     }
   });
 

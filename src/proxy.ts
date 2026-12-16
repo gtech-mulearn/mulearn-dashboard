@@ -19,6 +19,7 @@ import type { NextRequest } from "next/server";
 import { NextResponse } from "next/server";
 import { isPublicDashboardRoute } from "@/lib/auth/public-routes";
 import { findRouteConfig } from "@/lib/auth/route-access";
+import { PATH_SEPARATORS } from "@/lib/route-param";
 
 // ─── Single Source of Truth ────────────────────────────────
 // The route→role map and role constants live in src/lib/auth (route-access.ts,
@@ -49,10 +50,14 @@ const ONBOARDING_ROUTES = ["/onboarding/organization", "/onboarding/interests"];
  * layer until #714 encodes those paths. It applies to every path the proxy sees. Ids, UUIDs and
  * slugs never hold these. A muid can (the backend builds it from the full name, keeping all but
  * spaces), so such a person's profile and μJourney pages can't be opened by their address. The
- * profile page couldn't before either; the μJourney page could for `?` and `#`. Once #714 lands,
- * `?` and `#` can be let through here and in `routeParam()`.
+ * profile page couldn't before either; the μJourney page could for `?` and `#`. The list is
+ * `PATH_SEPARATORS`, which `routeParam()` uses too: once #714 lands, taking `?` and `#` out of it
+ * lets them through in both places.
  */
-const ENCODED_SEPARATOR = /%(2f|3f|23|5c)/i;
+const ENCODED_SEPARATOR = new RegExp(
+  PATH_SEPARATORS.map((char) => encodeURIComponent(char)).join("|"),
+  "i",
+);
 
 function isAuthRoute(pathname: string): boolean {
   return AUTH_ROUTES.some(
