@@ -40,6 +40,20 @@ const ONBOARDING_ROUTES = ["/onboarding/organization", "/onboarding/interests"];
 
 // ─── Helper Functions ──────────────────────────────────────
 
+/**
+ * An encoded `/`, `?`, `#` or `\` in a page address. Next hands a page each route param encoded,
+ * and the page decodes it once with `routeParam()` (src/lib/route-param.ts). Decoded, such a
+ * param would hold a path separator, a query or a fragment, and a path written inline in a
+ * feature's API file (dashboard #714) would call another endpoint than the one it names.
+ * `routeParam()` already keeps such a value encoded; this check answers 400 first, as a second
+ * layer until #714 encodes those paths. It applies to every path the proxy sees. Ids, UUIDs and
+ * slugs never hold these. A muid can (the backend builds it from the full name, keeping all but
+ * spaces), so such a person's profile and μJourney pages can't be opened by their address. The
+ * profile page couldn't before either; the μJourney page could for `?` and `#`. Once #714 lands,
+ * `?` and `#` can be let through here and in `routeParam()`.
+ */
+const ENCODED_SEPARATOR = /%(2f|3f|23|5c)/i;
+
 function isAuthRoute(pathname: string): boolean {
   return AUTH_ROUTES.some(
     (route) => pathname === route || pathname.startsWith(`${route}/`),
@@ -155,6 +169,12 @@ function extractRolesFromToken(token: string): string[] {
 export function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
 
+  // Before anything else, files with extensions included: config.matcher sends every path under
+  // /dashboard and /profile here, dotted or not, for this check alone.
+  if (ENCODED_SEPARATOR.test(pathname)) {
+    return new NextResponse("This address isn't valid.", { status: 400 });
+  }
+
   const isLoggedIn = isAuthenticated(request);
 
   // Skip static assets, API routes, and files with extensions
@@ -248,5 +268,11 @@ export const config = {
      * - public files (images, etc.)
      */
     "/((?!_next/static|_next/image|favicon.ico|.*\\..*|api).*)",
+    /*
+     * And every path under the two prefixes that hold the dynamic routes, dotted ones too, for the
+     * encoded-separator check (ENCODED_SEPARATOR). A dotted path still skips everything else.
+     */
+    "/dashboard/:path*",
+    "/profile/:path*",
   ],
 };

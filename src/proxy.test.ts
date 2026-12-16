@@ -1,6 +1,7 @@
+import { unstable_doesMiddlewareMatch } from "next/experimental/testing/server";
 import { NextRequest } from "next/server";
 import { describe, expect, it } from "vitest";
-import { proxy } from "./proxy";
+import { config, proxy } from "./proxy";
 
 /**
  * Build a fake (unsigned) JWT whose payload carries the given claims. The proxy
@@ -231,5 +232,59 @@ describe("proxy: users who hold several roles", () => {
   // when it starts passing, drop the .fails.
   it.fails("opens /dashboard/jobs for a Student who is also a Mentor", () => {
     expect(visit("/dashboard/jobs", [ROLES.STUDENT, ROLES.MENTOR])).toBeNull();
+  });
+});
+
+describe("proxy: an encoded separator in a page address (dashboard #712)", () => {
+  const signedIn = {
+    accessToken: makeToken({ expiry: FUTURE, roles: [] }),
+    refreshToken: "r",
+  };
+
+  it.each([
+    "/dashboard/campus/12%2F%3F",
+    "/dashboard/campus/12%2f",
+    "/dashboard/learning-circle/7%23x/meeting/3",
+    "/dashboard/events/1%5Cx",
+    "/profile/a%3Fb",
+    "/dashboard/campus/12%2F%3F.x",
+    "/profile/a.b%2F",
+  ])("refuses %s, signed in or not", async (pathname) => {
+    for (const cookies of [signedIn, {}]) {
+      const res = proxy(requestFor(pathname, cookies));
+      expect(res.status).toBe(400);
+      expect(res.headers.get("location")).toBeNull();
+      expect(await res.text()).toBe("This address isn't valid.");
+    }
+  });
+
+  it("leaves other encoded characters to the usual rules", () => {
+    expect(proxy(requestFor("/profile/a%40mulearn", {})).status).toBe(200);
+    const res = proxy(requestFor("/dashboard/campus/a%20b", {}));
+    expect(res.headers.get("location")).toContain("/login");
+  });
+
+  it("still lets a dotted path through untouched otherwise", () => {
+    const res = proxy(requestFor("/dashboard/x.y", {}));
+    expect(res.status).toBe(200);
+    expect(res.headers.get("location")).toBeNull();
+  });
+
+  it("runs on every path under /dashboard and /profile, dotted ones too, but not on static files", () => {
+    for (const url of [
+      "/dashboard/campus/12%2F%3F.x",
+      "/profile/a.b",
+      "/dashboard",
+      "/login",
+    ]) {
+      expect(unstable_doesMiddlewareMatch({ config, url })).toBe(true);
+    }
+    for (const url of [
+      "/images/logo.png",
+      "/_next/static/x.js",
+      "/favicon.ico",
+    ]) {
+      expect(unstable_doesMiddlewareMatch({ config, url })).toBe(false);
+    }
   });
 });
