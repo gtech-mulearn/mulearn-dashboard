@@ -106,6 +106,18 @@ The API layer is centralized and opinionated. Treat deviations as bugs.
   `export const fooPaths = definePaths({ ... } as const)`, with the literal passed
   straight in. It freezes the object, and `scripts/check-public-calls.ts` follows no
   other path object. Flag a plain path object, `Object.freeze`, or a write to one.
+- **CRITICAL — Every value that goes into a path goes through `seg()`** from
+  `@/api/paths`: `` (id: string) => `/api/v1/x/${seg(id)}/` ``. It encodes the value,
+  so one holding `/`, `?` or `#` stays in its segment and can't reach another
+  endpoint. Flag a path object's function that interpolates a value without it, and a
+  new inline path with a raw value (#714 converts the existing ones). A constant
+  prefix (`${somePaths.base}`) and a whole query string from a builder aren't values.
+- **Read a route param with `routeParam()`** from `@/lib/route-param`, once, where the
+  page or component takes it (`params`, `useParams()`). Next hands it over encoded, so
+  passing it on as it is makes `seg()` encode it twice (`john@mulearn` is sent as
+  `john%2540mulearn` and names no one). Flag a route param passed on without it, and a
+  second `decodeURIComponent` of one. The value it gives is decoded: put it back into a
+  page link with `encodeURIComponent` (as the intern leaderboard does for a muid).
 - **CRITICAL — Use the gateways, never raw `fetch` to the backend.**
   - `apiClient` — authenticated calls (attaches Bearer token, refreshes on expiry,
     redirects to `/login` on hard auth failure).

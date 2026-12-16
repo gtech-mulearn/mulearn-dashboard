@@ -34,6 +34,7 @@ import {
   SourceBreakdown,
   useShortUrlAnalytics,
 } from "@/features/url-shortener";
+import { routeParam } from "@/lib/route-param";
 
 /* ─── Dynamic chart imports ───────────────────────────────────────────── */
 const BrowserBreakdown = dynamic(
@@ -243,7 +244,7 @@ function LoadingView() {
 
 /* ─── Main ────────────────────────────────────────────────────────────── */
 export const AnalyticsView = ({ params }: AnalyticsViewProps) => {
-  const { id } = use(params);
+  const id = routeParam(use(params).id);
   const {
     data: analytics,
     isLoading,

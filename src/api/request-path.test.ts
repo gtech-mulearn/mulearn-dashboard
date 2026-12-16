@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { itMakesOnlyGatewayPaths } from "@/test-utils/gateway-paths";
+import { itChecksPaths } from "@/test-utils/gateway-paths";
 import { endpoints } from "./endpoints";
 import { UNSAFE_PATH_MESSAGE } from "./errors";
 import { assertRequestPath, requestPathProblem } from "./request-path";
@@ -59,5 +59,5 @@ describe("requestPathProblem", () => {
 });
 
 describe("the path objects", () => {
-  itMakesOnlyGatewayPaths("endpoints", endpoints);
+  itChecksPaths("endpoints", endpoints);
 });

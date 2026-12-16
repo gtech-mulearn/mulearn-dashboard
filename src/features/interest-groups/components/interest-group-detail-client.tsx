@@ -32,13 +32,14 @@ import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { MarkdownRenderer } from "@/components/ui/markdown-renderer";
 import { IGIcon, useInterestGroupDetail } from "@/features/interest-groups";
+import { routeParam } from "@/lib/route-param";
 import { IgImpactProjects, IgSponsorChip } from "./ig-sponsor-and-projects";
 import { PersonCard } from "./person-card";
 
 export function InterestGroupDetailClient() {
   const router = useRouter();
   const params = useParams();
-  const id = Array.isArray(params?.id) ? params.id[0] : params?.id;
+  const id = routeParam(params?.id);
 
   const { data, isLoading, error } = useInterestGroupDetail(id || "");
   const group = data?.response?.interestGroup;

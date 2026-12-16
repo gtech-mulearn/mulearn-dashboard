@@ -1,4 +1,17 @@
 /**
+ * A value as it goes into a path: `encodeURIComponent` (dashboard #712). A value holding `?`, `#`,
+ * `&`, `=`, `%` or a space stays inside its own segment or query-string value instead of ending the
+ * path early. One holding `/` or `\` can't add segments either: the gateways refuse it encoded in a
+ * path (src/api/request-path.ts), and a query-string value sends it whole. Every function in a path
+ * object puts each value it is given through it; src/test-utils/gateway-paths.ts checks that for
+ * each path object. Read a route param with `routeParam()` (src/lib/route-param.ts) before it gets
+ * here: Next hands it over already encoded.
+ */
+export function seg(value: string | number): string {
+  return encodeURIComponent(String(value));
+}
+
+/**
  * Freezes a path object, and every object and array in it, before any other code can reach it.
  *
  * Wrap each path object in it: `export const fooPaths = definePaths({ ... } as const);`. A frozen

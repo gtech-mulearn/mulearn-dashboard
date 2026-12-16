@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { ManageProblemStatementDetailView } from "@/features/problem-statements";
 import { requireAuth } from "@/lib/auth/server";
+import { routeParam } from "@/lib/route-param";
 
 export const metadata: Metadata = {
   title: "Manage Problem Statement",
@@ -17,5 +18,5 @@ export default async function ManageProblemStatementDetailPage(
 ) {
   await requireAuth();
   const { id } = await props.params;
-  return <ManageProblemStatementDetailView statementId={id} />;
+  return <ManageProblemStatementDetailView statementId={routeParam(id)} />;
 }

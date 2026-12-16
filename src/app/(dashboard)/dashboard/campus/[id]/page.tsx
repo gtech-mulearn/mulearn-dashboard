@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { CampusView } from "@/features/campus";
+import { routeParam } from "@/lib/route-param";
 
 export const metadata: Metadata = {
   title: "Campus Details",
@@ -12,5 +13,5 @@ export default async function CampusPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
-  return <CampusView id={id} />;
+  return <CampusView id={routeParam(id)} />;
 }

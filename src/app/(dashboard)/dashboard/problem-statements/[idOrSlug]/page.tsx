@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { ProblemStatementDetailView } from "@/features/problem-statements";
+import { routeParam } from "@/lib/route-param";
 
 export const metadata: Metadata = {
   title: "Problem Statement",
@@ -14,5 +15,5 @@ export default async function ProblemStatementDetailPage(
   props: ProblemStatementDetailPageProps,
 ) {
   const { idOrSlug } = await props.params;
-  return <ProblemStatementDetailView idOrSlug={idOrSlug} />;
+  return <ProblemStatementDetailView idOrSlug={routeParam(idOrSlug)} />;
 }

@@ -24,9 +24,11 @@ export function assertRequestPath(endpoint: string): void {
  *   - it has no "#": fetch never sends what follows one, so the rest of the template would be lost;
  *   - up to the query string, no segment is empty before the last, is "." or "..", or holds "/" or
  *     "\" once decoded (`%2e%2e`, `%2F`), and there is no backslash and no control character.
- * So a value can't leave its path's written prefix. It can still add segments, and since the
- * gateways can't tell a template's own "?" from one inside a value, a value holding "?" ends the
- * path early; the path functions will encode their values for that (dashboard #712).
+ * So a value can't leave its path's written prefix. The gateways can't tell a template's own "?" or
+ * "/" from one inside a value, so the values themselves are encoded where they go in: every path
+ * object's function puts them through seg() (src/api/paths.ts, dashboard #712). A path written
+ * inline in a feature's API file doesn't yet (dashboard #714), so there a value holding "/" or "?"
+ * can still add segments or end the path early.
  */
 export function requestPathProblem(endpoint: string): string | null {
   if (!endpoint.startsWith("/") || endpoint.startsWith("//")) {

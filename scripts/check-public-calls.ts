@@ -27,12 +27,14 @@
  *     file, can't be followed;
  *   - `endpoints.*` and a feature's own path objects, following imports, default and namespace
  *     imports, and re-exports (own and named exports before `export *`, which never passes on a
- *     default), with the functions in them called the same way. Only an object literal passed
- *     straight to definePaths (src/api/paths.ts) is followed, an object nested in it too: that
- *     freezes it before any other code can reach it, so a write through any name throws and the
- *     literal is what a call reads. A plain object, one frozen any other way, one passed to
- *     definePaths through a name, a getter, or `__proto__` can't be followed. The last property with a key
- *     counts; it can't be followed when a spread or a computed key comes after it;
+ *     default), with the functions in them called the same way; a call to seg() (src/api/paths.ts)
+ *     gives its value's paths with each written part encoded, a placeholder staying one. Only an
+ *     object literal passed straight to definePaths (src/api/paths.ts) is followed, an object
+ *     nested in it too: that freezes it before any other code can reach it, so a write through
+ *     any name throws and the literal is what a call reads. A plain object, one frozen any other
+ *     way, one passed to definePaths through a name, a getter, or `__proto__` can't be followed.
+ *     The last property with a key counts; it can't be followed when a spread or a computed key
+ *     comes after it;
  *   - a conditional on the same condition as the client's takes the client's public branch. The
  *     same condition is the same text, with no call or assignment in it, and each name in it the
  *     same declaration, one that can't change: a const, an enum, a namespace import, an import of
@@ -53,8 +55,9 @@
  * What a caller passes for a placeholder isn't checked (`show(window.location.pathname)` lists
  * `{id}`). The gateways refuse at run time a path with a `.` or `..` segment, an empty segment, an
  * encoded slash, a backslash or a `#` (src/api/request-path.ts), so a value can't leave its path's
- * written prefix. It can still add segments, or end the path early with a `?`, until the path
- * functions encode their values (dashboard #712).
+ * written prefix, and the path objects' functions encode their values with seg() (dashboard #712).
+ * A value written inline into a path can still add segments, or end it early with a `?`, until
+ * those are encoded too (dashboard #714).
  *
  * A client is reached only by its name. Reported: a client's file imported as a namespace and used
  * other than as `ns.client` or `ns["client"]`, exported again (`export * from`), or imported at run
@@ -115,6 +118,8 @@ const CLIENTS = new Map([
 ]);
 /** The function that freezes a path object and every object in it (frozenLiteral). */
 const PATHS_HELPER = { file: "src/api/paths.ts", name: "definePaths" };
+/** The function that encodes a value as it goes into a path (encodedWritten). */
+const SEG_HELPER = { file: "src/api/paths.ts", name: "seg" };
 /** The clients that send the session, each with the file that makes it. */
 const SESSION_CLIENTS = new Map([
   ["apiClient", "src/api/client.ts"],
@@ -940,11 +945,12 @@ function follow(
   return current;
 }
 
-/** Whether `callee`, in `module`, is definePaths from src/api/paths.ts, never reassigned there. */
-function isPathsHelper(
+/** Whether `callee` names `helper`, a function declared in src/api/paths.ts and never assigned. */
+function isHelper(
   ctx: Context,
   module: Module,
   callee: ts.Expression,
+  helper: { file: string; name: string },
   depth: number,
 ): boolean {
   const e = unwrap(callee);
@@ -953,11 +959,22 @@ function isPathsHelper(
   if (binding?.kind !== "value") return false;
   const node = binding.node as ts.Node;
   return (
-    binding.module.file === PATHS_HELPER.file &&
+    binding.module.file === helper.file &&
     ts.isFunctionDeclaration(node) &&
-    node.name?.text === PATHS_HELPER.name &&
-    !assignedIn(binding.module.source, PATHS_HELPER.name)
+    node.name?.text === helper.name &&
+    !assignedIn(binding.module.source, helper.name)
   );
+}
+
+/**
+ * A value's path as seg() sends it: each written part encoded, each placeholder kept, since a
+ * placeholder stands for one value and seg() keeps a value in its one segment.
+ */
+function encodedWritten(path: string): string {
+  return path
+    .split(/(\{[^}]*\})/)
+    .map((part, i) => (i % 2 === 1 ? part : encodeURIComponent(part)))
+    .join("");
 }
 
 /**
@@ -992,7 +1009,7 @@ function frozenLiteral(
         ts.isCallExpression(parent) &&
         parent.arguments.length === 1 &&
         parent.arguments[0] === node &&
-        isPathsHelper(ctx, module, parent.expression, depth)
+        isHelper(ctx, module, parent.expression, PATHS_HELPER, depth)
       );
     }
   }
@@ -1081,7 +1098,7 @@ function resolveNode(
     ts.isCallExpression(e) &&
     e.arguments.length === 1 &&
     !ts.isSpreadElement(e.arguments[0]) &&
-    isPathsHelper(ctx, scope.module, e.expression, depth + 1)
+    isHelper(ctx, scope.module, e.expression, PATHS_HELPER, depth + 1)
   ) {
     return resolveNode(ctx, scope, e.arguments[0], depth + 1);
   }
@@ -1253,6 +1270,21 @@ function evaluate(
     ]);
   }
   if (ts.isCallExpression(e)) {
+    // seg(value) gives the value's paths, encoded as it sends them; a part it can't work out
+    // stays {*}.
+    const [only] = e.arguments;
+    if (
+      e.arguments.length === 1 &&
+      only &&
+      !ts.isSpreadElement(only) &&
+      isHelper(ctx, scope.module, e.expression, SEG_HELPER, depth + 1)
+    ) {
+      return few(
+        orUnknown(() => evaluate(ctx, scope, only, depth + 1)).map(
+          encodedWritten,
+        ),
+      );
+    }
     const callee = follow(
       ctx,
       resolveNode(ctx, scope, e.expression, depth + 1),

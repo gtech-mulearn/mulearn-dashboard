@@ -39,6 +39,7 @@ import {
   useInterestGroupDetail,
 } from "@/features/interest-groups";
 import { useOfficeHoursList } from "@/features/weekly-twitches";
+import { routeParam } from "@/lib/route-param";
 import type { InterestGroup } from "../schemas";
 import { InterestGroupFormDialog } from "./ig-form-dialog";
 
@@ -51,7 +52,7 @@ const OFFICE_HOURS_STATUS_COLORS: Record<string, string> = {
 export function IGDetail() {
   const router = useRouter();
   const params = useParams();
-  const id = Array.isArray(params?.id) ? params.id[0] : params?.id;
+  const id = routeParam(params?.id);
   const [isEditOpen, setIsEditOpen] = useState(false);
 
   const { data, isLoading, error } = useInterestGroupDetail(id || "");

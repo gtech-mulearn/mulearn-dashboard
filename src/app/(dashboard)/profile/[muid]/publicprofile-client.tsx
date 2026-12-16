@@ -38,16 +38,14 @@ interface PublicProfilePageClientProps {
 }
 
 export function PublicProfilePageClient({
-  muid: muidParam,
+  muid: slugOrMuid,
 }: PublicProfilePageClientProps) {
-  const decodedMuid = decodeURIComponent(muidParam);
-
   // Companies use slugs (e.g. techcorp-india), users use MUIDs (e.g. john@mulearn)
   // MUIDs always contain an '@'. Slugs never do.
-  const isCompanySlug = !decodedMuid.includes("@");
+  const isCompanySlug = !slugOrMuid.includes("@");
 
-  const companySlug = isCompanySlug ? decodedMuid.toLowerCase() : "";
-  const muid = isCompanySlug ? "" : decodedMuid;
+  const companySlug = isCompanySlug ? slugOrMuid.toLowerCase() : "";
+  const muid = isCompanySlug ? "" : slugOrMuid;
 
   const [activeTab, setActiveTab] = useState<ProfileTab>("basic-details");
 
@@ -85,7 +83,7 @@ export function PublicProfilePageClient({
 
   // 1. Render company view immediately if company data loaded successfully
   if (companyQuery.data) {
-    return <CompanyPublicView slug={companySlug || decodedMuid} />;
+    return <CompanyPublicView slug={companySlug || slugOrMuid} />;
   }
 
   // 2. Wait if company query is still loading
