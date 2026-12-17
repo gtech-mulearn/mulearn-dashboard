@@ -2,7 +2,7 @@
 
 import { Button } from "@/components/ui/button";
 import { MultiSelect } from "@/components/ui/multi-select";
-import { useInterestGroupsList } from "@/features/home/hooks";
+import { useInterestGroupsList } from "@/features/home";
 import type { MentorApplication } from "@/features/mentor/onboarding/schemas";
 import { getApiResponseError } from "@/hooks/use-get-error";
 
