@@ -3,13 +3,14 @@
 import { Button } from "@/components/ui/button";
 import { MultiSelect } from "@/components/ui/multi-select";
 import { useInterestGroupsList } from "@/features/home/hooks";
+import type { MentorApplication } from "@/features/mentor/onboarding/schemas";
 import { getApiResponseError } from "@/hooks/use-get-error";
 
 interface PreferredIgSelectProps {
   value: string[];
   onChange: (value: string[]) => void;
   /** Saved IGs with their status, including ones not in the active list. */
-  savedIgs?: ReadonlyArray<{ id: string; status: string }>;
+  savedIgs?: Readonly<MentorApplication["preferred_igs"]>;
   disabled?: boolean;
   dropUp?: boolean;
 }
@@ -57,16 +58,26 @@ export function PreferredIgSelect({
     return status && status !== "active" ? "Inactive IG" : "Unavailable IG";
   };
 
+  // Until the list loads, every saved IG would look unavailable.
+  const missingIds = data
+    ? value.filter((id) => !data.some((ig) => ig.id === id))
+    : [];
+
   return (
-    <MultiSelect
-      options={(data ?? []).map((ig) => ({ value: ig.id, label: ig.name }))}
-      value={value}
-      onChange={onChange}
-      placeholder="Select IGs you want to mentor in..."
-      disabled={disabled}
-      dropUp={dropUp}
-      // Until the list loads, every saved IG would look unavailable.
-      unknownLabel={data ? missingLabel : undefined}
-    />
+    // MultiSelect's chip remove buttons ignore `disabled`. The fieldset disables
+    // them; the onChange guard stops icon clicks that bubble past the button.
+    <fieldset disabled={disabled} className="min-w-0">
+      <MultiSelect
+        options={[
+          ...(data ?? []).map((ig) => ({ value: ig.id, label: ig.name })),
+          ...missingIds.map((id) => ({ value: id, label: missingLabel(id) })),
+        ]}
+        value={value}
+        onChange={disabled ? () => {} : onChange}
+        placeholder="Select IGs you want to mentor in..."
+        disabled={disabled}
+        dropUp={dropUp}
+      />
+    </fieldset>
   );
 }

@@ -16,7 +16,6 @@ import Image from "next/image";
 import { useEffect, useRef, useState } from "react";
 import { type Resolver, useForm } from "react-hook-form";
 import { toast } from "sonner";
-import { z } from "zod";
 import { Button } from "@/components/ui/button";
 import { Combobox } from "@/components/ui/combobox";
 import {
@@ -47,9 +46,9 @@ import {
 import { TagInput } from "@/components/ui/tag-input";
 import { Textarea } from "@/components/ui/textarea";
 import { PreferredIgSelect } from "@/features/mentor/components/preferred-ig-select";
+import { MAX_PREFERRED_IGS } from "@/features/mentor/lib/field-limits";
 import {
   MENTOR_HOURS_OPTIONS,
-  MentorHoursSchema,
   toMentorHours,
 } from "@/features/mentor/lib/hours";
 import {
@@ -58,7 +57,10 @@ import {
   useRequestPreferredIgChange,
   useUpdateMentorProfile,
 } from "@/features/mentor/onboarding/hooks/use-onboarding";
-import { mentorTierLabel } from "@/features/mentor/onboarding/lib/mentor-status";
+import {
+  hasPendingForTier,
+  mentorTierLabel,
+} from "@/features/mentor/onboarding/lib/mentor-status";
 import type { MentorApplication } from "@/features/mentor/onboarding/schemas";
 import { useCompanies } from "@/features/onboarding";
 import { useUpdateProfile, useUpdateProfileImage } from "@/features/profile";
@@ -67,59 +69,14 @@ import {
   MAX_IMAGE_UPLOAD_LABEL,
   validateImageFile,
 } from "@/lib/constants/upload";
+import {
+  getMentorEditSchema,
+  type MentorEditValues,
+} from "../lib/mentor-edit-schema";
 import { splitProfileEdit } from "../lib/split-profile-edit";
-
-/** Backend cap on a mentor's Interest Groups (dash_mentor_helper.MAX_PREFERRED_IGS). */
-const MAX_PREFERRED_IGS = 5;
 
 /** Select sentinel for "no availability set" (Radix items can't use ""). */
 const HOURS_UNSET = "__unset__";
-
-const baseMentorEditSchema = z.object({
-  full_name: z.string().trim().min(1, "Name is required"),
-  about: z.string().trim().optional(),
-  // Edit form: expertise is optional and must NOT hard-block saving other
-  // fields. The form initializes this to an array (never undefined), so a
-  // `.min(3)` here silently invalidated the whole form for any mentor onboarded
-  // with fewer than 3 skills — making "Save" do nothing. The onboarding form
-  // keeps its own min(3) quality bar for new applicants.
-  expertise: z.array(z.string()).optional(),
-  // §2.5: an approved mentor must always mentor at least one Interest Group;
-  // the backend caps a mentor at MAX_PREFERRED_IGS = 5.
-  preferred_ig_ids: z
-    .array(z.string())
-    .min(1, "You must mentor at least one Interest Group")
-    .max(
-      MAX_PREFERRED_IGS,
-      `You can mentor up to ${MAX_PREFERRED_IGS} Interest Groups`,
-    ),
-  hours: MentorHoursSchema.optional(),
-  org: z.string().optional(),
-  org_reason: z.string().trim().optional(),
-  linkedin: z
-    .string()
-    .trim()
-    .regex(
-      /^https?:\/\/(www\.)?linkedin\.com\/.*$/,
-      "Enter a valid LinkedIn URL",
-    )
-    .optional()
-    .or(z.literal("")),
-  profile_pic: z.instanceof(File).optional(),
-});
-
-const getMentorEditSchema = (originalOrg: string | undefined | null) =>
-  baseMentorEditSchema.superRefine((data, ctx) => {
-    if (data.org && data.org !== (originalOrg ?? "") && !data.org_reason) {
-      ctx.addIssue({
-        code: z.ZodIssueCode.custom,
-        message: "Please provide a reason for changing your company.",
-        path: ["org_reason"],
-      });
-    }
-  });
-
-type MentorEditValues = z.infer<typeof baseMentorEditSchema>;
 
 interface MentorEditProfileModalProps {
   open: boolean;
@@ -152,10 +109,19 @@ export function MentorEditProfileModal({
     mentorProfile.status === "APPROVED"
       ? mentorProfile.id
       : applicationStatus?.approvedApplications[0]?.id;
-  const igChangePending =
-    !!applicationStatus?.pendingApplication &&
-    applicationStatus.pendingApplication.mentor_tier ===
-      (mentorProfile.mentor_tier ?? null);
+  const igChangePending = hasPendingForTier(
+    applicationStatus?.applications ?? [],
+    mentorProfile.mentor_tier,
+  );
+
+  // What is saved now: the form checks and sends only what differs from this.
+  const savedValues = {
+    about: mentorProfile.about,
+    expertise: mentorProfile.expertise,
+    linkedin: mentorProfile.linkedin ?? mentorProfile.linkedin_url,
+    hours: mentorProfile.hours,
+    preferred_ig_ids: mentorProfile.preferred_ig_ids,
+  };
 
   const isPending =
     updateProfileMutation.isPending ||
@@ -169,7 +135,7 @@ export function MentorEditProfileModal({
 
   const form = useForm<MentorEditValues>({
     resolver: zodResolver(
-      getMentorEditSchema(mentorProfile.org),
+      getMentorEditSchema({ ...savedValues, org: mentorProfile.org }),
     ) as Resolver<MentorEditValues>,
     defaultValues: {
       full_name: userProfile.full_name ?? "",
@@ -258,13 +224,7 @@ export function MentorEditProfileModal({
           hours: values.hours,
           preferred_ig_ids: values.preferred_ig_ids,
         },
-        {
-          about: mentorProfile.about,
-          expertise: mentorProfile.expertise,
-          linkedin: mentorProfile.linkedin ?? mentorProfile.linkedin_url,
-          hours: mentorProfile.hours,
-          preferred_ig_ids: mentorProfile.preferred_ig_ids,
-        },
+        savedValues,
       );
 
       if (Object.keys(profilePatch).length > 0) {
@@ -452,6 +412,11 @@ export function MentorEditProfileModal({
                 <p className="text-[0.8rem] text-muted-foreground">
                   Enter comma-separated skills or topics you can mentor in.
                 </p>
+                {form.formState.errors.expertise?.message && (
+                  <p className="text-[0.8rem] font-medium text-destructive">
+                    {form.formState.errors.expertise.message}
+                  </p>
+                )}
               </div>
 
               {/* Preferred IGs — available to every tier. IG mentoring is an

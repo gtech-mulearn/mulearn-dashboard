@@ -131,6 +131,16 @@ export function aggregateMentorStatus(raw: unknown): MentorStatusData {
   };
 }
 
+/** The backend allows one pending request per tier, whichever is newest. */
+export function hasPendingForTier(
+  applications: readonly MentorApplicationSummary[],
+  tier: string | null | undefined,
+): boolean {
+  return applications.some(
+    (a) => a.status === "PENDING" && a.mentor_tier === (tier ?? null),
+  );
+}
+
 /**
  * The application a profile view should show: the most recently updated
  * APPROVED one, otherwise the most recently updated one. The profile's

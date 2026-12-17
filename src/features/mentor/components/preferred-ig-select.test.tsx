@@ -30,6 +30,43 @@ describe("PreferredIgSelect", () => {
     expect(onChange).toHaveBeenCalledWith(["a"]);
   });
 
+  it("does not let chips be removed while disabled", () => {
+    useInterestGroupsList.mockReturnValue(loaded);
+    const onChange = vi.fn();
+    render(
+      <PreferredIgSelect
+        value={["a", "old"]}
+        onChange={onChange}
+        savedIgs={[{ id: "old", status: "inactive" }]}
+        disabled
+      />,
+    );
+    const chips = screen.getAllByRole("button", { name: /^Remove / });
+    expect(chips).toHaveLength(2);
+    for (const chip of chips) {
+      expect(chip.matches(":disabled")).toBe(true);
+      // The icon: its clicks can bubble past a fieldset-disabled button.
+      fireEvent.click(chip.firstElementChild as Element);
+    }
+    expect(onChange).not.toHaveBeenCalled();
+  });
+
+  it("drops an inactive IG from the dropdown once it is removed", () => {
+    useInterestGroupsList.mockReturnValue(loaded);
+    const props = {
+      onChange: vi.fn(),
+      savedIgs: [{ id: "old", status: "inactive" }],
+    };
+    const { rerender } = render(
+      <PreferredIgSelect value={["a", "old"]} {...props} />,
+    );
+    fireEvent.click(screen.getByRole("combobox"));
+    expect(screen.getByRole("button", { name: "Inactive IG" })).toBeTruthy();
+    rerender(<PreferredIgSelect value={["a"]} {...props} />);
+    expect(screen.getByRole("button", { name: "Alpha" })).toBeTruthy();
+    expect(screen.queryByText("Inactive IG")).toBeNull();
+  });
+
   it("does not call an active IG inactive when the list is behind", () => {
     useInterestGroupsList.mockReturnValue(loaded);
     render(
