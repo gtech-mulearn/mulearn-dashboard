@@ -27,6 +27,10 @@ export const MentorApplicationSchema = z.object({
   mentor_tier: z.string().nullable().optional(),
   status: z.enum([...MENTOR_STATUSES, "GRANT_REVOKED"]).optional(),
   preferred_ig_ids: z.array(z.string()).optional().default([]),
+  // Name and status of each saved IG, active or not; deleted IGs are left out.
+  preferred_igs: z
+    .array(z.object({ id: z.string(), name: z.string(), status: z.string() }))
+    .optional(),
   org: z.string().nullable().optional(),
   company: z.string().nullable().optional(),
   // Every application (kept from the profile response) — maps a campus or

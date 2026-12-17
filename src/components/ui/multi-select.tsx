@@ -19,6 +19,8 @@ interface MultiSelectProps {
   disabled?: boolean;
   className?: string;
   dropUp?: boolean;
+  /** Chip label for selected values missing from `options`; hidden if unset. */
+  unknownLabel?: (value: string) => string;
 }
 
 export function MultiSelect({
@@ -29,6 +31,7 @@ export function MultiSelect({
   disabled = false,
   className,
   dropUp = false,
+  unknownLabel,
 }: MultiSelectProps) {
   const [open, setOpen] = React.useState(false);
   const [search, setSearch] = React.useState("");
@@ -68,6 +71,13 @@ export function MultiSelect({
   }, [open]);
 
   const selectedLabels = options.filter((o) => value.includes(o.value));
+  if (unknownLabel) {
+    for (const v of value) {
+      if (!options.some((o) => o.value === v)) {
+        selectedLabels.push({ value: v, label: unknownLabel(v) });
+      }
+    }
+  }
 
   return (
     <div ref={containerRef} className={cn("relative w-full", className)}>

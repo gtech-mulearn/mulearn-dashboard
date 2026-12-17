@@ -37,7 +37,6 @@ import {
   FormMessage,
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
-import { MultiSelect } from "@/components/ui/multi-select";
 import {
   Select,
   SelectContent,
@@ -47,7 +46,7 @@ import {
 } from "@/components/ui/select";
 import { TagInput } from "@/components/ui/tag-input";
 import { Textarea } from "@/components/ui/textarea";
-import { useInterestGroupsList } from "@/features/home/hooks";
+import { PreferredIgSelect } from "@/features/mentor/components/preferred-ig-select";
 import {
   MENTOR_HOURS_OPTIONS,
   MentorHoursSchema,
@@ -165,8 +164,6 @@ export function MentorEditProfileModal({
     changeCompanyMutation.isPending ||
     igChangeMutation.isPending;
 
-  const { data: igList = [] } = useInterestGroupsList();
-  const igOptions = igList.map((ig) => ({ value: ig.id, label: ig.name }));
   const { data: companies = [] } = useCompanies();
   const companyOptions = companies.map((c) => ({ id: c.id, title: c.title }));
 
@@ -463,8 +460,7 @@ export function MentorEditProfileModal({
                 <div className="text-sm font-medium leading-none peer-disabled:cursor-not-allowed peer-disabled:opacity-70">
                   Preferred Interest Groups
                 </div>
-                <MultiSelect
-                  options={igOptions}
+                <PreferredIgSelect
                   value={form.watch("preferred_ig_ids") ?? []}
                   onChange={(vals) =>
                     form.setValue("preferred_ig_ids", vals, {
@@ -472,7 +468,7 @@ export function MentorEditProfileModal({
                       shouldValidate: true,
                     })
                   }
-                  placeholder="Select IGs you want to mentor in..."
+                  savedIgs={mentorProfile.preferred_igs}
                   disabled={igChangePending || !igApplicationId}
                 />
                 <p className="text-[0.8rem] text-muted-foreground">
