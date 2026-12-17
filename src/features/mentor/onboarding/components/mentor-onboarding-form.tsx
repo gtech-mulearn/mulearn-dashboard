@@ -21,7 +21,6 @@ import {
   FormMessage,
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
-import { MultiSelect } from "@/components/ui/multi-select";
 import {
   Select,
   SelectContent,
@@ -32,8 +31,8 @@ import {
 import { TagInput } from "@/components/ui/tag-input";
 import { Textarea } from "@/components/ui/textarea";
 import { useUserInfo } from "@/features/auth";
-import { useInterestGroupsList } from "@/features/home/hooks";
 import { useCompanies } from "@/features/onboarding";
+import { PreferredIgSelect } from "../../components/preferred-ig-select";
 import { MENTOR_HOURS_OPTIONS, toMentorHours } from "../../lib/hours";
 import {
   useSubmitMentorApplication,
@@ -69,7 +68,6 @@ export function MentorOnboardingForm({
   isPendingEdit = false,
   prefillData,
 }: MentorOnboardingFormProps) {
-  const { data: igList = [] } = useInterestGroupsList();
   const { data: companies = [] } = useCompanies();
   // Already loaded: the dashboard's onboarding guard waits for user info.
   const { data: userInfo } = useUserInfo();
@@ -129,7 +127,6 @@ export function MentorOnboardingForm({
     defaultValues,
   });
 
-  const igOptions = igList.map((ig) => ({ value: ig.id, label: ig.name }));
   const companyOptions = companies.map((c) => ({
     id: c.id,
     title: c.title,
@@ -403,11 +400,10 @@ export function MentorOnboardingForm({
                 <FormItem>
                   <FormLabel>Preferred Interest Groups</FormLabel>
                   <FormControl>
-                    <MultiSelect
-                      options={igOptions}
+                    <PreferredIgSelect
                       value={field.value}
                       onChange={field.onChange}
-                      placeholder="Select IGs you want to mentor in..."
+                      savedIgs={existing?.preferred_igs}
                       dropUp
                     />
                   </FormControl>

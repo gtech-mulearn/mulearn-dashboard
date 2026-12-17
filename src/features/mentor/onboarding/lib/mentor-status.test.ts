@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   aggregateMentorStatus,
+  hasPendingForTier,
   mentorTierLabel,
   pickPrimaryApplication,
 } from "./mentor-status";
@@ -65,6 +66,24 @@ describe("aggregateMentorStatus", () => {
   it("returns an empty application list when there is nothing to read", () => {
     expect(aggregateMentorStatus([]).applications).toEqual([]);
     expect(aggregateMentorStatus(null).applications).toEqual([]);
+  });
+});
+
+describe("hasPendingForTier", () => {
+  it("finds a pending request that is not the newest one", () => {
+    const { applications } = aggregateMentorStatus([
+      pendingChangeRequest,
+      { ...approvedIg, id: "ig-change", status: "PENDING" },
+      approvedIg,
+    ]);
+    expect(hasPendingForTier(applications, "IG_MENTOR")).toBe(true);
+    expect(hasPendingForTier(applications, "COMPANY_MENTOR")).toBe(true);
+    expect(hasPendingForTier(applications, "CAMPUS_MENTOR")).toBe(false);
+  });
+
+  it("ignores approved applications", () => {
+    const { applications } = aggregateMentorStatus([approvedIg]);
+    expect(hasPendingForTier(applications, "IG_MENTOR")).toBe(false);
   });
 });
 
