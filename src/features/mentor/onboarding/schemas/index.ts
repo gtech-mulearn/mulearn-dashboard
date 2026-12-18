@@ -1,5 +1,13 @@
 import { z } from "zod";
 import { ApiResponseSchema } from "@/lib/schemas/api-response";
+import {
+  isMentorLinkedin,
+  LINKEDIN_ERROR,
+  MAX_ABOUT_LENGTH,
+  MAX_EXPERTISE_LENGTH,
+  MAX_PREFERRED_IGS,
+  MAX_REASON_LENGTH,
+} from "../../lib/field-limits";
 import { MentorHoursSchema } from "../../lib/hours";
 import {
   aggregateMentorStatus,
@@ -26,7 +34,15 @@ export const MentorApplicationSchema = z.object({
   hours: z.string().nullable().optional(),
   mentor_tier: z.string().nullable().optional(),
   status: z.enum([...MENTOR_STATUSES, "GRANT_REVOKED"]).optional(),
-  preferred_ig_ids: z.array(z.string()).optional().default([]),
+  // Null when an admin assigned the mentor without Interest Groups.
+  preferred_ig_ids: z
+    .array(z.string())
+    .nullish()
+    .transform((ids) => ids ?? []),
+  // Status of each saved IG, active or not; deleted IGs are left out.
+  preferred_igs: z
+    .array(z.object({ id: z.string(), status: z.string() }))
+    .optional(),
   org: z.string().nullable().optional(),
   company: z.string().nullable().optional(),
   // Every application (kept from the profile response) — maps a campus or
@@ -109,32 +125,43 @@ export const OnboardingFormSchema = z.object({
   // `org` is the UUID sent to the API as `"org": "<uuid>"`. Optional because
   // pending-review (custom) organisations don't have a UUID yet.
   org: z.string().optional(),
-  about: z.string().trim().min(50, "About must be at least 50 characters"),
+  about: z
+    .string()
+    .trim()
+    .min(50, "About must be at least 50 characters")
+    .max(
+      MAX_ABOUT_LENGTH,
+      `About can be at most ${MAX_ABOUT_LENGTH} characters`,
+    ),
   expertise: z
     .array(z.string())
-    .min(3, "Please add at least three areas of expertise"),
+    .min(3, "Please add at least three areas of expertise")
+    .refine((tags) => tags.join(", ").length <= MAX_EXPERTISE_LENGTH, {
+      message: `Expertise can be at most ${MAX_EXPERTISE_LENGTH} characters in total`,
+    }),
   linkedin_url: z
     .string()
+    .trim()
     .optional()
-    .refine(
-      (val) =>
-        !val ||
-        val === "" ||
-        /^https:\/\/(www\.)?linkedin\.com\/(in|pub|company)\/[a-zA-Z0-9_-]+\/?/.test(
-          val,
-        ),
-      {
-        message:
-          "Enter a valid LinkedIn URL (e.g. https://www.linkedin.com/in/username)",
-      },
+    .refine((val) => !val || isMentorLinkedin(val), {
+      message: LINKEDIN_ERROR,
+    }),
+  reason: z
+    .string()
+    .trim()
+    .min(30, "Reason must be at least 30 characters")
+    .max(
+      MAX_REASON_LENGTH,
+      `Reason can be at most ${MAX_REASON_LENGTH} characters`,
     ),
-  reason: z.string().trim().min(30, "Reason must be at least 30 characters"),
   hours: MentorHoursSchema.optional(),
   preferred_ig_ids: z
     .array(z.string())
     .min(1, "Select at least one Interest Group")
-    // Backend cap (dash_mentor_helper.MAX_PREFERRED_IGS).
-    .max(5, "You can select at most 5 Interest Groups"),
+    .max(
+      MAX_PREFERRED_IGS,
+      `You can select at most ${MAX_PREFERRED_IGS} Interest Groups`,
+    ),
 });
 export type OnboardingFormValues = z.infer<typeof OnboardingFormSchema>;
 
