@@ -58,19 +58,18 @@ const COLUMN_ORDER = [
   { column: "approval_status", Label: "Status", isSortable: false },
 ];
 
-function getSubmitterLabel(
+export function getSubmitterLabel(
   task: TaskVerificationItem,
   activeSource?: TaskVerificationSource,
 ): string {
   const rawSource = (task.source ?? task.submission_source)?.toLowerCase();
-  if (rawSource && rawSource in TASK_VERIFICATION_SOURCE_LABELS) {
+  if (rawSource && Object.hasOwn(TASK_VERIFICATION_SOURCE_LABELS, rawSource)) {
     return TASK_VERIFICATION_SOURCE_LABELS[rawSource as TaskVerificationSource];
   }
   if (activeSource) {
     return TASK_VERIFICATION_SOURCE_LABELS[activeSource];
   }
   if (task.company_name?.trim()) return "Company";
-  if (task.ig?.name) return "IG Task";
   return "Mentor";
 }
 
