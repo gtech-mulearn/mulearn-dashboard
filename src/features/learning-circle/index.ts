@@ -46,6 +46,8 @@ export {
   CreateCircleModal,
   DeleteCircleButton,
   EditMeetingModal,
+  IgCircleList,
+  IgLearningCircles,
   InviteLinkView,
   InviteMemberForm,
   JoinMeetingModal,
