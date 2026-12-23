@@ -1,7 +1,12 @@
 "use client";
 
-import { CheckCircle, MessageSquareWarning, XCircle } from "lucide-react";
-import { useState } from "react";
+import {
+  CheckCircle,
+  History,
+  MessageSquareWarning,
+  XCircle,
+} from "lucide-react";
+import { useEffect, useState } from "react";
 import { Blank } from "@/components/dashboard/table/Blank";
 import Pagination from "@/components/dashboard/table/pagination";
 import Table, { type Data } from "@/components/dashboard/table/Table";
@@ -16,11 +21,15 @@ import {
   TooltipTrigger,
 } from "@/components/ui/tooltip";
 import { usePendingTasks } from "../../hooks";
-import type {
-  TaskApprovalStatus,
-  TaskReviewAction,
-  TaskVerificationItem,
-} from "../../schemas";
+import type { IgCluster } from "../../schemas/ig-tasks.schema";
+import {
+  TASK_VERIFICATION_SOURCE_LABELS,
+  type TaskApprovalStatus,
+  type TaskReviewAction,
+  type TaskVerificationItem,
+  type TaskVerificationSource,
+} from "../../schemas/task-verification.schema";
+import { TaskHistoryDrawer } from "../task-history-drawer";
 import { TaskReviewDialog } from "./task-review-dialog";
 
 const STATUS_COLORS: Record<TaskApprovalStatus, string> = {
@@ -37,24 +46,48 @@ const STATUS_LABELS: Record<TaskApprovalStatus, string> = {
   changes_requested: "Changes requested",
 };
 
+// Sortable keys strictly match GET /api/v1/dashboard/task/pending/ backend support.
 const COLUMN_ORDER = [
   { column: "title", Label: "Title", isSortable: true },
-  { column: "hashtag", Label: "Hashtag", isSortable: true },
-  { column: "karma", Label: "Karma", isSortable: true },
-  { column: "requested_by_name", Label: "Submitter", isSortable: true },
-  { column: "submitter_role", Label: "Role", isSortable: true },
+  { column: "hashtag", Label: "Hashtag", isSortable: false },
+  { column: "ig_name", Label: "IG / Cluster", isSortable: false },
+  { column: "karma", Label: "Karma", isSortable: false },
+  { column: "requested_by_name", Label: "Submitter", isSortable: false },
+  { column: "submitter_role", Label: "Source", isSortable: false },
+  { column: "requestedAt", Label: "Submitted", isSortable: true },
   { column: "approval_status", Label: "Status", isSortable: false },
 ];
 
-const isCompanyTask = (task: TaskVerificationItem) =>
-  Boolean(task.company_name?.trim());
+function getSubmitterLabel(
+  task: TaskVerificationItem,
+  activeSource?: TaskVerificationSource,
+): string {
+  const rawSource = (task.source ?? task.submission_source)?.toLowerCase();
+  if (rawSource && rawSource in TASK_VERIFICATION_SOURCE_LABELS) {
+    return TASK_VERIFICATION_SOURCE_LABELS[rawSource as TaskVerificationSource];
+  }
+  if (activeSource) {
+    return TASK_VERIFICATION_SOURCE_LABELS[activeSource];
+  }
+  if (task.company_name?.trim()) return "Company";
+  if (task.ig?.name) return "IG Task";
+  return "Mentor";
+}
+
+function formatDateCell(value?: string | null): string {
+  if (!value) return "—";
+  const parsed = new Date(value);
+  return Number.isNaN(parsed.getTime()) ? "—" : parsed.toLocaleDateString();
+}
 
 export function TaskVerificationTable({
   status,
   source,
+  cluster,
 }: {
   status: TaskApprovalStatus;
-  source?: "mentor" | "company";
+  source?: TaskVerificationSource;
+  cluster?: IgCluster;
 }) {
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
@@ -64,9 +97,20 @@ export function TaskVerificationTable({
     task: TaskVerificationItem;
     action: TaskReviewAction;
   } | null>(null);
+  const [historyTask, setHistoryTask] = useState<TaskVerificationItem | null>(
+    null,
+  );
+
+  // Reset pagination when outer filters change.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: reset page on filter change
+  useEffect(() => {
+    setPage(1);
+  }, [status, source, cluster]);
 
   const { data, isLoading } = usePendingTasks({
     approval_status: status,
+    source,
+    cluster,
     pageIndex: page,
     perPage,
     search: search.trim() || undefined,
@@ -88,21 +132,17 @@ export function TaskVerificationTable({
     }
   };
 
-  const filteredTasks = tasks.filter((task) => {
-    if (!source) return true;
-    const isCompany = isCompanyTask(task);
-    return source === "company" ? isCompany : !isCompany;
-  });
-
-  const tableRows: Data[] = filteredTasks.map((t) => {
+  const tableRows: Data[] = tasks.map((t) => {
     const companyName = t.company_name?.trim();
     const dataRow: Data = {
       id: t.id,
       title: t.title,
       hashtag: t.hashtag,
+      ig_name: t.ig?.name || "—",
       karma: t.karma,
       requested_by_name: t.requested_by?.full_name || companyName || "—",
-      submitter_role: isCompanyTask(t) ? "Company" : "Mentor",
+      submitter_role: getSubmitterLabel(t, source),
+      requestedAt: formatDateCell(t.requested_at ?? t.created_at),
       approval_status: t.approval_status,
     };
     return dataRow;
@@ -112,20 +152,28 @@ export function TaskVerificationTable({
     const headers = [
       "Title",
       "Hashtag",
+      "IG",
+      "Cluster",
       "Karma",
       "Submitter",
-      "Role",
+      "Source",
+      "Submitted",
       "Status",
+      "Feedback",
     ];
-    const csvRows = filteredTasks.map((t) => {
+    const csvRows = tasks.map((t) => {
       const companyName = t.company_name?.trim();
       return [
         t.title,
         t.hashtag,
+        t.ig?.name || "—",
+        t.ig?.category || "—",
         t.karma,
         t.requested_by?.full_name || companyName || "—",
-        isCompanyTask(t) ? "Company" : "Mentor",
+        getSubmitterLabel(t, source),
+        formatDateCell(t.requested_at ?? t.created_at),
         t.approval_status,
+        t.rejection_reason || "",
       ];
     });
     const csv = [headers, ...csvRows]
@@ -158,7 +206,7 @@ export function TaskVerificationTable({
           onCsvDownload={downloadCSV}
           perPage={perPage}
           perPageOptions={[10, 25, 50, 100]}
-          searchPlaceholder="Search by Name, Title or Hashtag..."
+          searchPlaceholder="Search by Name, Title, Hashtag or IG..."
           searchSize="sm"
           searchPosition="right"
           searchInputClassName="pl-8 bg-background border-border text-foreground focus-visible:ring-ring"
@@ -172,7 +220,7 @@ export function TaskVerificationTable({
           columnOrder={COLUMN_ORDER}
           id={["id"]}
           customActionRender={(row) => {
-            const item = filteredTasks.find((t) => t.id === String(row.id));
+            const item = tasks.find((t) => t.id === String(row.id));
             if (!item) return null;
             const isPending = item.approval_status === "pending";
             return (
@@ -241,20 +289,80 @@ export function TaskVerificationTable({
                     Reject Task
                   </TooltipContent>
                 </Tooltip>
+
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <Button
+                      variant="ghost"
+                      size="icon"
+                      className="h-8 w-8 text-muted-foreground hover:text-foreground"
+                      onClick={() => setHistoryTask(item)}
+                      aria-label="View audit history"
+                    >
+                      <History className="h-4 w-4" />
+                    </Button>
+                  </TooltipTrigger>
+                  <TooltipContent className="bg-card text-foreground border border-border">
+                    Audit History
+                  </TooltipContent>
+                </Tooltip>
               </div>
             );
           }}
           customCellRender={(column, row) => {
-            const item = filteredTasks.find((t) => t.id === String(row.id));
+            const item = tasks.find((t) => t.id === String(row.id));
             if (!item) return null;
+            if (column === "ig_name") {
+              if (!item.ig?.name) {
+                return <span className="text-muted-foreground">—</span>;
+              }
+              return (
+                <div className="flex flex-col gap-0.5">
+                  <span className="text-sm font-medium text-foreground">
+                    {item.ig.name}
+                  </span>
+                  <div className="flex items-center gap-1">
+                    {item.ig.code && (
+                      <span className="text-[11px] font-mono text-muted-foreground">
+                        {item.ig.code}
+                      </span>
+                    )}
+                    {item.ig.category && (
+                      <Badge
+                        variant="secondary"
+                        className="px-1.5 py-0 text-[10px] capitalize"
+                      >
+                        {item.ig.category}
+                      </Badge>
+                    )}
+                  </div>
+                </div>
+              );
+            }
             if (column === "approval_status") {
               return (
-                <Badge
-                  variant="outline"
-                  className={`px-2 py-0.5 font-medium border ${STATUS_COLORS[item.approval_status]}`}
-                >
-                  {STATUS_LABELS[item.approval_status]}
-                </Badge>
+                <div className="flex flex-col gap-1">
+                  <Badge
+                    variant="outline"
+                    className={`w-fit px-2 py-0.5 font-medium border ${STATUS_COLORS[item.approval_status]}`}
+                  >
+                    {STATUS_LABELS[item.approval_status]}
+                  </Badge>
+                  {item.rejection_reason && (
+                    <Tooltip>
+                      <TooltipTrigger asChild>
+                        <p className="max-w-[160px] cursor-help truncate text-xs text-muted-foreground">
+                          {item.rejection_reason}
+                        </p>
+                      </TooltipTrigger>
+                      <TooltipContent className="max-w-xs bg-card text-foreground border border-border">
+                        <p className="text-xs whitespace-pre-wrap">
+                          {item.rejection_reason}
+                        </p>
+                      </TooltipContent>
+                    </Tooltip>
+                  )}
+                </div>
               );
             }
             return null;
@@ -290,6 +398,14 @@ export function TaskVerificationTable({
             action={reviewState.action}
           />
         )}
+
+        <TaskHistoryDrawer
+          taskId={historyTask?.id ?? null}
+          taskTitle={historyTask?.title}
+          taskHashtag={historyTask?.hashtag}
+          open={!!historyTask}
+          onOpenChange={(open) => !open && setHistoryTask(null)}
+        />
       </div>
     </TooltipProvider>
   );

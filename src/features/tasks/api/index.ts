@@ -1,3 +1,16 @@
+export type { PaginatedResult } from "./ig-tasks.api";
+export {
+  createIgTask,
+  deleteIgTask,
+  extractApiErrorCode,
+  extractApiFieldErrors,
+  fetchIgTaskDetail,
+  fetchIgTaskReferences,
+  fetchIgTasks,
+  fetchLeadInterestGroups,
+  fetchTaskHistory,
+  updateIgTask,
+} from "./ig-tasks.api";
 export type { TaskTypeListData, TaskTypeParams } from "./task-type.api";
 export {
   createTaskType,
@@ -5,6 +18,7 @@ export {
   fetchTaskTypes,
   updateTaskType,
 } from "./task-type.api";
+export type { PendingTasksListParams } from "./task-verification.api";
 export { fetchPendingTasks, reviewTask } from "./task-verification.api";
 export {
   createTask,

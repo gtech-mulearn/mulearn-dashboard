@@ -20,6 +20,7 @@ import {
   DISCORD_MODERATION_ROLES,
   DISTRICT_ROLES,
   FELLOW_MANAGEMENT_ROLES,
+  hasIgClusterLeadRole,
   hasIgLeadRole,
   INTERN_MANAGEMENT_ROLES,
   isIgCampusLeadRole,
@@ -91,6 +92,13 @@ export const routeAccessMap: Record<string, RouteConfig> = {
   "/dashboard/edit-ig": {
     roles: [ROLES.ADMIN, ROLES.IG_LEAD],
     dynamicCheck: (roles) => roles.some((r) => r.endsWith(" IGLead")),
+  },
+
+  // ── IG Lead Task Management ──────────────────────────────
+  // Backend strictly requires an active "{ig.code} IGLead" role.
+  "/dashboard/ig-tasks": {
+    roles: [ROLES.IG_LEAD],
+    dynamicCheck: (roles) => hasIgLeadRole(roles),
   },
 
   // ── Management Routes ─────────────────────────────────────
@@ -185,7 +193,8 @@ export const routeAccessMap: Record<string, RouteConfig> = {
     roles: ADMIN_ROLES,
   },
   "/dashboard/management/tasks/task-verification": {
-    roles: ADMIN_ROLES,
+    roles: [...ADMIN_ROLES, ROLES.IG_CLUSTER_LEAD],
+    dynamicCheck: (roles) => hasIgClusterLeadRole(roles),
   },
   "/dashboard/management/manage-locations": {
     roles: ADMIN_ROLES,

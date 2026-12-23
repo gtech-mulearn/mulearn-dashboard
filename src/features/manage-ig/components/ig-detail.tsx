@@ -12,6 +12,7 @@ import {
   BookOpen,
   Briefcase,
   Calendar,
+  ClipboardCheck,
   Clock,
   ExternalLink,
   FileText,
@@ -36,6 +37,8 @@ import { MarkdownRenderer } from "@/components/ui/markdown-renderer";
 import { IGIcon, useInterestGroupDetail } from "@/features/interest-groups";
 import { PersonCard } from "@/features/interest-groups/components/person-card";
 import { useOfficeHoursList } from "@/features/weekly-twitches";
+import { usePermissions } from "@/hooks/use-permissions";
+import { hasIgLeadRole } from "@/lib/auth/roles";
 import type { InterestGroup } from "../schemas";
 import { InterestGroupFormDialog } from "./ig-form-dialog";
 
@@ -50,6 +53,8 @@ export function IGDetail() {
   const params = useParams();
   const id = Array.isArray(params?.id) ? params.id[0] : params?.id;
   const [isEditOpen, setIsEditOpen] = useState(false);
+  const { roles } = usePermissions();
+  const isIgLead = hasIgLeadRole(roles);
 
   const { data, isLoading, error } = useInterestGroupDetail(id || "");
   const group = data?.response?.interestGroup;
@@ -140,7 +145,18 @@ export function IGDetail() {
             className="object-cover opacity-30"
           />
         )}
-        <div className="absolute top-4 right-4 sm:top-6 sm:right-6 z-20">
+        <div className="absolute top-4 right-4 sm:top-6 sm:right-6 z-20 flex items-center gap-2">
+          {isIgLead && (
+            <Button type="button" variant="secondary" asChild>
+              <Link
+                href={`/dashboard/ig-tasks?ig_id=${encodeURIComponent(group.id)}`}
+                aria-label="Manage IG tasks"
+              >
+                <ClipboardCheck className="h-4 w-4" />
+                <span className="hidden sm:block">Manage Tasks</span>
+              </Link>
+            </Button>
+          )}
           <Button
             type="button"
             onClick={() => setIsEditOpen(true)}

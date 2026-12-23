@@ -105,6 +105,7 @@ describe("management workspaces per role", () => {
     expect(ids(groups, "platform")).toEqual(
       [
         "collaboration-invites",
+        "ig-tasks",
         "interest-groups-manage",
         "manage-events",
       ].sort(),
@@ -181,6 +182,7 @@ describe("row order inside Management", () => {
       "manage-events",
       "collaboration-invites",
       "interest-groups-manage",
+      "ig-tasks",
     ]);
   });
 });

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import { TaskVerificationView } from "@/features/tasks";
-import { ADMIN_ROLES } from "@/lib/auth/roles";
-import { requireRole } from "@/lib/auth/server";
+import { ADMIN_ROLES, hasIgClusterLeadRole, ROLES } from "@/lib/auth/roles";
+import { requireRoleOrDynamic } from "@/lib/auth/server";
 
 export const metadata: Metadata = {
   title: "Task Verification",
@@ -9,6 +9,9 @@ export const metadata: Metadata = {
 };
 
 export default async function TaskVerificationPage() {
-  await requireRole(ADMIN_ROLES);
+  await requireRoleOrDynamic(
+    [...ADMIN_ROLES, ROLES.IG_CLUSTER_LEAD],
+    hasIgClusterLeadRole,
+  );
   return <TaskVerificationView />;
 }
