@@ -15,16 +15,15 @@ vi.mock("sonner", () => ({ toast: { error: vi.fn(), success: vi.fn() } }));
 
 import { TaskHistoryDrawer } from "./task-history-drawer";
 
-function wrapper({ children }: { children: ReactNode }) {
-  return (
-    <QueryClientProvider
-      client={
-        new QueryClient({ defaultOptions: { queries: { retry: false } } })
-      }
-    >
-      {children}
-    </QueryClientProvider>
-  );
+function createWrapper() {
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  return function Wrapper({ children }: { children: ReactNode }) {
+    return (
+      <QueryClientProvider client={client}>{children}</QueryClientProvider>
+    );
+  };
 }
 
 describe("TaskHistoryDrawer", () => {
@@ -61,7 +60,7 @@ describe("TaskHistoryDrawer", () => {
         open
         onOpenChange={vi.fn()}
       />,
-      { wrapper },
+      { wrapper: createWrapper() },
     );
 
     await waitFor(() =>
@@ -79,5 +78,63 @@ describe("TaskHistoryDrawer", () => {
       screen.getAllByText("Clarify submission steps.").length,
     ).toBeGreaterThan(0);
     expect(screen.getByText("changes_requested")).toBeInTheDocument();
+  });
+
+  it("does not show the previous task's history while loading a different task", async () => {
+    const wrapper = createWrapper();
+    fetchTaskHistory.mockImplementation((taskId: string) => {
+      if (taskId === "task-1") {
+        return Promise.resolve({
+          data: [
+            {
+              id: "h-1",
+              action_type: "TASK_REVIEW",
+              actor: { id: "u-1", full_name: "Task One Reviewer" },
+              old_data: { approval_status: "pending" },
+              new_data: { approval_status: "rejected" },
+              remarks: "Secret task one remark",
+              created_at: "2026-12-15T10:30:00Z",
+            },
+          ],
+          totalPages: 1,
+          totalItems: 1,
+          isNext: false,
+          isPrev: false,
+        });
+      }
+      // Keep task-2 loading so we verify task-1 data is not flashed
+      return new Promise(() => {});
+    });
+
+    const { rerender } = render(
+      <TaskHistoryDrawer
+        taskId="task-1"
+        taskTitle="Task One"
+        open
+        onOpenChange={vi.fn()}
+      />,
+      { wrapper },
+    );
+
+    expect(await screen.findByText("Task One Reviewer")).toBeInTheDocument();
+
+    // Close and open an uncached second task
+    rerender(
+      <TaskHistoryDrawer taskId={null} open={false} onOpenChange={vi.fn()} />,
+    );
+    rerender(
+      <TaskHistoryDrawer
+        taskId="task-2"
+        taskTitle="Task Two"
+        open
+        onOpenChange={vi.fn()}
+      />,
+    );
+
+    expect(screen.getByText("Task Two")).toBeInTheDocument();
+    expect(screen.queryByText("Task One Reviewer")).not.toBeInTheDocument();
+    expect(
+      screen.queryByText("Secret task one remark"),
+    ).not.toBeInTheDocument();
   });
 });

@@ -11,7 +11,7 @@ import {
   Trash2,
   User,
 } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
@@ -212,6 +212,13 @@ export function TaskHistoryDrawer({
     "all",
   );
   const [page, setPage] = useState(1);
+
+  // Reset filter/page whenever the inspected task changes.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: reset drawer state on task change
+  useEffect(() => {
+    setActionType("all");
+    setPage(1);
+  }, [taskId]);
 
   const { data, isLoading, isError, refetch } = useTaskHistory(
     open ? taskId : null,

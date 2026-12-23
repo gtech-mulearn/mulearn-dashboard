@@ -98,11 +98,15 @@ export function useTaskHistory(
   params: TaskHistoryParams = {},
   options?: { enabled?: boolean },
 ) {
+  const normalizedTaskId = taskId ?? "";
   const query = useQuery({
-    queryKey: igTasksKeys.history(taskId ?? "", params),
-    queryFn: () => fetchTaskHistory(taskId ?? "", params),
+    queryKey: igTasksKeys.history(normalizedTaskId, params),
+    queryFn: () => fetchTaskHistory(normalizedTaskId, params),
     enabled: Boolean(taskId) && (options?.enabled ?? true),
-    placeholderData: (prev) => prev,
+    // Keep previous page/filter data only for the SAME task so opening a
+    // different uncached task never flashes the prior task's audit trail.
+    placeholderData: (prev, previousQuery) =>
+      previousQuery?.queryKey[2] === normalizedTaskId ? prev : undefined,
     retry: NO_RETRY_ON_AUTH_ERROR,
   });
 
