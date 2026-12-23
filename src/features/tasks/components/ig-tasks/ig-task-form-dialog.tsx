@@ -2,7 +2,7 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import { AlertCircle, Hash, Loader2, MessageSquareWarning } from "lucide-react";
-import { useEffect } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { Controller, type Resolver, useForm } from "react-hook-form";
 import type { z } from "zod";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -87,8 +87,10 @@ export function IgTaskFormDialog({
   );
 
   const activeTask = detailData ?? task ?? null;
-  const leadIgs = refs?.igs ?? [];
+  const leadIgs = useMemo(() => refs?.igs ?? [], [refs?.igs]);
   const noIgs = !refsLoading && leadIgs.length === 0;
+  const initializedKeyRef = useRef<string | null>(null);
+  const igPreselectedRef = useRef(false);
 
   const { mutateAsync: create, isPending: isCreating } = useCreateIgTask();
   const { mutateAsync: update, isPending: isUpdating } = useUpdateIgTask();
@@ -124,20 +126,34 @@ export function IgTaskFormDialog({
     control,
     reset,
     setError,
-    formState: { errors },
+    setValue,
+    getValues,
+    formState: { errors, dirtyFields },
   } = form;
 
-  // Populate form for create vs edit (resolving display names to UUIDs where needed).
+  // Populate form at most once per open session so reference refreshes or
+  // background task-detail refetches never wipe out unsaved edits.
   useEffect(() => {
-    if (!open) return;
+    if (!open) {
+      initializedKeyRef.current = null;
+      igPreselectedRef.current = false;
+      return;
+    }
 
     if (!isEdit) {
+      if (initializedKeyRef.current === "create") return;
+      initializedKeyRef.current = "create";
+
       const preselectedIg =
         defaultIgId && leadIgs.some((ig) => ig.id === defaultIgId)
           ? defaultIgId
           : leadIgs.length === 1
             ? leadIgs[0].id
             : "";
+
+      if (preselectedIg) {
+        igPreselectedRef.current = true;
+      }
 
       reset({
         title: "",
@@ -154,7 +170,13 @@ export function IgTaskFormDialog({
       return;
     }
 
-    if (!activeTask) return;
+    // Wait for both task detail and reference lists before hydrating edit mode
+    // so display names resolve to UUIDs on the single initial reset.
+    if (detailLoading || refsLoading || !activeTask) return;
+
+    const editKey = `edit:${activeTask.id}`;
+    if (initializedKeyRef.current === editKey) return;
+    initializedKeyRef.current = editKey;
 
     const resolvedIg =
       activeTask.ig_id ?? resolveRefId(leadIgs, activeTask.ig) ?? "";
@@ -179,7 +201,48 @@ export function IgTaskFormDialog({
       discord_link: activeTask.discord_link ?? "",
       skill_ids: (activeTask.skills ?? []).map((s) => s.id),
     });
-  }, [open, isEdit, activeTask, defaultIgId, leadIgs, refs, reset]);
+  }, [
+    open,
+    isEdit,
+    activeTask,
+    detailLoading,
+    refsLoading,
+    defaultIgId,
+    leadIgs,
+    refs,
+    reset,
+  ]);
+
+  // In create mode, preselect the IG once refs finish loading without
+  // resetting other fields the user may already have edited.
+  useEffect(() => {
+    if (!open || isEdit || refsLoading || igPreselectedRef.current) return;
+    if (dirtyFields.ig || getValues("ig")) {
+      igPreselectedRef.current = true;
+      return;
+    }
+
+    const preselectedIg =
+      defaultIgId && leadIgs.some((ig) => ig.id === defaultIgId)
+        ? defaultIgId
+        : leadIgs.length === 1
+          ? leadIgs[0].id
+          : "";
+
+    if (preselectedIg) {
+      igPreselectedRef.current = true;
+      setValue("ig", preselectedIg, { shouldDirty: false });
+    }
+  }, [
+    open,
+    isEdit,
+    refsLoading,
+    defaultIgId,
+    leadIgs,
+    dirtyFields.ig,
+    getValues,
+    setValue,
+  ]);
 
   const skillOptions = (refs?.skills ?? []).map((s) => ({
     value: s.id,
@@ -264,7 +327,7 @@ export function IgTaskFormDialog({
             </Alert>
           )}
 
-          {isEdit && detailLoading ? (
+          {isEdit && (detailLoading || refsLoading) ? (
             <div className="flex items-center justify-center py-8 text-sm text-muted-foreground gap-2">
               <Loader2 className="h-4 w-4 animate-spin" />
               Loading task details…
@@ -530,7 +593,9 @@ export function IgTaskFormDialog({
             </Button>
             <Button
               type="submit"
-              disabled={isPending || noIgs || (isEdit && detailLoading)}
+              disabled={
+                isPending || noIgs || (isEdit && (detailLoading || refsLoading))
+              }
             >
               {isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
               {isPending
