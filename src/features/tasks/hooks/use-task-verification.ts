@@ -26,7 +26,6 @@ export function usePendingTasks(params: PendingTasksListParams = {}) {
   const query = useQuery({
     queryKey: taskVerificationKeys.list(params as Record<string, unknown>),
     queryFn: () => fetchPendingTasks(params),
-    placeholderData: (prev) => prev,
     retry: (failureCount, error) => {
       if (
         error instanceof Error &&

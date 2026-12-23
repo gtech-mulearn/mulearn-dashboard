@@ -106,7 +106,7 @@ export function TaskVerificationTable({
     setPage(1);
   }, [status, source, cluster]);
 
-  const { data, isLoading } = usePendingTasks({
+  const { data, isLoading, isPlaceholderData } = usePendingTasks({
     approval_status: status,
     source,
     cluster,
@@ -116,7 +116,8 @@ export function TaskVerificationTable({
     sortBy: sort || undefined,
   });
 
-  const tasks = data?.tasks || [];
+  const isTableLoading = isLoading || isPlaceholderData;
+  const tasks = isTableLoading ? [] : (data?.tasks ?? []);
   const pagination = data?.totalPages
     ? { totalPages: data.totalPages, count: data.totalItems }
     : null;
@@ -148,6 +149,7 @@ export function TaskVerificationTable({
   });
 
   const downloadCSV = () => {
+    if (isTableLoading) return;
     const headers = [
       "Title",
       "Hashtag",
@@ -203,6 +205,7 @@ export function TaskVerificationTable({
           }}
           CSV={`task-verification-${status}.csv`}
           onCsvDownload={downloadCSV}
+          isCsvDownloading={isTableLoading}
           perPage={perPage}
           perPageOptions={[10, 25, 50, 100]}
           searchPlaceholder="Search by Name, Title, Hashtag or IG..."
@@ -213,7 +216,7 @@ export function TaskVerificationTable({
 
         <Table
           rows={tableRows}
-          isLoading={isLoading}
+          isLoading={isTableLoading}
           page={page}
           perPage={perPage}
           columnOrder={COLUMN_ORDER}
@@ -233,7 +236,7 @@ export function TaskVerificationTable({
                       onClick={() =>
                         setReviewState({ task: item, action: "approve" })
                       }
-                      disabled={!isPending}
+                      disabled={!isPending || isTableLoading}
                       aria-label="Approve task"
                     >
                       <CheckCircle className="h-4 w-4" />
@@ -258,7 +261,7 @@ export function TaskVerificationTable({
                           action: "request_changes",
                         })
                       }
-                      disabled={!isPending}
+                      disabled={!isPending || isTableLoading}
                       aria-label="Request changes"
                     >
                       <MessageSquareWarning className="h-4 w-4" />
@@ -278,7 +281,7 @@ export function TaskVerificationTable({
                       onClick={() =>
                         setReviewState({ task: item, action: "reject" })
                       }
-                      disabled={!isPending}
+                      disabled={!isPending || isTableLoading}
                       aria-label="Reject task"
                     >
                       <XCircle className="h-4 w-4" />
@@ -373,7 +376,7 @@ export function TaskVerificationTable({
             action={true}
           />
           <div>
-            {!isLoading && pagination && (
+            {!isTableLoading && pagination && (
               <Pagination
                 currentPage={page}
                 totalPages={pagination.totalPages}
