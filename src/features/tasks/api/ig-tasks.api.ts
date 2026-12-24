@@ -21,10 +21,7 @@ import {
   LeadIgListResponseSchema,
   TaskHistoryListResponseSchema,
 } from "../schemas/ig-tasks.schema";
-import {
-  DropdownResponseSchema,
-  type ReferenceItem,
-} from "../schemas/tasks.schema";
+import { fetchTaskDropdown } from "./tasks.api";
 
 const OPT = { skipAuthRedirectOn403: true } as const;
 
@@ -34,6 +31,28 @@ export interface PaginatedResult<T> {
   totalItems: number;
   isNext: boolean;
   isPrev: boolean;
+}
+
+function toPaginatedResult<T>(
+  payload?: {
+    data?: T[];
+    pagination?: {
+      count?: number;
+      totalPages?: number;
+      isNext?: boolean;
+      isPrev?: boolean;
+    };
+  } | null,
+): PaginatedResult<T> {
+  const items = payload?.data ?? [];
+  const pagination = payload?.pagination;
+  return {
+    data: items,
+    totalPages: pagination?.totalPages ?? 1,
+    totalItems: pagination?.count ?? items.length,
+    isNext: pagination?.isNext ?? false,
+    isPrev: pagination?.isPrev ?? false,
+  };
 }
 
 // ============================================
@@ -56,15 +75,7 @@ export async function fetchLeadInterestGroups(
     OPT,
   );
 
-  const items = res.response?.data ?? [];
-  const pagination = res.response?.pagination;
-  return {
-    data: items,
-    totalPages: pagination?.totalPages ?? 1,
-    totalItems: pagination?.count ?? items.length,
-    isNext: pagination?.isNext ?? false,
-    isPrev: pagination?.isPrev ?? false,
-  };
+  return toPaginatedResult(res.response);
 }
 
 /**
@@ -73,34 +84,14 @@ export async function fetchLeadInterestGroups(
  * Does NOT call admin-only endpoints (organizations, events, task/ig/).
  */
 export async function fetchIgTaskReferences(): Promise<IgTaskReferenceData> {
-  type DropdownItem = string | { id: string; name?: string; title?: string };
-
-  const safeFetch = async (url: string): Promise<ReferenceItem[]> => {
-    try {
-      const res = await apiClient.get(url, DropdownResponseSchema, OPT);
-      const data: DropdownItem[] = res.response ?? [];
-      return data.map((item) =>
-        typeof item === "string"
-          ? { id: item, name: item, title: item }
-          : { id: item.id, name: item.name, title: item.title },
-      );
-    } catch {
-      return [];
-    }
-  };
-
   const [igsRes, channels, levels, types, skills] = await Promise.all([
-    fetchLeadInterestGroups({ perPage: 100, sortBy: "name" }).catch(() => ({
-      data: [] as LeadIgItem[],
-      totalPages: 1,
-      totalItems: 0,
-      isNext: false,
-      isPrev: false,
-    })),
-    safeFetch(endpoints.admin.tasks.channels),
-    safeFetch(endpoints.admin.tasks.levels),
-    safeFetch(endpoints.admin.tasks.types),
-    safeFetch(endpoints.admin.tasks.skills),
+    fetchLeadInterestGroups({ perPage: 100, sortBy: "name" }).catch(() =>
+      toPaginatedResult<LeadIgItem>(undefined),
+    ),
+    fetchTaskDropdown(endpoints.admin.tasks.channels),
+    fetchTaskDropdown(endpoints.admin.tasks.levels),
+    fetchTaskDropdown(endpoints.admin.tasks.types),
+    fetchTaskDropdown(endpoints.admin.tasks.skills),
   ]);
 
   return {
@@ -141,16 +132,7 @@ export async function fetchIgTasks(
     : endpoints.igTasks.list;
 
   const res = await apiClient.get(url, IgTaskListResponseSchema, OPT);
-  const items = res.response?.data ?? [];
-  const pagination = res.response?.pagination;
-
-  return {
-    data: items,
-    totalPages: pagination?.totalPages ?? 1,
-    totalItems: pagination?.count ?? items.length,
-    isNext: pagination?.isNext ?? false,
-    isPrev: pagination?.isPrev ?? false,
-  };
+  return toPaginatedResult(res.response);
 }
 
 // ============================================
@@ -243,16 +225,7 @@ export async function fetchTaskHistory(
     : endpoints.igTasks.history(taskId);
 
   const res = await apiClient.get(url, TaskHistoryListResponseSchema, OPT);
-  const items = res.response?.data ?? [];
-  const pagination = res.response?.pagination;
-
-  return {
-    data: items,
-    totalPages: pagination?.totalPages ?? 1,
-    totalItems: pagination?.count ?? items.length,
-    isNext: pagination?.isNext ?? false,
-    isPrev: pagination?.isPrev ?? false,
-  };
+  return toPaginatedResult(res.response);
 }
 
 /**

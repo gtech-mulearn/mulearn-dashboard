@@ -9,6 +9,8 @@ import {
 import { useEffect, useState } from "react";
 import { Blank } from "@/components/dashboard/table/Blank";
 import Pagination from "@/components/dashboard/table/pagination";
+import { RowActionButton } from "@/components/dashboard/table/row-action-button";
+import { nextSortState } from "@/components/dashboard/table/sort-cycle";
 import Table, { type Data } from "@/components/dashboard/table/Table";
 import TableTop from "@/components/dashboard/table/TableTop";
 import THead from "@/components/dashboard/table/Thead";
@@ -20,9 +22,13 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from "@/components/ui/tooltip";
+import { formatShortDate } from "@/lib/datetime";
+import { downloadBlob } from "@/lib/download";
 import { usePendingTasks } from "../../hooks";
 import type { IgCluster } from "../../schemas/ig-tasks.schema";
 import {
+  TASK_APPROVAL_STATUS_LABELS,
+  TASK_APPROVAL_STATUS_STYLES,
   TASK_VERIFICATION_SOURCE_LABELS,
   type TaskApprovalStatus,
   type TaskReviewAction,
@@ -31,20 +37,6 @@ import {
 } from "../../schemas/task-verification.schema";
 import { TaskHistoryDrawer } from "../task-history-drawer";
 import { TaskReviewDialog } from "./task-review-dialog";
-
-const STATUS_COLORS: Record<TaskApprovalStatus, string> = {
-  pending: "text-warning bg-warning/10 border-warning/20",
-  approved: "text-success bg-success/10 border-success/20",
-  rejected: "text-destructive bg-destructive/10 border-destructive/20",
-  changes_requested: "text-warning bg-warning/10 border-warning/20",
-};
-
-const STATUS_LABELS: Record<TaskApprovalStatus, string> = {
-  pending: "Pending",
-  approved: "Approved",
-  rejected: "Rejected",
-  changes_requested: "Changes requested",
-};
 
 // Sortable keys strictly match GET /api/v1/dashboard/task/pending/ backend support.
 const COLUMN_ORDER = [
@@ -71,12 +63,6 @@ export function getSubmitterLabel(
   }
   if (task.company_name?.trim()) return "Company";
   return "Mentor";
-}
-
-function formatDateCell(value?: string | null): string {
-  if (!value) return "—";
-  const parsed = new Date(value);
-  return Number.isNaN(parsed.getTime()) ? "—" : parsed.toLocaleDateString();
 }
 
 export function TaskVerificationTable({
@@ -123,13 +109,7 @@ export function TaskVerificationTable({
     : null;
 
   const handleSort = (column: string) => {
-    if (sort === column) {
-      setSort(`-${column}`);
-    } else if (sort === `-${column}`) {
-      setSort("");
-    } else {
-      setSort(column);
-    }
+    setSort((prev) => nextSortState(prev, column));
   };
 
   const tableRows: Data[] = tasks.map((t) => {
@@ -142,7 +122,7 @@ export function TaskVerificationTable({
       karma: t.karma,
       requested_by_name: t.requested_by?.full_name || companyName || "—",
       submitter_role: getSubmitterLabel(t, source),
-      requestedAt: formatDateCell(t.requested_at ?? t.created_at),
+      requestedAt: formatShortDate(t.requested_at ?? t.created_at),
       approval_status: t.approval_status,
     };
     return dataRow;
@@ -172,7 +152,7 @@ export function TaskVerificationTable({
         t.karma,
         t.requested_by?.full_name || companyName || "—",
         getSubmitterLabel(t, source),
-        formatDateCell(t.requested_at ?? t.created_at),
+        formatShortDate(t.requested_at ?? t.created_at),
         t.approval_status,
         t.rejection_reason || "",
       ];
@@ -182,13 +162,10 @@ export function TaskVerificationTable({
         row.map((v) => `"${String(v).replace(/"/g, '""')}"`).join(","),
       )
       .join("\n");
-    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `task-verification-${status}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
+    downloadBlob(
+      new Blob([csv], { type: "text/csv;charset=utf-8;" }),
+      `task-verification-${status}.csv`,
+    );
   };
 
   return (
@@ -292,22 +269,11 @@ export function TaskVerificationTable({
                   </TooltipContent>
                 </Tooltip>
 
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      className="h-8 w-8 text-muted-foreground hover:text-foreground"
-                      onClick={() => setHistoryTask(item)}
-                      aria-label="View audit history"
-                    >
-                      <History className="h-4 w-4" />
-                    </Button>
-                  </TooltipTrigger>
-                  <TooltipContent className="bg-card text-foreground border border-border">
-                    Audit History
-                  </TooltipContent>
-                </Tooltip>
+                <RowActionButton
+                  icon={History}
+                  label="View audit history"
+                  onClick={() => setHistoryTask(item)}
+                />
               </div>
             );
           }}
@@ -346,9 +312,9 @@ export function TaskVerificationTable({
                 <div className="flex flex-col gap-1">
                   <Badge
                     variant="outline"
-                    className={`w-fit px-2 py-0.5 font-medium border ${STATUS_COLORS[item.approval_status]}`}
+                    className={`w-fit px-2 py-0.5 font-medium border ${TASK_APPROVAL_STATUS_STYLES[item.approval_status]}`}
                   >
-                    {STATUS_LABELS[item.approval_status]}
+                    {TASK_APPROVAL_STATUS_LABELS[item.approval_status]}
                   </Badge>
                   {item.rejection_reason && (
                     <Tooltip>

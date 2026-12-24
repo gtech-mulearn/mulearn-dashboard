@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { Badge } from "@/components/ui/badge";
+import { PageHeader } from "@/components/ui/page-header";
 import {
   Select,
   SelectContent,
@@ -41,69 +42,70 @@ export function TaskVerificationView() {
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div className="space-y-1">
-          <div className="flex flex-wrap items-center gap-2">
-            <h1 className="text-2xl font-bold tracking-tight text-foreground">
-              Task Verification
-            </h1>
+      <PageHeader
+        title={
+          <span className="flex flex-wrap items-center gap-2">
+            <span>Task Verification</span>
             {isClusterLeadOnly && (
               <Badge variant="secondary" className="text-xs">
                 Scoped to your cluster
               </Badge>
             )}
+          </span>
+        }
+        description={
+          isClusterLeadOnly
+            ? "Review and verify IG tasks submitted within your cluster."
+            : "Review and approve tasks submitted by IG Leads, mentors, and companies."
+        }
+        action={
+          <div className="flex flex-wrap items-center gap-3">
+            <Select
+              value={clusterFilter}
+              onValueChange={(val) =>
+                setClusterFilter(val as IgCluster | "all")
+              }
+            >
+              <SelectTrigger className="w-full max-w-[160px] sm:w-[160px] bg-background border-border text-foreground">
+                <SelectValue placeholder="All Clusters" />
+              </SelectTrigger>
+              <SelectContent
+                position="popper"
+                className="bg-card text-foreground border border-border"
+              >
+                <SelectItem value="all">All Clusters</SelectItem>
+                {IG_CLUSTERS.map((cluster) => (
+                  <SelectItem key={cluster} value={cluster}>
+                    {IG_CLUSTER_LABELS[cluster]}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+
+            <Select
+              value={sourceFilter}
+              onValueChange={(val) =>
+                setSourceFilter(val as TaskVerificationSource | "all")
+              }
+            >
+              <SelectTrigger className="w-full max-w-[180px] sm:w-[180px] bg-background border-border text-foreground">
+                <SelectValue placeholder="Filter by Submitter..." />
+              </SelectTrigger>
+              <SelectContent
+                position="popper"
+                className="bg-card text-foreground border border-border"
+              >
+                <SelectItem value="all">All Submitters</SelectItem>
+                {TASK_VERIFICATION_SOURCES.map((source) => (
+                  <SelectItem key={source} value={source}>
+                    {TASK_VERIFICATION_SOURCE_LABELS[source]}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
           </div>
-          <p className="text-sm text-muted-foreground">
-            {isClusterLeadOnly
-              ? "Review and verify IG tasks submitted within your cluster."
-              : "Review and approve tasks submitted by IG Leads, mentors, and companies."}
-          </p>
-        </div>
-
-        <div className="flex flex-wrap items-center gap-3">
-          <Select
-            value={clusterFilter}
-            onValueChange={(val) => setClusterFilter(val as IgCluster | "all")}
-          >
-            <SelectTrigger className="w-full max-w-[160px] sm:w-[160px] bg-background border-border text-foreground">
-              <SelectValue placeholder="All Clusters" />
-            </SelectTrigger>
-            <SelectContent
-              position="popper"
-              className="bg-card text-foreground border border-border"
-            >
-              <SelectItem value="all">All Clusters</SelectItem>
-              {IG_CLUSTERS.map((cluster) => (
-                <SelectItem key={cluster} value={cluster}>
-                  {IG_CLUSTER_LABELS[cluster]}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-
-          <Select
-            value={sourceFilter}
-            onValueChange={(val) =>
-              setSourceFilter(val as TaskVerificationSource | "all")
-            }
-          >
-            <SelectTrigger className="w-full max-w-[180px] sm:w-[180px] bg-background border-border text-foreground">
-              <SelectValue placeholder="Filter by Submitter..." />
-            </SelectTrigger>
-            <SelectContent
-              position="popper"
-              className="bg-card text-foreground border border-border"
-            >
-              <SelectItem value="all">All Submitters</SelectItem>
-              {TASK_VERIFICATION_SOURCES.map((source) => (
-                <SelectItem key={source} value={source}>
-                  {TASK_VERIFICATION_SOURCE_LABELS[source]}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </div>
-      </div>
+        }
+      />
 
       <Tabs
         value={activeTab}

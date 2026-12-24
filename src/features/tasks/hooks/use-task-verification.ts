@@ -11,7 +11,7 @@ import {
 } from "../api/task-verification.api";
 import type { ReviewActionValues } from "../schemas/task-verification.schema";
 import { igTasksKeys, tasksKeys, taskVerificationKeys } from "./query-keys";
-import { useTaskQueryErrorToast } from "./task-error";
+import { shouldRetryTaskQuery, useTaskQueryErrorToast } from "./task-error";
 
 const ERROR_CODE_FALLBACKS: Record<string, string> = {
   INVALID_ACTION:
@@ -26,15 +26,7 @@ export function usePendingTasks(params: PendingTasksListParams = {}) {
   const query = useQuery({
     queryKey: taskVerificationKeys.list(params as Record<string, unknown>),
     queryFn: () => fetchPendingTasks(params),
-    retry: (failureCount, error) => {
-      if (
-        error instanceof Error &&
-        "status" in error &&
-        (error as { status: number }).status === 403
-      )
-        return false;
-      return failureCount < 2;
-    },
+    retry: shouldRetryTaskQuery,
     staleTime: 2 * 60 * 1000,
   });
 

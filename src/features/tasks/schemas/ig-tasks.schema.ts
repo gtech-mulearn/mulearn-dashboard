@@ -3,6 +3,7 @@ import { ApiResponseSchema } from "@/lib/schemas/api-response";
 import {
   TASK_APPROVAL_STATUSES,
   type TaskApprovalStatus,
+  TaskPaginationSchema,
 } from "./task-verification.schema";
 
 // ============================================
@@ -43,14 +44,6 @@ export const TASK_AUDIT_ACTION_LABELS: Record<TaskAuditActionType, string> = {
   TASK_DELETE: "Deleted",
 };
 
-const PaginationSchema = z.object({
-  count: z.coerce.number().default(0),
-  totalPages: z.coerce.number().default(1),
-  isNext: z.boolean().optional().default(false),
-  isPrev: z.boolean().optional().default(false),
-  nextPage: z.number().nullable().optional(),
-});
-
 // ============================================
 // Endpoint 1: Assigned Lead Interest Groups
 // GET /api/v1/dashboard/ig/?scope=lead
@@ -73,7 +66,7 @@ export type LeadIgItem = z.infer<typeof LeadIgItemSchema>;
 export const LeadIgListResponseSchema = ApiResponseSchema(
   z.object({
     data: z.array(LeadIgItemSchema),
-    pagination: PaginationSchema,
+    pagination: TaskPaginationSchema,
   }),
 );
 
@@ -128,7 +121,7 @@ export type IgTaskItem = z.infer<typeof IgTaskItemSchema>;
 export const IgTaskListResponseSchema = ApiResponseSchema(
   z.object({
     data: z.array(IgTaskItemSchema),
-    pagination: PaginationSchema,
+    pagination: TaskPaginationSchema,
   }),
 );
 
@@ -272,7 +265,7 @@ export type TaskHistoryItem = z.infer<typeof TaskHistoryItemSchema>;
 export const TaskHistoryListResponseSchema = ApiResponseSchema(
   z.object({
     data: z.array(TaskHistoryItemSchema),
-    pagination: PaginationSchema,
+    pagination: TaskPaginationSchema,
   }),
 );
 

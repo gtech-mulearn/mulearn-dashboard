@@ -5,6 +5,8 @@ import { useSearchParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import { Blank } from "@/components/dashboard/table/Blank";
 import Pagination from "@/components/dashboard/table/pagination";
+import { RowActionButton } from "@/components/dashboard/table/row-action-button";
+import { nextSortState } from "@/components/dashboard/table/sort-cycle";
 import Table, { type Data } from "@/components/dashboard/table/Table";
 import TableTop from "@/components/dashboard/table/TableTop";
 import THead from "@/components/dashboard/table/Thead";
@@ -13,6 +15,7 @@ import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import { PageHeader } from "@/components/ui/page-header";
 import {
   Select,
   SelectContent,
@@ -34,23 +37,13 @@ import {
   useLeadInterestGroups,
 } from "../../hooks/use-ig-tasks";
 import type { IgTaskItem } from "../../schemas/ig-tasks.schema";
-import type { TaskApprovalStatus } from "../../schemas/task-verification.schema";
+import {
+  TASK_APPROVAL_STATUS_LABELS,
+  TASK_APPROVAL_STATUS_STYLES,
+  type TaskApprovalStatus,
+} from "../../schemas/task-verification.schema";
 import { TaskHistoryDrawer } from "../task-history-drawer";
 import { IgTaskFormDialog } from "./ig-task-form-dialog";
-
-const STATUS_BADGE_STYLES: Record<TaskApprovalStatus, string> = {
-  pending: "text-warning bg-warning/10 border-warning/20",
-  approved: "text-success bg-success/10 border-success/20",
-  rejected: "text-destructive bg-destructive/10 border-destructive/20",
-  changes_requested: "text-warning bg-warning/10 border-warning/20",
-};
-
-const STATUS_LABELS: Record<TaskApprovalStatus, string> = {
-  pending: "Pending",
-  approved: "Approved",
-  rejected: "Rejected",
-  changes_requested: "Changes requested",
-};
 
 // Sortable keys strictly match GET /api/v1/dashboard/ig/tasks/ backend support.
 const COLUMN_ORDER = [
@@ -114,13 +107,7 @@ export function IgTasksView() {
   const totalItems = data?.totalItems ?? 0;
 
   const handleSort = (column: string) => {
-    if (sort === column) {
-      setSort(`-${column}`);
-    } else if (sort === `-${column}`) {
-      setSort("");
-    } else {
-      setSort(column);
-    }
+    setSort((prev) => nextSortState(prev, column));
     setPage(1);
   };
 
@@ -144,46 +131,43 @@ export function IgTasksView() {
   return (
     <TooltipProvider delayDuration={200}>
       <div className="space-y-6">
-        <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-          <div>
-            <h1 className="text-2xl font-bold tracking-tight text-foreground">
-              IG Tasks
-            </h1>
-            <p className="text-sm text-muted-foreground">
-              Create, revise, and track verification status for tasks in your
-              Interest Groups.
-            </p>
-          </div>
+        <PageHeader
+          title="IG Tasks"
+          description="Create, revise, and track verification status for tasks in your Interest Groups."
+          action={
+            <div className="flex flex-wrap items-center gap-3">
+              {leadIgs.length > 1 && (
+                <Select
+                  value={igFilter}
+                  onValueChange={(val) => {
+                    setIgFilter(val);
+                    setPage(1);
+                  }}
+                >
+                  <SelectTrigger className="w-[210px] bg-background border-border">
+                    <SelectValue placeholder="All Interest Groups" />
+                  </SelectTrigger>
+                  <SelectContent className="bg-card text-foreground border border-border">
+                    <SelectItem value="all">All My IGs</SelectItem>
+                    {leadIgs.map((ig) => (
+                      <SelectItem key={ig.id} value={ig.id}>
+                        {ig.name} ({ig.code})
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              )}
 
-          <div className="flex flex-wrap items-center gap-3">
-            {leadIgs.length > 1 && (
-              <Select
-                value={igFilter}
-                onValueChange={(val) => {
-                  setIgFilter(val);
-                  setPage(1);
-                }}
+              <Button
+                onClick={() => setCreateOpen(true)}
+                disabled={hasNoLeadIgs}
               >
-                <SelectTrigger className="w-[210px] bg-background border-border">
-                  <SelectValue placeholder="All Interest Groups" />
-                </SelectTrigger>
-                <SelectContent className="bg-card text-foreground border border-border">
-                  <SelectItem value="all">All My IGs</SelectItem>
-                  {leadIgs.map((ig) => (
-                    <SelectItem key={ig.id} value={ig.id}>
-                      {ig.name} ({ig.code})
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            )}
-
-            <Button onClick={() => setCreateOpen(true)} disabled={hasNoLeadIgs}>
-              <Plus className="mr-2 h-4 w-4" />
-              Create Task
-            </Button>
-          </div>
-        </div>
+                <Plus className="mr-2 h-4 w-4" />
+                Create Task
+              </Button>
+            </div>
+          }
+        />
 
         {hasNoLeadIgs && (
           <Alert>
@@ -272,9 +256,9 @@ export function IgTasksView() {
                   <div className="flex flex-col gap-1">
                     <Badge
                       variant="outline"
-                      className={`w-fit border px-2 py-0.5 font-medium ${STATUS_BADGE_STYLES[item.approval_status]}`}
+                      className={`w-fit border px-2 py-0.5 font-medium ${TASK_APPROVAL_STATUS_STYLES[item.approval_status]}`}
                     >
-                      {STATUS_LABELS[item.approval_status]}
+                      {TASK_APPROVAL_STATUS_LABELS[item.approval_status]}
                     </Badge>
                     {item.rejection_reason && (
                       <Tooltip>
@@ -302,56 +286,21 @@ export function IgTasksView() {
 
               return (
                 <div className="flex items-center justify-center gap-1">
-                  <Tooltip>
-                    <TooltipTrigger asChild>
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        className="h-8 w-8 text-muted-foreground hover:text-foreground"
-                        onClick={() => setViewTask(item)}
-                        aria-label="View task details"
-                      >
-                        <Eye className="h-4 w-4" />
-                      </Button>
-                    </TooltipTrigger>
-                    <TooltipContent className="bg-card text-foreground border border-border">
-                      View Details
-                    </TooltipContent>
-                  </Tooltip>
-
-                  <Tooltip>
-                    <TooltipTrigger asChild>
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        className="h-8 w-8 text-muted-foreground hover:text-foreground"
-                        onClick={() => setEditTask(item)}
-                        aria-label="Edit and resubmit task"
-                      >
-                        <Edit2 className="h-4 w-4" />
-                      </Button>
-                    </TooltipTrigger>
-                    <TooltipContent className="bg-card text-foreground border border-border">
-                      Edit &amp; Resubmit
-                    </TooltipContent>
-                  </Tooltip>
-
-                  <Tooltip>
-                    <TooltipTrigger asChild>
-                      <Button
-                        variant="ghost"
-                        size="icon"
-                        className="h-8 w-8 text-muted-foreground hover:text-foreground"
-                        onClick={() => setHistoryTask(item)}
-                        aria-label="View audit history"
-                      >
-                        <History className="h-4 w-4" />
-                      </Button>
-                    </TooltipTrigger>
-                    <TooltipContent className="bg-card text-foreground border border-border">
-                      Audit History
-                    </TooltipContent>
-                  </Tooltip>
+                  <RowActionButton
+                    icon={Eye}
+                    label="View task details"
+                    onClick={() => setViewTask(item)}
+                  />
+                  <RowActionButton
+                    icon={Edit2}
+                    label="Edit and resubmit task"
+                    onClick={() => setEditTask(item)}
+                  />
+                  <RowActionButton
+                    icon={History}
+                    label="View audit history"
+                    onClick={() => setHistoryTask(item)}
+                  />
 
                   <Tooltip>
                     <TooltipTrigger asChild>

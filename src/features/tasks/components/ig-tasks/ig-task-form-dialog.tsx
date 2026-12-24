@@ -60,6 +60,16 @@ interface IgTaskFormDialogProps {
   defaultIgId?: string;
 }
 
+function getPreselectedIg(
+  leadIgs: { id: string }[],
+  defaultIgId?: string,
+): string {
+  if (defaultIgId && leadIgs.some((ig) => ig.id === defaultIgId)) {
+    return defaultIgId;
+  }
+  return leadIgs.length === 1 ? leadIgs[0].id : "";
+}
+
 function resolveRefId(
   items: { id: string; name?: string; title?: string }[],
   value?: string | null,
@@ -144,12 +154,7 @@ export function IgTaskFormDialog({
       if (initializedKeyRef.current === "create") return;
       initializedKeyRef.current = "create";
 
-      const preselectedIg =
-        defaultIgId && leadIgs.some((ig) => ig.id === defaultIgId)
-          ? defaultIgId
-          : leadIgs.length === 1
-            ? leadIgs[0].id
-            : "";
+      const preselectedIg = getPreselectedIg(leadIgs, defaultIgId);
 
       if (preselectedIg) {
         igPreselectedRef.current = true;
@@ -222,12 +227,7 @@ export function IgTaskFormDialog({
       return;
     }
 
-    const preselectedIg =
-      defaultIgId && leadIgs.some((ig) => ig.id === defaultIgId)
-        ? defaultIgId
-        : leadIgs.length === 1
-          ? leadIgs[0].id
-          : "";
+    const preselectedIg = getPreselectedIg(leadIgs, defaultIgId);
 
     if (preselectedIg) {
       igPreselectedRef.current = true;

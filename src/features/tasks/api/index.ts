@@ -27,6 +27,7 @@ export {
   fetchInactiveTasks,
   fetchPublicTasks,
   fetchTaskDetail,
+  fetchTaskDropdown,
   fetchTaskReferences,
   importTasks,
   updateTask,

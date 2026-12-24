@@ -9,6 +9,28 @@ export const TASK_APPROVAL_STATUSES = [
 ] as const;
 export type TaskApprovalStatus = (typeof TASK_APPROVAL_STATUSES)[number];
 
+export const TASK_APPROVAL_STATUS_LABELS: Record<TaskApprovalStatus, string> = {
+  pending: "Pending",
+  approved: "Approved",
+  rejected: "Rejected",
+  changes_requested: "Changes requested",
+};
+
+export const TASK_APPROVAL_STATUS_STYLES: Record<TaskApprovalStatus, string> = {
+  pending: "text-warning bg-warning/10 border-warning/20",
+  approved: "text-success bg-success/10 border-success/20",
+  rejected: "text-destructive bg-destructive/10 border-destructive/20",
+  changes_requested: "text-warning bg-warning/10 border-warning/20",
+};
+
+export const TaskPaginationSchema = z.object({
+  count: z.coerce.number().default(0),
+  totalPages: z.coerce.number().default(1),
+  isNext: z.boolean().optional().default(false),
+  isPrev: z.boolean().optional().default(false),
+  nextPage: z.number().nullable().optional(),
+});
+
 export const TASK_VERIFICATION_SOURCES = [
   "ig_lead",
   "mentor",
@@ -75,13 +97,7 @@ export type TaskVerificationItem = z.infer<typeof TaskVerificationItemSchema>;
 export const TaskVerificationListResponseSchema = ApiResponseSchema(
   z.object({
     tasks: z.array(TaskVerificationItemSchema),
-    pagination: z.object({
-      count: z.number().optional(),
-      totalPages: z.coerce.number().default(1),
-      isNext: z.boolean().optional(),
-      isPrev: z.boolean().optional(),
-      nextPage: z.number().nullable().optional(),
-    }),
+    pagination: TaskPaginationSchema,
   }),
 );
 

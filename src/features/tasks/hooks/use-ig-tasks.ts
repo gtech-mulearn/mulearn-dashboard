@@ -20,15 +20,7 @@ import type {
   TaskHistoryParams,
 } from "../schemas/ig-tasks.schema";
 import { igTasksKeys, taskVerificationKeys } from "./query-keys";
-import { useTaskQueryErrorToast } from "./task-error";
-
-const NO_RETRY_ON_AUTH_ERROR = (failureCount: number, error: unknown) => {
-  if (error instanceof Error && "status" in error) {
-    const status = (error as { status: number }).status;
-    if (status === 403 || status === 404) return false;
-  }
-  return failureCount < 2;
-};
+import { shouldRetryTaskQuery, useTaskQueryErrorToast } from "./task-error";
 
 export function useLeadInterestGroups(
   params: LeadIgListParams = {},
@@ -38,7 +30,7 @@ export function useLeadInterestGroups(
     queryKey: igTasksKeys.leadIgs(params),
     queryFn: () => fetchLeadInterestGroups(params),
     staleTime: 5 * 60 * 1000,
-    retry: NO_RETRY_ON_AUTH_ERROR,
+    retry: shouldRetryTaskQuery,
     ...options,
   });
 
@@ -54,7 +46,7 @@ export function useIgTaskReferences(options?: { enabled?: boolean }) {
     queryKey: igTasksKeys.references(),
     queryFn: fetchIgTaskReferences,
     staleTime: 5 * 60 * 1000,
-    retry: NO_RETRY_ON_AUTH_ERROR,
+    retry: shouldRetryTaskQuery,
     ...options,
   });
 
@@ -70,7 +62,7 @@ export function useIgTasks(
     queryKey: igTasksKeys.list(params),
     queryFn: () => fetchIgTasks(params),
     placeholderData: (prev) => prev,
-    retry: NO_RETRY_ON_AUTH_ERROR,
+    retry: shouldRetryTaskQuery,
     ...options,
   });
 
@@ -86,7 +78,7 @@ export function useIgTaskDetail(
     queryKey: igTasksKeys.detail(taskId ?? ""),
     queryFn: () => fetchIgTaskDetail(taskId ?? ""),
     enabled: Boolean(taskId) && (options?.enabled ?? true),
-    retry: NO_RETRY_ON_AUTH_ERROR,
+    retry: shouldRetryTaskQuery,
   });
 
   useTaskQueryErrorToast(query.error, "Failed to load task details.");
@@ -107,7 +99,7 @@ export function useTaskHistory(
     // different uncached task never flashes the prior task's audit trail.
     placeholderData: (prev, previousQuery) =>
       previousQuery?.queryKey[2] === normalizedTaskId ? prev : undefined,
-    retry: NO_RETRY_ON_AUTH_ERROR,
+    retry: shouldRetryTaskQuery,
   });
 
   useTaskQueryErrorToast(query.error, "Failed to load task history.");

@@ -14,6 +14,7 @@ import {
 import { useEffect, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { QueryErrorState } from "@/components/ui/query-error-state";
 import {
   Select,
   SelectContent,
@@ -29,6 +30,7 @@ import {
   SheetTitle,
 } from "@/components/ui/sheet";
 import { Skeleton } from "@/components/ui/skeleton";
+import { StateDisplay } from "@/components/ui/state-display";
 import { useTaskHistory } from "../hooks/use-ig-tasks";
 import {
   TASK_AUDIT_ACTION_LABELS,
@@ -220,7 +222,7 @@ export function TaskHistoryDrawer({
     setPage(1);
   }, [taskId]);
 
-  const { data, isLoading, isError, refetch } = useTaskHistory(
+  const { data, isLoading, isError, error, refetch } = useTaskHistory(
     open ? taskId : null,
     {
       action_type: actionType === "all" ? undefined : actionType,
@@ -299,26 +301,23 @@ export function TaskHistoryDrawer({
               ))}
             </div>
           ) : isError ? (
-            <div className="rounded-lg border border-destructive/20 bg-destructive/10 p-4 text-center space-y-2">
-              <p className="text-sm font-medium text-destructive">
-                Failed to load audit history.
-              </p>
-              <Button variant="outline" size="sm" onClick={() => refetch()}>
-                Retry
-              </Button>
-            </div>
+            <QueryErrorState
+              title="Failed to load audit history."
+              error={error}
+              onRetry={() => refetch()}
+            />
           ) : entries.length === 0 ? (
-            <div className="rounded-lg border border-dashed border-border p-8 text-center">
-              <History className="mx-auto h-8 w-8 text-muted-foreground/60 mb-2" />
-              <p className="text-sm font-medium text-foreground">
-                No history entries found
-              </p>
-              <p className="text-xs text-muted-foreground mt-1">
-                {actionType === "all"
+            <StateDisplay
+              variant="no-results"
+              size="sm"
+              className="rounded-lg border border-dashed border-border"
+              title="No history entries found"
+              description={
+                actionType === "all"
                   ? "No audit logs have been recorded for this task yet."
-                  : "Try selecting a different action filter."}
-              </p>
-            </div>
+                  : "Try selecting a different action filter."
+              }
+            />
           ) : (
             <ol className="space-y-0">
               {entries.map((entry) => (
