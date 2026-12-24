@@ -21,7 +21,7 @@ interface EditValues {
   hours?: MentorHours;
 }
 
-interface CurrentValues {
+export interface CurrentValues {
   about?: string | null;
   expertise?: string | null;
   linkedin?: string | null;
