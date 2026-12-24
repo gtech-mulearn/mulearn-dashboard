@@ -83,7 +83,11 @@ export const RefreshTokenResponseSchema = ApiResponseSchema(
 // ============================================
 
 export const ForgotPasswordRequestSchema = z.object({
-  emailOrMuid: z.string().min(1, "Email or MuID is required"),
+  emailOrMuid: z
+    .string()
+    .trim()
+    .min(1, "Email or MuID is required")
+    .max(255, "Email or MuID is too long"),
 });
 
 export const ForgotPasswordResponseSchema = ApiResponseSchema(z.object({}));

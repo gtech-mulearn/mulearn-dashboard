@@ -32,7 +32,11 @@ import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
 
 const forgotPasswordSchema = z.object({
-  emailOrMuid: z.string().min(1, "Email or MuID is required"),
+  emailOrMuid: z
+    .string()
+    .trim()
+    .min(1, "Email or MuID is required")
+    .max(255, "Email or MuID is too long"),
 });
 
 type ForgotPasswordValues = z.infer<typeof forgotPasswordSchema>;
@@ -63,8 +67,9 @@ export function ForgotPasswordForm({
         <CardHeader className="space-y-1">
           <CardTitle className="text-2xl font-bold">Check your email</CardTitle>
           <CardDescription>
-            We&apos;ve sent a password reset link to your email. Please check
-            your inbox and follow the instructions.
+            If an account exists for this email or μID, we&apos;ve sent a
+            password reset link. Check your inbox and spam folder; the link
+            expires in 15 minutes.
           </CardDescription>
         </CardHeader>
         <CardFooter className="flex justify-center">
