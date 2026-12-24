@@ -21,7 +21,18 @@ const PUBLIC_DASHBOARD_PREFIXES = [
   "/dashboard/problem-statements",
 ];
 
+// Exceptions under a public prefix that need a signed-in user. Being protected
+// also gets them the proxy's access-token recovery.
+const PROTECTED_DASHBOARD_PATTERNS = [
+  // /dashboard/interest-groups/<id>/learning-circles
+  /^\/dashboard\/interest-groups\/[^/]+\/learning-circles(?:\/|$)/,
+];
+
 export function isPublicDashboardRoute(pathname: string): boolean {
+  if (PROTECTED_DASHBOARD_PATTERNS.some((pattern) => pattern.test(pathname))) {
+    return false;
+  }
+
   // Public profile pages: /profile/<slug> (2 segments).
   // /dashboard/profile (2 segments) stays protected (the user's own profile).
   const parts = pathname.split("/").filter(Boolean);

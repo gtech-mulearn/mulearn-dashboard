@@ -18,7 +18,7 @@ export function ForgotPasswordClient() {
     try {
       await forgotPassword.mutateAsync(emailOrMuid);
       setIsSuccess(true);
-      toast.success("Reset link sent to your email!");
+      toast.success("If an account exists, we've sent a reset link.");
     } catch {}
   };
 

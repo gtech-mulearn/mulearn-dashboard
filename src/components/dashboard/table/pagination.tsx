@@ -8,7 +8,12 @@ type Props = {
   perPage: number;
   totalCount?: number;
   currentPageCount?: number;
+  /** Blocks both buttons, e.g. while the totals shown are from a previous query. */
+  disabled?: boolean;
 };
+
+const DISABLED_CLASS =
+  "aria-disabled:pointer-events-none aria-disabled:opacity-50";
 
 const Pagination = ({
   handlePreviousClick,
@@ -18,6 +23,7 @@ const Pagination = ({
   perPage,
   totalCount,
   currentPageCount,
+  disabled = false,
 }: Props) => {
   const total =
     totalCount ??
@@ -31,6 +37,8 @@ const Pagination = ({
       : currentPageCount !== undefined
         ? (currentPage - 1) * perPage + currentPageCount
         : currentPage * perPage;
+  const previousDisabled = disabled || currentPage <= 1;
+  const nextDisabled = disabled || currentPage >= totalPages;
 
   return (
     <>
@@ -52,8 +60,9 @@ const Pagination = ({
           <div className="flex w-full flex-wrap items-center justify-center gap-2 sm:w-auto sm:justify-normal">
             <Button
               variant="outline"
-              onClick={handlePreviousClick}
-              disabled={currentPage <= 1}
+              onClick={previousDisabled ? undefined : handlePreviousClick}
+              aria-disabled={previousDisabled}
+              className={DISABLED_CLASS}
               aria-label="Go to previous page"
             >
               Previous
@@ -65,8 +74,9 @@ const Pagination = ({
 
             <Button
               variant="default"
-              onClick={handleNextClick}
-              disabled={currentPage >= totalPages}
+              onClick={nextDisabled ? undefined : handleNextClick}
+              aria-disabled={nextDisabled}
+              className={DISABLED_CLASS}
               aria-label="Go to next page"
             >
               Next

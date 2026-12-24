@@ -18,15 +18,21 @@ import { hasAnyRole, hasPermission } from "./permissions";
 import { ADMIN_ROLES } from "./roles";
 
 /**
- * Check if the user is authenticated (has an access token).
- * Useful for lightweight checks in Server Components/Layouts.
+ * Check if the user has a session: an access token, or a refresh token the
+ * browser can exchange for one (the access token lasts only 15 minutes).
+ * Useful for lightweight checks in Server Components/Layouts; the tokens are
+ * not verified.
  *
- * @returns true if authenticated, false otherwise.
+ * @returns true if there is a session, false otherwise.
  */
 export async function isAuthenticated(): Promise<boolean> {
   const cookieStore = await cookies();
-  return !!cookieStore.get("accessToken")?.value;
+  return !!(
+    cookieStore.get("accessToken")?.value ||
+    cookieStore.get("refreshToken")?.value
+  );
 }
+
 // ─── Types ──────────────────────────────────────────────────
 
 export interface ServerUser {
