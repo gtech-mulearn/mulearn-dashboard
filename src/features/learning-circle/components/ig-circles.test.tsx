@@ -116,4 +116,21 @@ describe("IgCircleList", () => {
       ),
     );
   });
+
+  it("starts at page 1 again when returning to an earlier filter", async () => {
+    respondWith(30);
+    renderWithClient(<IgCircleList igId="ig-1" />);
+
+    fireEvent.click(
+      await screen.findByRole("button", { name: "Go to next page" }),
+    );
+    await screen.findByText("Circle 2-0");
+
+    fireEvent.click(screen.getByRole("button", { name: "Pending" }));
+    await screen.findByText("Circle 1-0");
+    fireEvent.click(screen.getByRole("button", { name: "All" }));
+
+    expect(await screen.findByText("Circle 1-0")).toBeInTheDocument();
+    expect(screen.queryByText("Circle 2-0")).toBeNull();
+  });
 });

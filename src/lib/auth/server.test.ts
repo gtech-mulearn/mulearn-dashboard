@@ -23,7 +23,12 @@ vi.mock("../../api/server", () => ({
 
 import { CAPABILITIES } from "./capabilities";
 import { ROLES } from "./roles";
-import { hasCapability, requireCapability, type ServerUser } from "./server";
+import {
+  hasCapability,
+  isAuthenticated,
+  requireCapability,
+  type ServerUser,
+} from "./server";
 
 const PUSH = CAPABILITIES.PUSH_NOTIFICATIONS;
 
@@ -40,6 +45,18 @@ function makeUser(roles: string[], dynamic_type: string[] = []): ServerUser {
     user_endgoals: [],
   };
 }
+
+describe("isAuthenticated", () => {
+  it("is true with only a refresh token (the access token has expired)", async () => {
+    mocks.refreshToken = "refresh";
+    await expect(isAuthenticated()).resolves.toBe(true);
+  });
+
+  it("is false for a visitor with no tokens", async () => {
+    mocks.refreshToken = undefined;
+    await expect(isAuthenticated()).resolves.toBe(false);
+  });
+});
 
 describe("hasCapability", () => {
   it("lets Admins in without a grant", () => {
