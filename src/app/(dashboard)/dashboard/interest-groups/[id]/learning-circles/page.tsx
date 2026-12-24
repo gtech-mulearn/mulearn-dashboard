@@ -20,7 +20,8 @@ export default async function InterestGroupLearningCirclesPage({
 }: {
   params: Promise<{ id: string }>;
 }) {
-  // Interest group routes are public; the circle list needs a signed-in user.
+  // The circle list needs a signed-in user, unlike other interest group routes
+  // (see the exception in lib/auth/public-routes.ts).
   await requireAuth();
   const { id } = await params;
 

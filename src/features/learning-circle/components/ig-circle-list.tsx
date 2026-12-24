@@ -53,6 +53,8 @@ export function IgCircleList({ igId }: { igId: string }) {
   const filterKey = JSON.stringify([igId, search, status]);
   const [paging, setPaging] = useState({ filterKey, page: 1 });
   const page = paging.filterKey === filterKey ? paging.page : 1;
+  // Forget the old page, so returning to the earlier filters doesn't restore it.
+  if (paging.filterKey !== filterKey) setPaging({ filterKey, page: 1 });
 
   const { data: igData } = useInterestGroupsList();
   const { data, isLoading, isError, isPlaceholderData, refetch } = useCircles(
@@ -65,6 +67,8 @@ export function IgCircleList({ igId }: { igId: string }) {
   const igName = interestGroups.find((group) => group.id === igId)?.name;
   const circles = data?.circles ?? [];
   const pagination = data?.pagination;
+  // Joining can empty the last page; the backend then answers with the new last.
+  const currentPage = Math.min(page, pagination?.totalPages ?? page);
   const isFiltered = Boolean(search || status);
 
   return (
@@ -192,18 +196,18 @@ export function IgCircleList({ igId }: { igId: string }) {
 
       {!isError && pagination && pagination.totalPages > 1 && (
         <Pagination
-          currentPage={page}
+          currentPage={currentPage}
           totalPages={pagination.totalPages}
           perPage={CIRCLES_PER_PAGE}
           totalCount={pagination.count}
           currentPageCount={circles.length}
           handlePreviousClick={() =>
-            setPaging({ filterKey, page: Math.max(1, page - 1) })
+            setPaging({ filterKey, page: Math.max(1, currentPage - 1) })
           }
           handleNextClick={() =>
             setPaging({
               filterKey,
-              page: Math.min(pagination.totalPages, page + 1),
+              page: Math.min(pagination.totalPages, currentPage + 1),
             })
           }
         />

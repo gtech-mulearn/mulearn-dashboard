@@ -21,6 +21,8 @@ vi.mock("sonner", () => ({
   toast: { success: vi.fn(), error: vi.fn(), warning: vi.fn() },
 }));
 
+import { toast } from "sonner";
+import { learningCircleKeys } from "./query-keys";
 import { useIsCirclePendingJoin, useJoinCircle } from "./use-learning-circle";
 
 function setup(circleId: string) {
@@ -121,5 +123,42 @@ describe("pending join requests", () => {
       expect(api.getMyPendingInvites).toHaveBeenCalledTimes(2),
     );
     expect(result.current.pending).toBe(false);
+  });
+
+  const notJoined = learningCircleKeys.circleList({ status: "not_joined" });
+  const pendingList = learningCircleKeys.circleList({ status: "pending" });
+
+  it("marks every cached circle list and the user's circles stale after joining", async () => {
+    const { result, queryClient } = setup("c6");
+    const keys = [notJoined, pendingList, learningCircleKeys.userCircles()];
+    for (const key of keys) queryClient.setQueryData(key, []);
+
+    await act(() => result.current.join.mutateAsync("c6"));
+
+    for (const key of keys) {
+      expect(queryClient.getQueryState(key)?.isInvalidated).toBe(true);
+    }
+  });
+
+  it("refreshes the lists when the server already has the request", async () => {
+    api.joinCircle.mockRejectedValue(
+      new Error("Join request already sent. Waiting for lead approval."),
+    );
+    const { result, queryClient } = setup("c7");
+    queryClient.setQueryData(notJoined, []);
+
+    act(() => result.current.join.mutate("c7"));
+
+    await waitFor(() =>
+      expect(queryClient.getQueryState(notJoined)?.isInvalidated).toBe(true),
+    );
+  });
+
+  it("shows the server's message, which differs for an accepted invitation", async () => {
+    const message = "Invitation accepted. You have joined the circle.";
+    api.joinCircle.mockResolvedValue(message);
+    const { result } = setup("c8");
+    await act(() => result.current.join.mutateAsync("c8"));
+    expect(toast.success).toHaveBeenLastCalledWith(message);
   });
 });
