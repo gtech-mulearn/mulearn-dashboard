@@ -117,6 +117,27 @@ describe("IgCircleList", () => {
     );
   });
 
+  it("keeps focus on Next while loading and on the last page, ignoring clicks", async () => {
+    respondWith(24);
+    renderWithClient(<IgCircleList igId="ig-1" />);
+    const next = await screen.findByRole("button", { name: "Go to next page" });
+
+    next.focus();
+    fireEvent.click(next);
+    await waitFor(() => expect(next).toHaveAttribute("aria-disabled", "true"));
+    // jsdom keeps focus on natively disabled buttons, so check that directly.
+    expect(next).not.toBeDisabled();
+
+    await screen.findByText("Circle 2-0");
+    expect(next).toHaveFocus();
+    expect(next).not.toBeDisabled();
+
+    const calls = mocks.getCircles.mock.calls.length;
+    fireEvent.click(next);
+    expect(screen.getByText("Page 2 of 2")).toBeInTheDocument();
+    expect(mocks.getCircles).toHaveBeenCalledTimes(calls);
+  });
+
   it("starts at page 1 again when returning to an earlier filter", async () => {
     respondWith(30);
     renderWithClient(<IgCircleList igId="ig-1" />);
