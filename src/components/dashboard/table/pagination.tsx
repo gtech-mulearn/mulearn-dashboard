@@ -8,6 +8,8 @@ type Props = {
   perPage: number;
   totalCount?: number;
   currentPageCount?: number;
+  /** Blocks both buttons, e.g. while the totals shown are from a previous query. */
+  disabled?: boolean;
 };
 
 const Pagination = ({
@@ -18,6 +20,7 @@ const Pagination = ({
   perPage,
   totalCount,
   currentPageCount,
+  disabled = false,
 }: Props) => {
   const total =
     totalCount ??
@@ -53,7 +56,7 @@ const Pagination = ({
             <Button
               variant="outline"
               onClick={handlePreviousClick}
-              disabled={currentPage <= 1}
+              disabled={disabled || currentPage <= 1}
               aria-label="Go to previous page"
             >
               Previous
@@ -66,7 +69,7 @@ const Pagination = ({
             <Button
               variant="default"
               onClick={handleNextClick}
-              disabled={currentPage >= totalPages}
+              disabled={disabled || currentPage >= totalPages}
               aria-label="Go to next page"
             >
               Next

@@ -201,6 +201,8 @@ export function IgCircleList({ igId }: { igId: string }) {
           perPage={CIRCLES_PER_PAGE}
           totalCount={pagination.count}
           currentPageCount={circles.length}
+          // Until the new results load, the totals belong to the previous query.
+          disabled={isPlaceholderData}
           handlePreviousClick={() =>
             setPaging({ filterKey, page: Math.max(1, currentPage - 1) })
           }
