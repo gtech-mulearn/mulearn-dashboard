@@ -27,7 +27,7 @@ import {
 import Image from "next/image";
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
-import type { AnchorHTMLAttributes } from "react";
+import type { AnchorHTMLAttributes, ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { MarkdownRenderer } from "@/components/ui/markdown-renderer";
@@ -35,7 +35,17 @@ import { IGIcon, useInterestGroupDetail } from "@/features/interest-groups";
 import { IgImpactProjects, IgSponsorChip } from "./ig-sponsor-and-projects";
 import { PersonCard } from "./person-card";
 
-export function InterestGroupDetailClient() {
+interface InterestGroupDetailClientProps {
+  /**
+   * Learning circles section. Passed in by the page because importing the
+   * learning-circle feature here would create a circular dependency.
+   */
+  learningCircles?: ReactNode;
+}
+
+export function InterestGroupDetailClient({
+  learningCircles,
+}: InterestGroupDetailClientProps) {
   const router = useRouter();
   const params = useParams();
   const id = Array.isArray(params?.id) ? params.id[0] : params?.id;
@@ -232,6 +242,8 @@ export function InterestGroupDetailClient() {
               />
             </div>
           )}
+
+          {learningCircles}
 
           {/* Prerequisites */}
           {group.prerequisites && group.prerequisites.length > 0 && (

@@ -207,12 +207,16 @@ export async function leaveCircle(circleId: string): Promise<void> {
 // ============================================
 
 /** Request to join a circle */
-export async function joinCircle(circleId: string): Promise<void> {
-  await apiClient.post(
+export async function joinCircle(
+  circleId: string,
+): Promise<string | undefined> {
+  const response = await apiClient.post(
     endpoints.learningCircle.join(circleId),
     {},
     EmptyResponseSchema,
   );
+  // Says whether a request was sent or a lead's invitation was accepted.
+  return response.message?.general?.[0];
 }
 
 /** Lead/creator: list pending join requests for a circle (GET join/<id>/) */
