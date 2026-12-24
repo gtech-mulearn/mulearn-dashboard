@@ -136,6 +136,28 @@ export async function requireRole(
 }
 
 /**
+ * Require either a static role from `allowedRoles` OR a dynamic predicate
+ * match (e.g. per-IG `"{code} IGLead"` or cluster-lead roles).
+ * Mirrors `proxy.ts` route-access evaluation on the server.
+ */
+export async function requireRoleOrDynamic(
+  allowedRoles: readonly string[],
+  dynamicCheck: (userRoles: readonly string[]) => boolean,
+): Promise<ServerUser> {
+  const user = await requireAuth();
+
+  const hasStatic =
+    allowedRoles.length > 0 && hasAnyRole(user.roles, allowedRoles);
+  const hasDynamic = dynamicCheck(user.roles);
+
+  if (!hasStatic && !hasDynamic) {
+    redirect("/dashboard?unauthorized=true");
+  }
+
+  return user;
+}
+
+/**
  * Require a specific permission in a Server Component.
  * Redirects to `/dashboard` with `unauthorized=true` if the user
  * doesn't have the required permission.

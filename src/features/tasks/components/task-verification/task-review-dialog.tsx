@@ -1,6 +1,8 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
+import { ChevronDown, ChevronUp } from "lucide-react";
+import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { Badge } from "@/components/ui/badge";
@@ -20,9 +22,19 @@ import {
   FormLabel,
   FormMessage,
 } from "@/components/ui/form";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Switch } from "@/components/ui/switch";
 import { Textarea } from "@/components/ui/textarea";
+import { usePermissions } from "@/hooks/use-permissions";
+import { ROLES } from "@/lib/auth/roles";
+import { localInputToUtcIso } from "@/lib/datetime";
 import { useReviewTask } from "../../hooks";
-import type { TaskReviewAction, TaskVerificationItem } from "../../schemas";
+import type {
+  ReviewActionValues,
+  TaskReviewAction,
+  TaskVerificationItem,
+} from "../../schemas";
 
 const ReasonSchema = z.object({
   reason: z.string().trim().min(1, "Add a reason so the requester knows why."),
@@ -74,6 +86,15 @@ export function TaskReviewDialog({
   onOpenChange,
 }: TaskReviewDialogProps) {
   const { mutate: review, isPending } = useReviewTask();
+  const { hasRole } = usePermissions();
+  const isAdmin = hasRole([ROLES.ADMIN]);
+
+  // Admin-only optional approval overrides (never shown or sent for non-Admins).
+  const [showAdminSettings, setShowAdminSettings] = useState(false);
+  const [usageCount, setUsageCount] = useState<string>("1");
+  const [variableKarma, setVariableKarma] = useState(false);
+  const [bonusKarma, setBonusKarma] = useState<string>("0");
+  const [bonusTime, setBonusTime] = useState<string>("");
 
   const reasonForm = useForm<ReasonValues>({
     resolver: zodResolver(ReasonSchema),
@@ -82,14 +103,43 @@ export function TaskReviewDialog({
 
   const copy = action === "approve" ? null : COPY[action];
 
+  function resetAdminOverrides() {
+    setShowAdminSettings(false);
+    setUsageCount("1");
+    setVariableKarma(false);
+    setBonusKarma("0");
+    setBonusTime("");
+  }
+
   function onApproveSubmit() {
     if (!task) return;
+    const payload: ReviewActionValues = { action: "approve" };
+
+    if (isAdmin && showAdminSettings) {
+      const parsedUsage = Number.parseInt(usageCount, 10);
+      if (Number.isFinite(parsedUsage) && parsedUsage >= 1) {
+        payload.usage_count = parsedUsage;
+      }
+      payload.variable_karma = variableKarma;
+      const parsedBonus = Number.parseInt(bonusKarma, 10);
+      payload.bonus_karma =
+        Number.isFinite(parsedBonus) && parsedBonus >= 0 ? parsedBonus : 0;
+      payload.bonus_time = bonusTime.trim()
+        ? (localInputToUtcIso(bonusTime.trim()) ?? null)
+        : null;
+    }
+
     review(
       {
         taskId: task.id,
-        data: { action: "approve" },
+        data: payload,
       },
-      { onSuccess: () => onOpenChange(false) },
+      {
+        onSuccess: () => {
+          resetAdminOverrides();
+          onOpenChange(false);
+        },
+      },
     );
   }
 
@@ -110,7 +160,13 @@ export function TaskReviewDialog({
   }
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        if (!next) resetAdminOverrides();
+        onOpenChange(next);
+      }}
+    >
       <DialogContent className="max-w-2xl max-h-[90vh] overflow-hidden flex flex-col bg-card text-foreground border border-border">
         <DialogHeader>
           <DialogTitle className="text-lg font-bold">
@@ -139,6 +195,17 @@ export function TaskReviewDialog({
               </p>
             </div>
 
+            {task.rejection_reason && (
+              <div className="rounded-lg border border-warning/30 bg-warning/10 p-3 space-y-1">
+                <p className="text-xs font-semibold uppercase text-warning">
+                  Previous Feedback
+                </p>
+                <p className="text-sm text-foreground whitespace-pre-wrap">
+                  {task.rejection_reason}
+                </p>
+              </div>
+            )}
+
             <div className="grid grid-cols-2 gap-4 text-sm">
               <div>
                 <span className="text-xs font-semibold text-muted-foreground uppercase">
@@ -158,9 +225,24 @@ export function TaskReviewDialog({
                 <span className="text-xs font-semibold text-muted-foreground uppercase">
                   Interest Group
                 </span>
-                <p className="font-medium text-foreground">
-                  {task.ig?.name || "—"}
-                </p>
+                <div className="flex flex-wrap items-center gap-1.5 mt-0.5">
+                  <p className="font-medium text-foreground">
+                    {task.ig?.name || "—"}
+                  </p>
+                  {task.ig?.code && (
+                    <Badge variant="outline" className="text-[10px] font-mono">
+                      {task.ig.code}
+                    </Badge>
+                  )}
+                  {task.ig?.category && (
+                    <Badge
+                      variant="secondary"
+                      className="text-[10px] capitalize"
+                    >
+                      {task.ig.category}
+                    </Badge>
+                  )}
+                </div>
               </div>
               <div>
                 <span className="text-xs font-semibold text-muted-foreground uppercase">
@@ -171,6 +253,76 @@ export function TaskReviewDialog({
                 </p>
               </div>
             </div>
+
+            {!copy && isAdmin && (
+              <div className="rounded-lg border border-border bg-muted/20 p-3 space-y-3">
+                <button
+                  type="button"
+                  onClick={() => setShowAdminSettings((prev) => !prev)}
+                  className="flex w-full items-center justify-between text-left text-sm font-medium text-foreground"
+                >
+                  <span>Task Settings (Admin only, optional)</span>
+                  {showAdminSettings ? (
+                    <ChevronUp className="h-4 w-4 text-muted-foreground" />
+                  ) : (
+                    <ChevronDown className="h-4 w-4 text-muted-foreground" />
+                  )}
+                </button>
+
+                {showAdminSettings && (
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-border/60">
+                    <div className="space-y-1.5">
+                      <Label htmlFor="review-usage-count" className="text-xs">
+                        Usage Count
+                      </Label>
+                      <Input
+                        id="review-usage-count"
+                        type="number"
+                        min={1}
+                        value={usageCount}
+                        onChange={(e) => setUsageCount(e.target.value)}
+                      />
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label htmlFor="review-bonus-karma" className="text-xs">
+                        Bonus Karma
+                      </Label>
+                      <Input
+                        id="review-bonus-karma"
+                        type="number"
+                        min={0}
+                        value={bonusKarma}
+                        onChange={(e) => setBonusKarma(e.target.value)}
+                      />
+                    </div>
+                    <div className="space-y-1.5">
+                      <Label htmlFor="review-bonus-time" className="text-xs">
+                        Bonus Deadline (optional)
+                      </Label>
+                      <Input
+                        id="review-bonus-time"
+                        type="datetime-local"
+                        value={bonusTime}
+                        onChange={(e) => setBonusTime(e.target.value)}
+                      />
+                    </div>
+                    <div className="flex items-center gap-2 pt-5">
+                      <Switch
+                        id="review-variable-karma"
+                        checked={variableKarma}
+                        onCheckedChange={setVariableKarma}
+                      />
+                      <Label
+                        htmlFor="review-variable-karma"
+                        className="text-xs font-medium"
+                      >
+                        Variable Karma
+                      </Label>
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
           </div>
         )}
 

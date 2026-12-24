@@ -14,7 +14,13 @@
  * and `<RoleGate>` will automatically reflect the change.
  */
 
-import { isIgCampusLeadRole, ROLES, type RoleValue } from "./roles";
+import {
+  hasIgClusterLeadRole,
+  hasIgLeadRole,
+  isIgCampusLeadRole,
+  ROLES,
+  type RoleValue,
+} from "./roles";
 
 /**
  * Per-IG roles that manage events: "{code} IGLead" and "{code} CampusIGLead"
@@ -71,6 +77,8 @@ export const PERMISSIONS = {
   "tasks:create": [ROLES.ADMIN],
   "tasks:bulk_import": [ROLES.ADMIN],
   "task_type:manage": [ROLES.ADMIN],
+  "tasks:verify": [ROLES.ADMIN, ROLES.IG_CLUSTER_LEAD],
+  "ig_tasks:manage": [],
 
   // ── Karma ─────────────────────────────────────────────────
   "karma_voucher:manage": [ROLES.ADMIN],
@@ -195,6 +203,11 @@ export const DYNAMIC_PERMISSION_CHECKS: Partial<
 > = {
   "ig:lead": (roles) =>
     roles.some((r) => r.endsWith(" IGLead")) || roles.includes(ROLES.ADMIN),
+
+  "ig_tasks:manage": (roles) => hasIgLeadRole(roles),
+
+  "tasks:verify": (roles) =>
+    roles.includes(ROLES.ADMIN) || hasIgClusterLeadRole(roles),
 
   "events:manage": hasDynamicEventManagerRole,
 
