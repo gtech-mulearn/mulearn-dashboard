@@ -12,6 +12,9 @@ type Props = {
   disabled?: boolean;
 };
 
+const DISABLED_CLASS =
+  "aria-disabled:pointer-events-none aria-disabled:opacity-50";
+
 const Pagination = ({
   handlePreviousClick,
   handleNextClick,
@@ -34,6 +37,8 @@ const Pagination = ({
       : currentPageCount !== undefined
         ? (currentPage - 1) * perPage + currentPageCount
         : currentPage * perPage;
+  const previousDisabled = disabled || currentPage <= 1;
+  const nextDisabled = disabled || currentPage >= totalPages;
 
   return (
     <>
@@ -55,8 +60,9 @@ const Pagination = ({
           <div className="flex w-full flex-wrap items-center justify-center gap-2 sm:w-auto sm:justify-normal">
             <Button
               variant="outline"
-              onClick={handlePreviousClick}
-              disabled={disabled || currentPage <= 1}
+              onClick={previousDisabled ? undefined : handlePreviousClick}
+              aria-disabled={previousDisabled}
+              className={DISABLED_CLASS}
               aria-label="Go to previous page"
             >
               Previous
@@ -68,8 +74,9 @@ const Pagination = ({
 
             <Button
               variant="default"
-              onClick={handleNextClick}
-              disabled={disabled || currentPage >= totalPages}
+              onClick={nextDisabled ? undefined : handleNextClick}
+              aria-disabled={nextDisabled}
+              className={DISABLED_CLASS}
               aria-label="Go to next page"
             >
               Next
