@@ -171,3 +171,15 @@ Content-Security-Policy: default-src 'self' blob: data:; connect-src 'self' blob
 **Files.** Deleted: `src/features/courses/**`, `src/app/(dashboard)/dashboard/courses/{page,courses-client}.tsx`. Changed: `src/api/endpoints.ts`, `src/features/tour/steps/pages/student.ts`, `src/features/auth/api/register.api.ts`, `src/features/auth/api/index.ts`, `src/features/auth/index.ts`, `src/features/achievements/api/achievements.api.ts`, `.changeset/remove-retired-courses.md`.
 
 **Tests.** `src/features/achievements/api/audit-logs.api.test.ts` (the log is read from `audit/{muid}/`). The deletions are covered by the typecheck: nothing imports the removed code. The local `.next/types` (git-ignored build output from an older build) still listed the Courses page, so it was regenerated with `bunx next typegen` before the typecheck.
+
+### D8. Retired hackathon access removed
+
+**What changed.** The `/dashboard/hackathon` entry in `src/lib/auth/route-access.ts` and the `hackathons:manage` permission in `src/lib/auth/permissions.ts` are removed. Neither had a page or a caller. Hackathons stay available as events (`event_type` `hackathon`).
+
+**Why.** Nothing calls `api/v1/hackathon/`, and the module is retired in Rust. The ADR names these two dashboard leftovers for removal.
+
+**Rust source.** `mulearn-rs/docs/adr/0035-hackathon-module-retired.md` (Context, Consequences).
+
+**Files.** `src/lib/auth/route-access.ts`, `src/lib/auth/permissions.ts`.
+
+**Tests.** `src/lib/auth/route-access.test.ts` (no route entry and no permission remain).

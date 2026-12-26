@@ -114,7 +114,6 @@ export const PERMISSIONS = {
     ROLES.CAMPUS_LEAD,
     ROLES.COMPANY,
   ],
-  "hackathons:manage": [ROLES.ADMIN],
 
   // ── Roles Management ──────────────────────────────────────
   "roles:manage": [ROLES.ADMIN],

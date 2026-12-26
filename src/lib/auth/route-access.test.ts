@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
+import { PERMISSIONS } from "./permissions";
 import { ADMIN_ROLES, ROLES } from "./roles";
-import { findRouteConfig } from "./route-access";
+import { findRouteConfig, routeAccessMap } from "./route-access";
 
 // The unified Role Verification page is Admin-only (spec D3). Every route
 // that leads into it must be too, or Fellows land on a page whose APIs all
@@ -27,6 +28,14 @@ describe.each([
   it("is for its lead only, not for Admins", () => {
     expect(findRouteConfig(path)?.roles).toEqual(roles);
     expect(findRouteConfig(path)?.roles).not.toContain(ROLES.ADMIN);
+  });
+});
+
+// Hackathons are retired; they run as events (mulearn-rs ADR 0035).
+describe("retired hackathon access", () => {
+  it("has no route entry and no permission", () => {
+    expect(routeAccessMap).not.toHaveProperty(["/dashboard/hackathon"]);
+    expect(PERMISSIONS).not.toHaveProperty(["hackathons:manage"]);
   });
 });
 

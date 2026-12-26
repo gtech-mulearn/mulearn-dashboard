@@ -58,7 +58,6 @@ export const routeAccessMap: Record<string, RouteConfig> = {
   "/dashboard/search": { roles: [] },
   "/dashboard/settings": { roles: [] },
   "/dashboard/settings/organization": { roles: CAMPUS_SETTINGS_ROLES },
-  "/dashboard/hackathon": { roles: [] },
   "/dashboard/events": { roles: [] },
   "/dashboard/problem-statements": { roles: [] },
   "/dashboard/connect-discord": { roles: [] },
