@@ -218,6 +218,18 @@ Content-Security-Policy: default-src 'self' blob: data:; connect-src 'self' blob
 
 **Not changed.** About 30 other places compare `error.status` with 403 or 404 (mentor, campus, events, problem statements, home). Each needs checking against its backend route before it changes.
 
+### Fix 2. A rejected event no longer breaks Manage Events
+
+**What changed.** `rejected` joins `EventStatus` (`src/features/events/types/events.types.ts`), `EVENT_STATUS_MAP` and `EVENT_STATUS_DOT_STYLES` (`src/features/events/constants/events.constants.ts`) and the list filter schema (`src/features/events/schemas/events.schema.ts`). `EventStatusBadge` shows a status it does not know as plain text in place of reading a missing entry.
+
+**Why.** Django's reject action sets `status = 'rejected'` (`api/dashboard/events/admin_views.py`, `Event.Status.REJECTED` in `db/events.py`), and Rust keeps that. The dashboard's status map had no `rejected` entry, so `EVENT_STATUS_MAP[status].className` threw and the error boundary replaced the whole Manage Events page as soon as one rejected event was in the list. The end-to-end crawl hit it as the admin; the test data holds 24 rejected events, the dev clone none yet. This happens with Django too; it is not a Rust difference.
+
+**Files.** `src/features/events/types/events.types.ts`, `src/features/events/constants/events.constants.ts`, `src/features/events/schemas/events.schema.ts`, `src/features/events/components/event-status-badge.tsx`, `.changeset/event-status-rejected.md`.
+
+**Tests.** `src/features/events/components/event-status-badge.test.tsx` (a rejected event's label and style; an unknown status shown as text). Two hand mutants (no fallback, wrong label) each fail a test.
+
+**Not changed.** The status pills and the `?status=` URL filter on Manage Events still offer no "Rejected" choice.
+
 ## Dashboard calls that Rust does not serve
 
 **Method.** Every `/api/v1/...` path in `src` (not tests) was compared with every route the Rust server mounts. The Rust routes were read from the `.route(...)` calls in `mulearn-rs/crates/*/src`, with prefix constants, route closures, `path!` macros and loops resolved. Four routers build part of a path from a method call (`Kind::segment`, `Level::path`, `Show::slug`, `referral::PREFIX`), so those were filled in by hand from the source. A `${...}` in a dashboard path matches any one path segment. Query strings were ignored. The check compares paths only, not methods. Of 530 distinct dashboard paths, these are not mounted by Rust:
