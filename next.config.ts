@@ -1,11 +1,15 @@
 import type { NextConfig } from "next";
-import { apiImagePatterns, readApiHostSettings } from "./config/api-hosts";
+import {
+  apiImagePatterns,
+  contentSecurityPolicy,
+  readApiHostSettings,
+} from "./config/api-hosts";
 
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const pkg = require("./package.json") as { version: string };
 
-// The API's image hosts. NEXT_PUBLIC_ALLOW_LOCAL_API=true lets a local http
-// backend in (development only).
+// The API's image hosts and the CSP. NEXT_PUBLIC_ALLOW_LOCAL_API=true lets a
+// local http backend in (development only); unset, the CSP is unchanged.
 const apiHosts = readApiHostSettings(process.env);
 
 const nextConfig: NextConfig = {
@@ -68,20 +72,7 @@ const nextConfig: NextConfig = {
         headers: [
           {
             key: "Content-Security-Policy",
-            value:
-              "default-src 'self' blob: data:; " +
-              "connect-src 'self' blob: data: https:; " +
-              "script-src 'self' 'unsafe-inline' 'unsafe-eval' blob: https:; " +
-              "style-src 'self' 'unsafe-inline'; " +
-              "img-src 'self' blob: data: https: *; " +
-              "media-src 'self' blob: data: https: *; " +
-              "font-src 'self' data: https:; " +
-              "object-src 'none'; " +
-              "frame-src 'self' blob: data: https:; " +
-              "frame-ancestors 'none'; " +
-              "worker-src 'self' blob: data:; " +
-              "child-src 'self' blob: data:; " +
-              "upgrade-insecure-requests;",
+            value: contentSecurityPolicy(apiHosts),
           },
           {
             key: "X-Content-Type-Options",

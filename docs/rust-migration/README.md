@@ -128,3 +128,29 @@ Rust answers CORS for every origin, as Django does (`mulearn-rs/crates/platform/
 **Files.** `config/api-hosts.ts` (new), `next.config.ts`, `.env.example`.
 
 **Tests.** `config/api-hosts.test.ts`: the flag reads only the exact text `true`; https API and media patterns (with a base path); http only with the flag; malformed and non-http URLs ignored. The config was also loaded through Next's own loader (`next/dist/server/config`) with the flag on and off: it validates, and `dangerouslyAllowLocalIP` and the patterns are as described.
+
+### D6. CSP for a local http API
+
+**What changed.** The Content-Security-Policy is built by `contentSecurityPolicy` in `config/api-hosts.ts`. With `NEXT_PUBLIC_ALLOW_LOCAL_API=true` and an http `NEXT_PUBLIC_DJANGO_API_URL`, the API's origin is added to `connect-src` and `img-src`, and `upgrade-insecure-requests` is dropped. In every other case (flag unset, or an https API) the policy is byte for byte the one the dashboard sent before. The other security headers do not change.
+
+**Why.** `connect-src` allowed only `https:`, so the browser blocked every call to `http://127.0.0.1:8200`, and `upgrade-insecure-requests` would turn those calls into https, which a local backend does not serve. Without this, the dashboard cannot run against a local Rust backend at all. This is a development aid; no Rust document requires it.
+
+**Generated headers.** Read from `next.config.ts`'s `headers()`.
+
+Before (any environment), and after with the flag unset or an https API:
+
+```
+Content-Security-Policy: default-src 'self' blob: data:; connect-src 'self' blob: data: https:; script-src 'self' 'unsafe-inline' 'unsafe-eval' blob: https:; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data: https: *; media-src 'self' blob: data: https: *; font-src 'self' data: https:; object-src 'none'; frame-src 'self' blob: data: https:; frame-ancestors 'none'; worker-src 'self' blob: data:; child-src 'self' blob: data:; upgrade-insecure-requests;
+```
+
+After, with `NEXT_PUBLIC_ALLOW_LOCAL_API=true` and `NEXT_PUBLIC_DJANGO_API_URL=http://127.0.0.1:8200`:
+
+```
+Content-Security-Policy: default-src 'self' blob: data:; connect-src 'self' blob: data: https: http://127.0.0.1:8200; script-src 'self' 'unsafe-inline' 'unsafe-eval' blob: https:; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data: https: * http://127.0.0.1:8200; media-src 'self' blob: data: https: *; font-src 'self' data: https:; object-src 'none'; frame-src 'self' blob: data: https:; frame-ancestors 'none'; worker-src 'self' blob: data:; child-src 'self' blob: data:;
+```
+
+`X-Content-Type-Options`, `Referrer-Policy`, `Strict-Transport-Security`, `Permissions-Policy` and `X-Frame-Options` are the same in all cases.
+
+**Files.** `config/api-hosts.ts`, `next.config.ts`.
+
+**Tests.** `config/api-hosts.test.ts` pins the production policy as a literal string and checks it is returned with the flag off for no API URL, an https API and an http API, and with the flag on for an https API. With the flag on and an http API it checks the two added sources, the dropped `upgrade-insecure-requests`, and that nothing else moves. `localApiOrigin` is checked for https, malformed and missing URLs and the flag off. The config also loads through Next's own loader with the flag on and off.
