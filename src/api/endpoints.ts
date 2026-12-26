@@ -55,6 +55,10 @@ export const endpoints = {
     validate: "/api/v1/register/validate/",
     /** POST - Verify email doesn't exist */
     emailVerification: "/api/v1/register/email-verification/",
+    /** POST {email} - Email a 6-digit code to a signup address */
+    emailCode: "/api/v1/register/email-code/",
+    /** POST {email, code} - Trade a signup code for an email_verification_token */
+    emailCodeVerify: "/api/v1/register/email-code/verify/",
     /** POST - Validate Learning Circle user before registration */
     lcUserValidation: "/api/v1/register/lc/user-validation/",
     /** GET - Initiate Discord connection during registration */
@@ -65,6 +69,23 @@ export const endpoints = {
     userState: "/api/v1/register/user-state/",
     /** GET - Detect user's zone from IP */
     userZone: "/api/v1/register/user-zone/",
+  },
+
+  // ============================================
+  // Email Verification Endpoints
+  // (mulearn-rs crates/email_verification/src/lib.rs)
+  // ============================================
+  emailVerification: {
+    /** GET - {email, verified, verified_at, via, has_password} */
+    status: "/api/v1/email-verification/status/",
+    /** POST - Email a code to the current address */
+    verifyRequest: "/api/v1/email-verification/verify/request/",
+    /** POST {code} - Confirm the current address */
+    verifyConfirm: "/api/v1/email-verification/verify/confirm/",
+    /** POST {new_email, current_password?} - Start an email change (code goes to the new address) */
+    changeRequest: "/api/v1/email-verification/change/request/",
+    /** POST {code} - Finish an email change */
+    changeConfirm: "/api/v1/email-verification/change/confirm/",
   },
 
   // ============================================
