@@ -25,7 +25,6 @@ export {
   updateCompanyRegistration,
   uploadCompanyAsset,
   uploadVerificationDocument,
-  validateRegistrationData,
   verifyResetToken,
 } from "./api";
 export type {

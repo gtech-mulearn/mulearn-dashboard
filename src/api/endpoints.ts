@@ -51,8 +51,6 @@ export const endpoints = {
   register: {
     /** POST - Create new user account */
     create: "/api/v1/register/",
-    /** PUT - Validate registration data before submit */
-    validate: "/api/v1/register/validate/",
     /** POST - Verify email doesn't exist */
     emailVerification: "/api/v1/register/email-verification/",
     /** POST {email} - Email a 6-digit code to a signup address */
@@ -870,7 +868,6 @@ export const endpoints = {
 
     /** Audit & Logs */
     auditLogs: (muid: string) => `/api/v1/dashboard/achievement/audit/${muid}/`,
-    auditLogsAll: "/api/v1/dashboard/achievement/audit/",
     bulkIssue: "/api/v1/dashboard/achievement/bulk-issue/",
     bulkIssueTemplate: "/api/v1/dashboard/achievement/bulk-issue/template/",
     issuedLog: "/api/v1/dashboard/achievement/issued-log/",
@@ -985,31 +982,6 @@ export const endpoints = {
     /** GET - Export meeting attendees as CSV (owner/lead only) */
     meetingReportExport: (id: string) =>
       `/api/v1/dashboard/learningcircle/meeting/report/export/${id}/`,
-  },
-
-  // ============================================
-  // Integrations - Courses (Wadhwani + OpenGrad)
-  // ============================================
-  integrations: {
-    wadhwani: {
-      /** POST - Get client token */
-      token: "/api/v1/integrations/wadhwani/auth-token/",
-      /** POST - Get course list */
-      courses: "/api/v1/integrations/wadhwani/course-details/",
-      /** POST - Enroll/Login to course */
-      enroll: "/api/v1/integrations/wadhwani/user-login/",
-      /** GET - Wadhwani Sheet URL */
-      sheet:
-        "https://opensheet.elk.sh/1LEvZozIVVquXjSvtptQcjiU0_WFaxVuEYBCYyCdsCtY/sheet",
-    },
-    openGrad: {
-      /** POST - Get client token */
-      token: "/api/v1/integrations/OpenGrad/auth-token/",
-      /** POST - Get course list */
-      courses: "/api/v1/integrations/OpenGrad/course-details/",
-      /** POST - Enroll/Login to course */
-      enroll: "/api/v1/integrations/OpenGrad/user-login/",
-    },
   },
 
   // ============================================

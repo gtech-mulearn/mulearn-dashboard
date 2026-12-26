@@ -315,11 +315,16 @@ export async function fetchIssuedLogs(
 // Audit Logs
 // ==========================================
 
+/**
+ * The audit log of one member. The backend has no log of every member
+ * (mulearn-rs crates/achievements serves only `audit/{muid}/`), and
+ * useAuditLogs runs only with a μID.
+ */
 export async function fetchAuditLogs(muid: string): Promise<AuditLog[]> {
-  const url = muid.trim()
-    ? endpoints.achievements.auditLogs(muid)
-    : endpoints.achievements.auditLogsAll;
-  const res = await apiClient.get(url, AuditLogListResponseSchema);
+  const res = await apiClient.get(
+    endpoints.achievements.auditLogs(muid),
+    AuditLogListResponseSchema,
+  );
   return res.response;
 }
 

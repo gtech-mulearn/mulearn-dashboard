@@ -154,3 +154,20 @@ Content-Security-Policy: default-src 'self' blob: data:; connect-src 'self' blob
 **Files.** `config/api-hosts.ts`, `next.config.ts`.
 
 **Tests.** `config/api-hosts.test.ts` pins the production policy as a literal string and checks it is returned with the flag off for no API URL, an https API and an http API, and with the flag on for an https API. With the flag on and an http API it checks the two added sources, the dropped `upgrade-insecure-requests`, and that nothing else moves. `localApiOrigin` is checked for https, malformed and missing URLs and the flag off. The config also loads through Next's own loader with the flag on and off.
+
+### D7. Retired Wadhwani courses, OpenGrad and two dead endpoints removed
+
+**What changed.**
+
+- The Courses page (`/dashboard/courses`, titled Learning Hub) and its feature (`src/features/courses/`) are deleted, with its in-page tour step. The page showed only the Wadhwani Foundation section; the OpenGrad section was commented out. No menu entry or link pointed to the page.
+- `endpoints.integrations` (the three Wadhwani routes, the Wadhwani sheet URL and the three OpenGrad routes) is removed.
+- `endpoints.register.validate` and `validateRegistrationData` are removed. Nothing called the function.
+- `endpoints.achievements.auditLogsAll` is removed, and `fetchAuditLogs` always reads `audit/{muid}/`. Its only caller, `useAuditLogs`, runs only with a μID, so the list-everything branch never ran.
+
+**Why.** The owner retired Wadhwani; Rust answers `integrations/wadhwani/...` with the JSON 404, and the ADR asks for the dashboard's Courses calls to be removed. Rust has no OpenGrad integration at all (its integrations crate serves KKEM and QSeverse only). Rust serves no `register/validate/` and no `dashboard/achievement/audit/` list, only `audit/{muid}/`.
+
+**Rust source.** `mulearn-rs/docs/adr/0020-wadhwani-is-retired.md` (Consequences), `mulearn-rs/docs/modules/integrations/README.md`, `mulearn-rs/crates/accounts/src/lib.rs` (register routes, no `validate/`), `mulearn-rs/crates/achievements/src/lib.rs` (`audit/{muid}/`).
+
+**Files.** Deleted: `src/features/courses/**`, `src/app/(dashboard)/dashboard/courses/{page,courses-client}.tsx`. Changed: `src/api/endpoints.ts`, `src/features/tour/steps/pages/student.ts`, `src/features/auth/api/register.api.ts`, `src/features/auth/api/index.ts`, `src/features/auth/index.ts`, `src/features/achievements/api/achievements.api.ts`, `.changeset/remove-retired-courses.md`.
+
+**Tests.** `src/features/achievements/api/audit-logs.api.test.ts` (the log is read from `audit/{muid}/`). The deletions are covered by the typecheck: nothing imports the removed code. The local `.next/types` (git-ignored build output from an older build) still listed the Courses page, so it was regenerated with `bunx next typegen` before the typecheck.

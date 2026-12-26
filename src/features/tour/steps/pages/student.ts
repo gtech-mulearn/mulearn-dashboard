@@ -6,7 +6,7 @@
  * In-page tours for pages every member-role (Student, Pre Member, Fellow,
  * Mentor, Company, IG Lead, Enabler, Intern, Campus roles) can reach —
  * μJourney, Interest Groups, Learning Circle, Search, Projects, Events,
- * Weekly Twitches, Leaderboard, µVerse, Courses, Sessions, Settings, etc.
+ * Weekly Twitches, Leaderboard, µVerse, Sessions, Settings, etc.
  * Populated incrementally; each entry is a `PageTourConfig` targeting one
  * route via `data-tour-id` attributes added to that page's components.
  */
@@ -275,26 +275,6 @@ export const studentPageTours: readonly PageTourConfig[] = [
         elementId: "page:leaderboard:list",
         title: "Full Rankings",
         description: "Everyone else's rank and karma, below the podium.",
-      },
-    ],
-  },
-
-  {
-    route: "/dashboard/courses",
-    version: 1,
-    steps: [
-      {
-        id: "courses-intro",
-        title: "Learning Hub",
-        description:
-          "Curated courses from our partners to boost your skills and employability.",
-        centered: true,
-      },
-      {
-        id: "courses-grid",
-        elementId: "page:courses:grid",
-        title: "Course Cards",
-        description: "Open a course to view it or enroll.",
       },
     ],
   },
