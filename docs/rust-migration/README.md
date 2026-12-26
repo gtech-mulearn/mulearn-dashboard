@@ -193,3 +193,15 @@ Content-Security-Policy: default-src 'self' blob: data:; connect-src 'self' blob
 **Rust source.** `mulearn-rs/crates/achievements/src/holders.rs`, `mulearn-rs/docs/modules/achievements/README.md` (W2-IGA-48).
 
 **Tests.** `src/features/profile/schemas/achievement.schema.test.ts` (the Rust list without `user_id` and the Django list with it both parse).
+
+### Optional 2. A college change that waits for the campus
+
+**What changed.** `editCollege` reads `verified` from the change-college answer and returns `{pending, message}`. When `verified` is `false`, `useEditCollege` shows the backend's message as an info toast ("… It waits for the campus to approve it."). A verified change, or Django's answer (no `verified`), shows nothing new.
+
+**Why.** Rust makes a moved or new college membership unverified until the new college's Campus Lead or an Admin approves it, and adds `verified: false` so a client can say so. The profile shows the new college at once, so without the notice the member cannot tell it is pending.
+
+**Rust source.** `mulearn-rs/docs/adr/0028-college-change-waits-for-campus-approval.md`, `mulearn-rs/crates/catalog/src/college_change.rs` (`Answer`, `message`).
+
+**Files.** `src/features/profile/schemas/profile.schema.ts` (`CollegeChangeResponseSchema`), `src/features/profile/api/profile.api.ts`, `src/features/profile/hooks/use-profile.ts`, `.changeset/college-change-pending.md`.
+
+**Tests.** `src/features/profile/api/college-change.api.test.ts` (route, method and body; pending for `verified: false`; not pending for `true` or a missing `verified`), `src/features/profile/hooks/use-edit-college.test.tsx` (the info toast only when pending).

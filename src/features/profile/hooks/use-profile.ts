@@ -243,6 +243,16 @@ export function useEditCollege(options: { suppressErrorToast?: boolean } = {}) {
       organization: string;
       department: string;
     }) => editCollege(organization, department),
+    // A new college waits for its campus to approve the membership (ADR 0028
+    // in mulearn-rs); say so, since the profile shows the college at once.
+    onSuccess: (result) => {
+      if (result.pending) {
+        toast.info(
+          result.message ??
+            "Your college change waits for the campus to approve it.",
+        );
+      }
+    },
     onError: (error) => {
       if (!options.suppressErrorToast) {
         toast.error(

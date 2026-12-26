@@ -562,3 +562,13 @@ export type TogglePublicProfileRequest = z.infer<
 
 export const EmptyResponseSchema = ApiResponseSchema(z.object({}));
 export type EmptyResponse = z.infer<typeof EmptyResponseSchema>;
+
+/**
+ * `PATCH dashboard/college/change-college/`. The Rust backend adds
+ * `verified`: a moved or new college membership is unverified until the
+ * campus approves it (mulearn-rs ADR 0028, crates/catalog/src/college_change.rs).
+ * Django sends no `verified`.
+ */
+export const CollegeChangeResponseSchema = ApiResponseSchema(
+  z.object({ verified: z.boolean().optional() }),
+);
