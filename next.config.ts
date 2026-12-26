@@ -1,7 +1,12 @@
 import type { NextConfig } from "next";
+import { apiImagePatterns, readApiHostSettings } from "./config/api-hosts";
 
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const pkg = require("./package.json") as { version: string };
+
+// The API's image hosts. NEXT_PUBLIC_ALLOW_LOCAL_API=true lets a local http
+// backend in (development only).
+const apiHosts = readApiHostSettings(process.env);
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
@@ -14,6 +19,8 @@ const nextConfig: NextConfig = {
   reactStrictMode: true,
   images: {
     formats: ["image/avif", "image/webp"],
+    // A local backend is on 127.0.0.1, which next/image refuses by default.
+    ...(apiHosts.allowLocalApi ? { dangerouslyAllowLocalIP: true } : {}),
     remotePatterns: [
       {
         protocol: "https",
@@ -49,6 +56,8 @@ const nextConfig: NextConfig = {
         protocol: "https",
         hostname: "staging.app.mulearn.org",
       },
+      // The API's pictures and the media worker's assets (mulearn-rs ADR 0015).
+      ...apiImagePatterns(apiHosts),
     ],
   },
 

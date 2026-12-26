@@ -7,11 +7,14 @@ The Rust backend keeps Django's wire contract, so most screens need no change. T
 ## Run the dashboard against a local Rust backend
 
 1. Start the Rust API as its README describes (`mulearn-rs/README.md`, "Run the API locally"). Its script `scripts/serve_rust.sh` serves on the port you give it, for example `8200`, and points the database, Redis, media, push and Discord at local stand-ins.
-2. In the dashboard's `.env.local`, point the API at it:
+2. In the dashboard's `.env.local`, point the API at it and turn on the local-API flag:
 
    ```sh
    NEXT_PUBLIC_DJANGO_API_URL=http://127.0.0.1:8200
+   NEXT_PUBLIC_ALLOW_LOCAL_API=true
    ```
+
+   The flag lets next/image load pictures from the local http backend (D5) and lets the browser call it under the CSP (D6). Without it, an http API is refused. Never set it in a deploy.
 
 3. Run `bun run dev` and open http://localhost:3000.
 
@@ -22,6 +25,8 @@ Rust answers CORS for every origin, as Django does (`mulearn-rs/crates/platform/
 | Name | Required | What it does |
 |---|---|---|
 | `NEXT_PUBLIC_DJANGO_API_URL` | yes | The API origin. Unchanged: it now points at the Rust backend, or at Django for routes not cut over yet. |
+| `NEXT_PUBLIC_MEDIA_URL` | no (D5) | The media worker's public base URL (the backend's `MEDIA_PUBLIC_BASE_URL`). When set, next/image may load `<base>/v1/media/**`. The CI and staging workflows do not pass it yet; add it there when the media worker goes live. |
+| `NEXT_PUBLIC_ALLOW_LOCAL_API` | no (D5, D6) | `true` (exactly) allows an http API for local development: image patterns for it, `images.dangerouslyAllowLocalIP`, and the CSP changes of D6. Unset in every deploy. |
 | `NEXT_PUBLIC_DISCORD_AUTH_URL` | removed (D2) | The Discord authorize URL now comes from the backend. Remove it from Netlify and the GitHub environments. |
 
 ## Changes
@@ -105,3 +110,21 @@ Rust answers CORS for every origin, as Django does (`mulearn-rs/crates/platform/
 **Files.** `src/lib/auth/permissions.ts`, `src/lib/auth/roles.ts`, `.changeset/zonal-district-no-admin.md`.
 
 **Tests.** `src/lib/nav-groups.test.ts` (an Admin now has only Management, an Admin who is a Mentor has Management and Mentoring, a District Campus Lead sees the District dashboard), `src/lib/auth/route-access.test.ts` (both routes are for their lead only, not for Admins).
+
+### D5. Image hosts for the API's pictures and media
+
+**What changed.**
+
+- `next.config.ts` adds to `images.remotePatterns` the API's origin (from `NEXT_PUBLIC_DJANGO_API_URL`) with the path `/muback-media/**`, and, when `NEXT_PUBLIC_MEDIA_URL` is set, the media worker's origin with `<base path>/v1/media/**`. Only https URLs are added.
+- With `NEXT_PUBLIC_ALLOW_LOCAL_API=true`, http URLs are added too, and `images.dangerouslyAllowLocalIP` is set, because next/image refuses 127.0.0.1 and private addresses by default. With the flag unset, `dangerouslyAllowLocalIP` is not set at all.
+- The patterns come from a pure helper, `config/api-hosts.ts`, so they can be tested. The existing host list is unchanged.
+
+**Why.** Rust builds picture URLs as `{BE_DOMAIN_NAME}/muback-media/...`, and covers are moving to the media worker at `<MEDIA_PUBLIC_BASE_URL>/v1/media/<id>`. ADR 0015 says the dashboard must add the media host to `images.remotePatterns`, or next/image refuses the new URLs and every cover falls back to the default. A local Rust backend serves pictures over http on 127.0.0.1, which next/image refuses without these settings.
+
+**Rust source.** `mulearn-rs/docs/architecture/wire-contract.md` (picture URLs), `mulearn-rs/docs/modules/platform/media.md`, `mulearn-rs/docs/adr/0015-covers-move-to-r2-media-worker.md` (Consequences), `mulearn-rs/docs/architecture/configuration.md` (`BE_DOMAIN_NAME`, `MEDIA_PUBLIC_BASE_URL`).
+
+**Note.** The pattern assumes `BE_DOMAIN_NAME` is the API's origin, as it is on dev. If a deploy serves pictures from another host, that host still needs its own entry.
+
+**Files.** `config/api-hosts.ts` (new), `next.config.ts`, `.env.example`.
+
+**Tests.** `config/api-hosts.test.ts`: the flag reads only the exact text `true`; https API and media patterns (with a base path); http only with the flag; malformed and non-http URLs ignored. The config was also loaded through Next's own loader (`next/dist/server/config`) with the flag on and off: it validates, and `dangerouslyAllowLocalIP` and the patterns are as described.
