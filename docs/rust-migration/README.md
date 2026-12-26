@@ -183,3 +183,13 @@ Content-Security-Policy: default-src 'self' blob: data:; connect-src 'self' blob
 **Files.** `src/lib/auth/route-access.ts`, `src/lib/auth/permissions.ts`.
 
 **Tests.** `src/lib/auth/route-access.test.ts` (no route entry and no permission remain).
+
+### Optional 1. Holdings list without `user_id`
+
+**What changed.** `user_id` is optional in `UserAchievementSchema` (`src/features/profile/schemas/achievement.schema.ts`). Nothing in the dashboard reads it.
+
+**Why.** Rust's public holdings list (`dashboard/achievement/list/user/{muid}/`) leaves out the internal `user_id` (W2-IGA-48). The client fell back to the raw data, so the page worked, but every load logged a schema mismatch.
+
+**Rust source.** `mulearn-rs/crates/achievements/src/holders.rs`, `mulearn-rs/docs/modules/achievements/README.md` (W2-IGA-48).
+
+**Tests.** `src/features/profile/schemas/achievement.schema.test.ts` (the Rust list without `user_id` and the Django list with it both parse).
