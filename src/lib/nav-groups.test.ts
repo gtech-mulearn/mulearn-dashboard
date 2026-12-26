@@ -42,9 +42,9 @@ describe("management workspaces per role", () => {
     }
   });
 
-  it("Admin: Management plus Campus & Regions", () => {
+  it("Admin: only Management (the zonal and district pages refuse Admins)", () => {
     const groups = groupsFor([ROLES.ADMIN]);
-    expect(groupIds(groups)).toEqual(["platform", "regions"]);
+    expect(groupIds(groups)).toEqual(["platform"]);
     expect(ids(groups, "platform")).toEqual(
       [
         "admin-problem-statements",
@@ -56,8 +56,8 @@ describe("management workspaces per role", () => {
         "weekly-twitches-manage",
       ].sort(),
     );
-    expect(ids(groups, "regions")).toEqual(["district", "zonal"]);
-    expect(shouldExpandAll(groups)).toBe(false);
+    expect(ids(groups, "regions")).toEqual([]);
+    expect(shouldExpandAll(groups)).toBe(true);
   });
 
   it("Associate: only Management", () => {
@@ -89,6 +89,11 @@ describe("management workspaces per role", () => {
       ["manage-events", "weekly-twitches-manage"].sort(),
     );
     expect(ids(groups, "regions")).toEqual(["zonal"]);
+  });
+
+  it("District Campus Lead: the District dashboard", () => {
+    const groups = groupsFor([ROLES.DISTRICT_CAMPUS_LEAD]);
+    expect(ids(groups, "regions")).toEqual(["district"]);
   });
 
   it("static IG Lead: Interest Groups sit in Management, not Regions", () => {
@@ -135,9 +140,9 @@ describe("management workspaces per role", () => {
     expect(shouldExpandAll(groups)).toBe(false);
   });
 
-  it("Admin who is also a Mentor: three workspaces, dropdowns", () => {
+  it("Admin who is also a Mentor: two workspaces, dropdowns", () => {
     const groups = groupsFor([ROLES.ADMIN, ROLES.MENTOR]);
-    expect(groupIds(groups)).toEqual(["platform", "regions", "mentoring"]);
+    expect(groupIds(groups)).toEqual(["platform", "mentoring"]);
     expect(shouldExpandAll(groups)).toBe(false);
   });
 

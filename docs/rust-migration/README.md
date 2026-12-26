@@ -93,3 +93,15 @@ Rust answers CORS for every origin, as Django does (`mulearn-rs/crates/platform/
 **Files.** `src/features/zonal/schemas/zonal.schema.ts`, `src/features/zonal/components/zonal-view.tsx`, `src/features/district/schemas/district.schema.ts`, `src/features/district/components/district-dashboard.tsx`, `.changeset/zonal-district-rust-shapes.md`.
 
 **Tests.** `src/features/zonal/schemas/zonal.schema.test.ts` and `src/features/district/schemas/district.schema.test.ts` parse the Rust doc-test answers (null rank, karma, level and lead; no `user_id`; no `lead_number`; the district rank stays `null`, not `0`). `src/features/zonal/components/zonal-view.test.tsx` and `src/features/district/components/district-dashboard.test.tsx` render the pages with those rows: dashes for the unranked region and the member without a wallet, no Lead Number column.
+
+### D4. Admins out of the zonal and district dashboards
+
+**What changed.** `ADMIN` is removed from the `zonal:view` and `district:view` permissions and from `ZONAL_ROLES` and `DISTRICT_ROLES`. Admins no longer see the Zonal and District entries in the sidebar, and the route guard no longer lets them open `/dashboard/zonal` or `/dashboard/district`. An Admin who is also a Zonal or District Campus Lead still gets the page through that role.
+
+**Why.** Each page shows the caller's own zone or district, read from their verified college. The backend lets only a verified, active Zonal (or District) Campus Lead in, as Django's `@role_required` did, so an Admin got a page whose every call answered 403 (owner default C-Q6).
+
+**Rust source.** `mulearn-rs/crates/platform/src/permission_rules.rs` (`zonal.dashboard`: `ZONAL_CAMPUS_LEAD`; `district.dashboard`: `DISTRICT_CAMPUS_LEAD`), `mulearn-rs/docs/modules/campus/README.md` ("Admins are not let in, as in Django"), `mulearn-rs/docs/slices/wave-3-org-campus-roles.md` (C-Q6).
+
+**Files.** `src/lib/auth/permissions.ts`, `src/lib/auth/roles.ts`, `.changeset/zonal-district-no-admin.md`.
+
+**Tests.** `src/lib/nav-groups.test.ts` (an Admin now has only Management, an Admin who is a Mentor has Management and Mentoring, a District Campus Lead sees the District dashboard), `src/lib/auth/route-access.test.ts` (both routes are for their lead only, not for Admins).
