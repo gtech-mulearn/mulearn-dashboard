@@ -205,3 +205,24 @@ Content-Security-Policy: default-src 'self' blob: data:; connect-src 'self' blob
 **Files.** `src/features/profile/schemas/profile.schema.ts` (`CollegeChangeResponseSchema`), `src/features/profile/api/profile.api.ts`, `src/features/profile/hooks/use-profile.ts`, `.changeset/college-change-pending.md`.
 
 **Tests.** `src/features/profile/api/college-change.api.test.ts` (route, method and body; pending for `verified: false`; not pending for `true` or a missing `verified`), `src/features/profile/hooks/use-edit-college.test.tsx` (the info toast only when pending).
+
+## Dashboard calls that Rust does not serve
+
+**Method.** Every `/api/v1/...` path in `src` (not tests) was compared with every route the Rust server mounts. The Rust routes were read from the `.route(...)` calls in `mulearn-rs/crates/*/src`, with prefix constants, route closures, `path!` macros and loops resolved. Four routers build part of a path from a method call (`Kind::segment`, `Level::path`, `Show::slug`, `referral::PREFIX`), so those were filled in by hand from the source. A `${...}` in a dashboard path matches any one path segment. Query strings were ignored. The check compares paths only, not methods. Of 530 distinct dashboard paths, these are not mounted by Rust:
+
+| Dashboard path | Called from | Status |
+|---|---|---|
+| `auth/get-access-token/` | `src/api/refresh.client.ts`, `src/api/refresh.server.ts` | Authserver route. Neither Django (`api/auth/urls.py` on `origin/dev`) nor Rust serves it. Rust serves `auth/refresh-token/`, which forwards to the authserver's `get-access-token/` (`mulearn-rs/docs/modules/identity/README.md`). |
+| `auth/request-otp/` | `src/features/auth/api/auth.api.ts` | Authserver route; served by neither backend. |
+| `auth/logout/` | `src/app/api/auth/logout/route.ts` | Authserver route; served by neither backend. The route ignores a failed call. |
+| `auth/token-verification/` | `src/api/endpoints.ts` only (no caller) | Authserver route; served by neither backend. |
+| `auth/signin-with-google/` | `src/features/auth/api/auth.api.ts` | Authserver route; served by neither backend. |
+| `auth/google/login/callback/` | `src/features/auth/api/auth.api.ts` | Authserver route; served by neither backend. |
+| `dashboard/ig/{id}/cover-image/` | `src/features/manage-ig/api/manage-ig.api.ts` | Django has it only on `staging` and `production`, not on `dev`. Rust, like Django `dev`, takes IG images as `cover_media_id` and `icon_media_id` in the IG write, after an upload through `POST media/uploads/` (`mulearn-rs/docs/modules/groups/README.md`, `mulearn-rs/docs/modules/platform/media.md`). Not changed on this branch. |
+| `dashboard/ig/{id}/icon-image/` | `src/features/manage-ig/api/manage-ig.api.ts` | As above. |
+
+The six `auth/` paths are the authserver's own routes (`authserver` `muauth` URLs). The dashboard sends them to `NEXT_PUBLIC_DJANGO_API_URL`, so in a deploy they must reach the authserver some other way, such as a proxy rule on the API host. This branch does not show how. Against a local Rust backend only password login works, because Rust forwards `auth/user-authentication/`. Token refresh, OTP login and Google login answer 404 unless something routes those paths to an authserver.
+
+The retired routes are gone from the dashboard: Wadhwani and OpenGrad (D7), `register/validate/` (D7), `achievement/audit/` without a muid (D7), and the hackathon entry (D8). The scan found no Launchpad, public learning-circle, `/api/schema/`, `/api/docs/` or `/api/redoc/` calls.
+
+Routes that Rust serves but nginx keeps on Django until a later step are listed in `mulearn-rs/docs/operations/cutover-and-rollback.md`. The scan does not cover them. D2's two Discord routes must move together: Django has no `connect-discord/start/`.
