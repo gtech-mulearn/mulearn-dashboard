@@ -76,3 +76,20 @@ Rust answers CORS for every origin, as Django does (`mulearn-rs/crates/platform/
 **Files.** `src/api/endpoints.ts` (`register.connectDiscordStart`), `src/features/connect/api/connect.api.ts`, `src/features/connect/schemas/connect.schema.ts`, `src/features/connect/hooks/use-connect.ts`, `src/app/(dashboard)/dashboard/connect-discord/connect-discord-client.tsx`, `config/env.ts`, `.env.example`, `vitest.config.ts`, `.github/workflows/ci.yml`, `.github/workflows/staging-deploy.yml`, `docs/DEPLOYMENT.md`, `.changeset/discord-connect-state.md`.
 
 **Tests.** `src/features/connect/api/connect.api.test.ts` (the start call carries the login; http, other hosts, look-alike hosts and script URLs are refused; code and state are encoded), `src/app/(dashboard)/dashboard/connect-discord/connect-discord-client.test.tsx` (code and state sent back once; an empty state when Discord sent none; the button asks for the URL; the backend's refusal is shown).
+
+### D3. Zonal and district response shapes
+
+**What changed.**
+
+- The student rows of both dashboards carry no `user_id`; the row key is now the μID (`muid`). College rows carry no `lead_number`, and the Lead Number column is gone from both college tables.
+- A member's `karma` and `rank` and a region's `rank` may be `null`: a member without a wallet has neither, and a region without members is not ranked. Student `level` may be `null` too. The schemas accept `null`, and the tables and the Rank card show a dash. Before, the district schema turned `null` into `0` and the zonal card showed `#null`.
+- The zonal lead may be `null` (shown as "Not Assigned", as the district lead already was).
+- The district tables no longer offer sorting by Rank or Campus Lead. Rust sorts students by `full_name`, `muid`, `karma` or `level` and colleges by `title`, `code` or `level`; any other `sortBy` falls back to id order.
+
+**Why.** `zonal.api.ts` calls `.parse()`, so a response without `user_id` threw and the zonal page could not load. Rust (like Django on dev) sends neither `user_id` nor `lead_number` (W3-ZD-10, owner default C-Q5), and sends `null` where there is no wallet or rank.
+
+**Rust source.** `mulearn-rs/crates/campus/src/region/details.rs` (`body`: zone and district cards), `students.rs` (`HEADER`, `Student::json`), `colleges.rs` (`College::values`, level as text), `top.rs`, `levels.rs`; rules and sort keys in `mulearn-rs/docs/modules/campus/README.md` (Behaviour, W3-ZD-10); the cutover note in `mulearn-rs/docs/slices/wave-3-org-campus-roles.md`.
+
+**Files.** `src/features/zonal/schemas/zonal.schema.ts`, `src/features/zonal/components/zonal-view.tsx`, `src/features/district/schemas/district.schema.ts`, `src/features/district/components/district-dashboard.tsx`, `.changeset/zonal-district-rust-shapes.md`.
+
+**Tests.** `src/features/zonal/schemas/zonal.schema.test.ts` and `src/features/district/schemas/district.schema.test.ts` parse the Rust doc-test answers (null rank, karma, level and lead; no `user_id`; no `lead_number`; the district rank stays `null`, not `0`). `src/features/zonal/components/zonal-view.test.tsx` and `src/features/district/components/district-dashboard.test.tsx` render the pages with those rows: dashes for the unranked region and the member without a wallet, no Lead Number column.

@@ -14,13 +14,16 @@ export const PaginatedDataSchema = <T extends z.ZodTypeAny>(schema: T) =>
       .optional(),
   });
 
+// Rows, cards and charts of mulearn-rs crates/campus/src/region/ (students.rs,
+// colleges.rs, details.rs, top.rs, levels.rs). A member without a wallet has
+// no karma and no rank, and a region without members is not ranked: both are
+// null. Rows carry no `user_id` and colleges no `lead_number` (W3-ZD-10).
 export const StudentList = z.object({
-  user_id: z.string().uuid(),
   full_name: z.string(),
   muid: z.string(),
-  karma: z.number().int(),
-  rank: z.number().int(),
-  level: z.string(),
+  karma: z.number().int().nullable(),
+  rank: z.number().int().nullable(),
+  level: z.string().nullable(),
 });
 export type StudentData = z.infer<typeof StudentList>;
 export const StudentListSchema = PaginatedDataSchema(StudentList);
@@ -31,15 +34,14 @@ export const CollegeList = z.object({
   code: z.string(),
   level: z.coerce.number().int().nullable(),
   lead: z.string().nullable(),
-  lead_number: z.string().nullable(),
 });
 export type CollegeData = z.infer<typeof CollegeList>;
 export const CollegeListSchema = PaginatedDataSchema(CollegeList);
 
 export const ZoneDetailsSchema = z.object({
   zone: z.string(),
-  rank: z.number().int(),
-  zonal_lead: z.string(),
+  rank: z.number().int().nullable(),
+  zonal_lead: z.string().nullable(),
   karma: z.number().int(),
   total_members: z.number().int(),
   active_members: z.number().int(),

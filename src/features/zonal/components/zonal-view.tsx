@@ -122,7 +122,7 @@ export function ZonalDashboardView() {
   const studentRows: Data[] = useMemo(() => {
     if (!studentDetails?.data) return [];
     return studentDetails.data.map((item) => ({
-      id: item.user_id,
+      id: item.muid,
       full_name: item.full_name,
       muid: item.muid,
       karma: item.karma,
@@ -133,23 +133,13 @@ export function ZonalDashboardView() {
 
   const collegeRows: Data[] = useMemo(() => {
     if (!collegeDetails?.data) return [];
-    return collegeDetails.data.map(
-      (item: {
-        id: string;
-        title: string;
-        code: string;
-        level: number | null;
-        lead: string | null;
-        lead_number: string | null;
-      }) => ({
-        id: item.id,
-        title: item.title,
-        code: item.code,
-        level: item.level?.toString() ?? "-",
-        lead: item.lead ?? "-",
-        lead_number: item.lead_number ?? "-",
-      }),
-    );
+    return collegeDetails.data.map((item) => ({
+      id: item.id,
+      title: item.title,
+      code: item.code,
+      level: item.level?.toString() ?? "-",
+      lead: item.lead ?? "-",
+    }));
   }, [collegeDetails]);
 
   const studentColumns = [
@@ -165,7 +155,6 @@ export function ZonalDashboardView() {
     { column: "code", Label: "Campus Code", isSortable: true, width: "w-36" },
     { column: "level", Label: "Level", isSortable: true, width: "w-24" },
     { column: "lead", Label: "Campus Lead", isSortable: false, width: "w-44" },
-    { column: "lead_number", Label: "Lead Number", isSortable: false },
   ];
 
   const studentTotalPages = studentDetails?.pagination?.totalPages ?? 0;
@@ -255,7 +244,7 @@ export function ZonalDashboardView() {
             />
             <StatCard
               title="Rank"
-              value={details ? `#${details.rank}` : "-"}
+              value={details?.rank != null ? `#${details.rank}` : "-"}
               icon={<Trophy className="size-5" />}
               accent="chart-2"
               gradient

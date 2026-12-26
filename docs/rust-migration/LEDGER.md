@@ -7,3 +7,4 @@ Baseline on `rust-migration` before any change (`1e5273c7`): typecheck passes; v
 | Date | Commit | Item | Summary | Checks |
 |---|---|---|---|---|
 | 2026-12-27 | `54aa7dfd` | D1 | Email verification at signup, in Account settings and as a profile nudge; Edit Profile email read-only; profile save drops `email` | vitest on the D1 files: 20 files, 81 tests pass; typecheck passes; biome clean on the 40 changed files; forbidden-pattern scan clean |
+| 2026-12-27 | `df528c88` | D2 | Discord connect fetches the authorize URL from `connect-discord/start/` (https on discord.com only) and sends `code` and `state` back encoded; `NEXT_PUBLIC_DISCORD_AUTH_URL` removed | vitest on the connect API, the Discord page, `proxy.test.ts` and `return-path.test.ts`: 4 files, 41 tests pass; typecheck passes; biome clean on the 9 changed source files; forbidden-pattern scan clean |
