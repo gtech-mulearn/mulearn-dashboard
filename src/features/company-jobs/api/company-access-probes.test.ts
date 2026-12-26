@@ -24,6 +24,29 @@ describe("company membership probes", () => {
     await expect(probeCompanyMembership()).resolves.toBe(false);
   });
 
+  it("is not a member when the backend refuses with HTTP 400 and statusCode 404", async () => {
+    // Django and Rust: get_failure_response(status_code=404) is HTTP 400.
+    const refusal = {
+      hasError: true,
+      statusCode: 404,
+      message: {},
+      response: {},
+    };
+    apiGet.mockRejectedValueOnce(new ApiError(400, "Bad Request", refusal));
+    await expect(probeCompanyMembership()).resolves.toBe(false);
+    apiGet.mockRejectedValueOnce(
+      new ApiError(400, "Bad Request", { ...refusal, statusCode: 403 }),
+    );
+    await expect(probeCompanyAdminAccess()).resolves.toBe(false);
+  });
+
+  it("rethrows a plain 400 whose envelope is not a refusal", async () => {
+    apiGet.mockRejectedValueOnce(
+      new ApiError(400, "Bad Request", { hasError: true, statusCode: 400 }),
+    );
+    await expect(probeCompanyMembership()).rejects.toBeInstanceOf(ApiError);
+  });
+
   it("does not trigger the 403 auth redirect while probing", async () => {
     apiGet.mockResolvedValue({ response: [] });
     await probeCompanyAdminAccess();

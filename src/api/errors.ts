@@ -117,3 +117,18 @@ export function getApiErrorNumber(error: unknown, key: string): number | null {
   const value = data?.response?.[key];
   return typeof value === "number" && Number.isFinite(value) ? value : null;
 }
+
+/**
+ * The failure's status as the backend meant it. Django and Rust send most
+ * refusals as HTTP 400 with the real code in the envelope's `statusCode`
+ * (`get_failure_response(status_code=404)`), so a check on `error.status`
+ * alone never sees their 403 or 404. Falls back to the HTTP status.
+ */
+export function getApiStatus(error: unknown): number | null {
+  if (!(error instanceof ApiError)) return null;
+  const data = error.data as { statusCode?: unknown } | undefined;
+  const code = data?.statusCode;
+  return typeof code === "number" && Number.isInteger(code)
+    ? code
+    : error.status;
+}

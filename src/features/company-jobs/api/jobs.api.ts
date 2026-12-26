@@ -1,7 +1,7 @@
 import type { z } from "zod";
 import { apiClient, publicApiClient } from "@/api/client";
 import { endpoints } from "@/api/endpoints";
-import { ApiError } from "@/api/errors";
+import { getApiStatus } from "@/api/errors";
 import { fetchCompanyOnboardingStatus } from "@/features/auth/api/auth.api";
 import { getEditableUserProfile } from "@/features/profile/api/profile.api";
 import type { CollaborationCreatePayload } from "../lib/collaboration-payload";
@@ -102,11 +102,14 @@ export class NoCompanyAccessError extends Error {
   }
 }
 
-const isNotFound = (error: unknown) =>
-  error instanceof ApiError && error.status === 404;
+// getApiStatus reads the envelope's statusCode: the backend sends these
+// refusals as HTTP 400 with statusCode 403 or 404.
+const isNotFound = (error: unknown) => getApiStatus(error) === 404;
 
-const isDenied = (error: unknown) =>
-  error instanceof ApiError && (error.status === 403 || error.status === 404);
+const isDenied = (error: unknown) => {
+  const status = getApiStatus(error);
+  return status === 403 || status === 404;
+};
 
 /** Probe options: a 403 here means "not a member", not an expired session. */
 const PROBE = { skipAuthRedirectOn403: true } as const;

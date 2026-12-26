@@ -206,6 +206,18 @@ Content-Security-Policy: default-src 'self' blob: data:; connect-src 'self' blob
 
 **Tests.** `src/features/profile/api/college-change.api.test.ts` (route, method and body; pending for `verified: false`; not pending for `true` or a missing `verified`), `src/features/profile/hooks/use-edit-college.test.tsx` (the info toast only when pending).
 
+### Fix 1. Company probes read the envelope's status
+
+**What changed.** A new `getApiStatus(error)` in `src/api/errors.ts` returns the envelope's `statusCode` when it is an integer, else the HTTP status. The company probes in `src/features/company-jobs/api/jobs.api.ts` (`isNotFound`, `isDenied`) use it.
+
+**Why.** Django and Rust answer most refusals with HTTP 400 and the real code in the body: `company/profile/` and `company/status/` send `{"statusCode": 404}` with HTTP 400 (`get_failure_response(status_code=404)`). The probes compared `error.status` with 403 and 404, so they never matched. For every signed-in user who is not a company owner, `probeCompanyMembership` threw, React Query kept the query in error and fetched it again on every page (the end-to-end crawl saw one HTTP 400 on each of 130 admin pages). `fetchCompanyProfile` never reached its co-admin and company-mentor fallback either. This happens with Django too; it is not a Rust difference.
+
+**Files.** `src/api/errors.ts`, `src/features/company-jobs/api/jobs.api.ts`, `.changeset/company-probe-envelope-status.md`.
+
+**Tests.** `src/api/errors.test.ts` (`getApiStatus`: envelope first, HTTP fallback, non-integer codes ignored, null for other errors), `src/features/company-jobs/api/company-access-probes.test.ts` (HTTP 400 with statusCode 404 or 403 means "not a member"; a plain 400 still throws), `src/features/company-jobs/api/fetch-company-profile.test.ts` (the co-admin path on HTTP 400 with statusCode 404). Three hand mutants (ignore the envelope, drop the integer check, drop 403) each fail at least one test.
+
+**Not changed.** About 30 other places compare `error.status` with 403 or 404 (mentor, campus, events, problem statements, home). Each needs checking against its backend route before it changes.
+
 ## Dashboard calls that Rust does not serve
 
 **Method.** Every `/api/v1/...` path in `src` (not tests) was compared with every route the Rust server mounts. The Rust routes were read from the `.route(...)` calls in `mulearn-rs/crates/*/src`, with prefix constants, route closures, `path!` macros and loops resolved. Four routers build part of a path from a method call (`Kind::segment`, `Level::path`, `Show::slug`, `referral::PREFIX`), so those were filled in by hand from the source. A `${...}` in a dashboard path matches any one path segment. Query strings were ignored. The check compares paths only, not methods. Of 530 distinct dashboard paths, these are not mounted by Rust:

@@ -4,6 +4,7 @@ import {
   extractDjangoMessage,
   getApiErrorCode,
   getApiErrorNumber,
+  getApiStatus,
 } from "./errors";
 
 describe("extractDjangoMessage", () => {
@@ -57,5 +58,26 @@ describe("getApiErrorNumber", () => {
     expect(getApiErrorNumber(error, "retry_after")).toBeNull();
     expect(getApiErrorNumber(error, "attempts_left")).toBeNull();
     expect(getApiErrorNumber(new Error("x"), "retry_after")).toBeNull();
+  });
+});
+
+describe("getApiStatus", () => {
+  it("prefers the envelope's statusCode over the HTTP status", () => {
+    expect(getApiStatus(apiError({ hasError: true, statusCode: 404 }))).toBe(
+      404,
+    );
+    expect(getApiStatus(apiError({ statusCode: 403 }))).toBe(403);
+  });
+
+  it("falls back to the HTTP status without a usable statusCode", () => {
+    expect(getApiStatus(new ApiError(404, "x", {}))).toBe(404);
+    expect(getApiStatus(new ApiError(500, "x", undefined))).toBe(500);
+    expect(getApiStatus(apiError({ statusCode: "404" }))).toBe(400);
+    expect(getApiStatus(apiError({ statusCode: 4.5 }))).toBe(400);
+  });
+
+  it("is null for errors that are not ApiErrors", () => {
+    expect(getApiStatus(new Error("x"))).toBeNull();
+    expect(getApiStatus(undefined)).toBeNull();
   });
 });
