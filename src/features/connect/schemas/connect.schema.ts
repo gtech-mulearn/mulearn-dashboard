@@ -39,3 +39,20 @@ export type UserInfoResponse = z.infer<typeof UserInfoResponseSchema>;
 
 export type QseverseInfo = z.infer<typeof QseverseInfoSchema>;
 export type QseverseInfoResponse = z.infer<typeof QseverseInfoResponseSchema>;
+
+/**
+ * `GET register/connect-discord/start/`: Discord's authorize page for the
+ * caller, with a signed `state` valid ten minutes (mulearn-rs
+ * crates/accounts/src/discord.rs `start`, which always builds it on
+ * `AUTHORIZE`, https://discord.com/oauth2/authorize). Only an https URL on
+ * discord.com is followed.
+ */
+export const DiscordConnectStartSchema = z.object({
+  url: z.url({ protocol: /^https$/, hostname: /^discord\.com$/ }),
+});
+
+export const DiscordConnectStartResponseSchema = z.object({
+  response: DiscordConnectStartSchema,
+});
+
+export type DiscordConnectStart = z.infer<typeof DiscordConnectStartSchema>;

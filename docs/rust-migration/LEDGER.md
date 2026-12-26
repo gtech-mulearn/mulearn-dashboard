@@ -6,3 +6,4 @@ Baseline on `rust-migration` before any change (`1e5273c7`): typecheck passes; v
 
 | Date | Commit | Item | Summary | Checks |
 |---|---|---|---|---|
+| 2026-12-27 | `54aa7dfd` | D1 | Email verification at signup, in Account settings and as a profile nudge; Edit Profile email read-only; profile save drops `email` | vitest on the D1 files: 20 files, 81 tests pass; typecheck passes; biome clean on the 40 changed files; forbidden-pattern scan clean |

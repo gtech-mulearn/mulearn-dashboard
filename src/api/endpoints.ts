@@ -61,7 +61,9 @@ export const endpoints = {
     emailCodeVerify: "/api/v1/register/email-code/verify/",
     /** POST - Validate Learning Circle user before registration */
     lcUserValidation: "/api/v1/register/lc/user-validation/",
-    /** GET - Initiate Discord connection during registration */
+    /** GET {url} - Discord's authorize URL with a signed state (auth) */
+    connectDiscordStart: "/api/v1/register/connect-discord/start/",
+    /** GET ?code=&state= - Link the Discord account Discord sent back (auth) */
     connectDiscord: "/api/v1/register/connect-discord/",
     /** GET - Detect user's country from IP */
     userCountry: "/api/v1/register/user-country/",

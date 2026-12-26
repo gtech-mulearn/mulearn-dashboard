@@ -22,6 +22,7 @@ Rust answers CORS for every origin, as Django does (`mulearn-rs/crates/platform/
 | Name | Required | What it does |
 |---|---|---|
 | `NEXT_PUBLIC_DJANGO_API_URL` | yes | The API origin. Unchanged: it now points at the Rust backend, or at Django for routes not cut over yet. |
+| `NEXT_PUBLIC_DISCORD_AUTH_URL` | removed (D2) | The Discord authorize URL now comes from the backend. Remove it from Netlify and the GitHub environments. |
 
 ## Changes
 
@@ -55,3 +56,23 @@ Rust answers CORS for every origin, as Django does (`mulearn-rs/crates/platform/
 - `.changeset/email-verification.md`.
 
 **Tests.** `src/features/email-verification/**/*.test.ts(x)` (request URLs and bodies, response shapes, the code input, the verify panel's refusals and cooldown, the change dialog, the card, the nudge, the signup step), `src/api/errors.test.ts`, `src/app/(auth)/register/register-client.test.tsx` (code step before the role, token sent, re-verify keeps the form, Google refusal), `src/features/auth/hooks/use-register.test.tsx`, `src/features/profile/components/edit-profile-modal.test.tsx`, `src/features/profile/utils/profile-update.utils.test.ts` (no `email` in the body).
+
+### D2. Discord connect with a signed `state`
+
+**What changed.**
+
+- The Join Community button on `/dashboard/connect-discord` asks the backend for Discord's authorize URL (`GET register/connect-discord/start/`, with the login) and sends the browser there. Before, it went to the fixed URL in `NEXT_PUBLIC_DISCORD_AUTH_URL`.
+- The URL is followed only when it is https on `discord.com` (a strict schema), so a bad answer cannot send the browser anywhere else.
+- When Discord sends the user back, the page reads `state` next to `code` and calls `connect-discord/?code=…&state=…`, both URI-encoded. Before, the code went into the URL unencoded and there was no state.
+- `NEXT_PUBLIC_DISCORD_AUTH_URL` is removed from `config/env.ts`, `.env.example`, `vitest.config.ts`, the CI and staging workflows and `docs/DEPLOYMENT.md`. Nothing else used it.
+- The login and refresh detours already keep the whole query string, `state` included (`src/proxy.ts`, `src/lib/auth/return-path.ts`, and their tests).
+
+**Why.** The Rust backend requires a `state` issued to the caller and valid ten minutes (W2-REG-26), and refuses a missing, foreign or expired one.
+
+**Rust source.** `mulearn-rs/crates/accounts/src/discord.rs` (`start` answers `{url}` built on `https://discord.com/oauth2/authorize`; `connect` reads `code` and `state`), routes in `mulearn-rs/crates/accounts/src/lib.rs`. The cutover note in `mulearn-rs/docs/modules/accounts/README.md` says this route waits for the dashboard.
+
+**Cutover.** Django has no `connect-discord/start/`. Both Discord routes must move to Rust together with this dashboard change, or the button fails.
+
+**Files.** `src/api/endpoints.ts` (`register.connectDiscordStart`), `src/features/connect/api/connect.api.ts`, `src/features/connect/schemas/connect.schema.ts`, `src/features/connect/hooks/use-connect.ts`, `src/app/(dashboard)/dashboard/connect-discord/connect-discord-client.tsx`, `config/env.ts`, `.env.example`, `vitest.config.ts`, `.github/workflows/ci.yml`, `.github/workflows/staging-deploy.yml`, `docs/DEPLOYMENT.md`, `.changeset/discord-connect-state.md`.
+
+**Tests.** `src/features/connect/api/connect.api.test.ts` (the start call carries the login; http, other hosts, look-alike hosts and script URLs are refused; code and state are encoded), `src/app/(dashboard)/dashboard/connect-discord/connect-discord-client.test.tsx` (code and state sent back once; an empty state when Discord sent none; the button asks for the URL; the backend's refusal is shown).
