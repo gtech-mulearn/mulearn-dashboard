@@ -179,39 +179,40 @@ export async function importTasks(file: File): Promise<unknown> {
   return response.response ?? response.data;
 }
 
+type DropdownItem = string | { id: string; name?: string; title?: string };
+
+/** Fetch a task reference dropdown (returns [] on error so forms degrade gracefully). */
+export async function fetchTaskDropdown(url: string): Promise<ReferenceItem[]> {
+  try {
+    const res = await apiClient.get(url, DropdownResponseSchema, {
+      skipAuthRedirectOn403: true,
+    });
+    const data: DropdownItem[] = res.response ?? res.data ?? [];
+    return data.map((item) =>
+      typeof item === "string"
+        ? { id: item, name: item, title: item }
+        : {
+            id: item.id,
+            name: item.name,
+            title: item.title,
+          },
+    );
+  } catch (err) {
+    console.error(`Failed to fetch references from ${url}:`, err);
+    return [];
+  }
+}
+
 export async function fetchTaskReferences(): Promise<TaskReferenceData> {
-  type DropdownItem = string | { id: string; name?: string; title?: string };
-
-  const safeFetch = async (url: string): Promise<ReferenceItem[]> => {
-    try {
-      const res = await apiClient.get(url, DropdownResponseSchema, {
-        skipAuthRedirectOn403: true,
-      });
-      const data: DropdownItem[] = res.response ?? res.data ?? [];
-      return data.map((item) =>
-        typeof item === "string"
-          ? { id: item, name: item, title: item }
-          : {
-              id: item.id,
-              name: item.name,
-              title: item.title,
-            },
-      );
-    } catch (err) {
-      console.error(`Failed to fetch references from ${url}:`, err);
-      return [];
-    }
-  };
-
   const [levels, igs, organizations, channels, types, events, skills] =
     await Promise.all([
-      safeFetch(endpoints.admin.tasks.levels),
-      safeFetch(endpoints.admin.tasks.igs),
-      safeFetch(endpoints.admin.tasks.organizations),
-      safeFetch(endpoints.admin.tasks.channels),
-      safeFetch(endpoints.admin.tasks.types),
-      safeFetch(endpoints.admin.tasks.events),
-      safeFetch(endpoints.admin.tasks.skills),
+      fetchTaskDropdown(endpoints.admin.tasks.levels),
+      fetchTaskDropdown(endpoints.admin.tasks.igs),
+      fetchTaskDropdown(endpoints.admin.tasks.organizations),
+      fetchTaskDropdown(endpoints.admin.tasks.channels),
+      fetchTaskDropdown(endpoints.admin.tasks.types),
+      fetchTaskDropdown(endpoints.admin.tasks.events),
+      fetchTaskDropdown(endpoints.admin.tasks.skills),
     ]);
 
   return {
