@@ -1334,6 +1334,52 @@ export const endpoints = {
   },
 
   // ============================================
+  // Access Control (role editor, Rust only)
+  // Contract: mulearn-rs docs/architecture/roles-editor-api.md
+  // Reads need access.view, writes access.edit; me needs only a login.
+  // ============================================
+  access: {
+    /** GET - Permissions, bundles, scope rules, scope kinds, role kinds */
+    catalogue: "/api/v1/dashboard/access/catalogue/",
+    /** GET - Every role | POST - Create an access role */
+    roles: "/api/v1/dashboard/access/roles/",
+    /** GET - Role, grants, allowed rules | PATCH - Rename | DELETE - Delete */
+    role: (roleId: string) => `/api/v1/dashboard/access/roles/${roleId}/`,
+    /** POST - What a new grant set would change (writes nothing) */
+    grantsPreview: (roleId: string) =>
+      `/api/v1/dashboard/access/roles/${roleId}/grants/preview/`,
+    /** PUT - Replace the role's grants */
+    grants: (roleId: string) =>
+      `/api/v1/dashboard/access/roles/${roleId}/grants/`,
+    /** GET - Held links (paged) | POST - Give the role */
+    rolePeople: (roleId: string) =>
+      `/api/v1/dashboard/access/roles/${roleId}/people/`,
+    /** DELETE - Take the role back (revokes the link) */
+    roleLink: (roleId: string, linkId: string) =>
+      `/api/v1/dashboard/access/roles/${roleId}/people/${linkId}/`,
+    /** GET - A person's links, direct grants and effective access */
+    person: (userId: string) => `/api/v1/dashboard/access/people/${userId}/`,
+    /** POST - Give a permission directly */
+    personGrants: (userId: string) =>
+      `/api/v1/dashboard/access/people/${userId}/grants/`,
+    /** DELETE - Take a direct grant back */
+    personGrant: (userId: string, grantId: string) =>
+      `/api/v1/dashboard/access/people/${userId}/grants/${grantId}/`,
+    /** GET - Roles and direct grants that give one permission */
+    permission: (name: string) =>
+      `/api/v1/dashboard/access/permissions/${encodeURIComponent(name)}/`,
+    /** GET - Can a person do this (?user=&permission=&ig=) */
+    check: "/api/v1/dashboard/access/check/",
+    /** GET - Audit entries, newest first (?role=&user=&action=, paged) */
+    audit: "/api/v1/dashboard/access/audit/",
+    /** POST - Reverse one audit entry */
+    undo: (entryId: string) =>
+      `/api/v1/dashboard/access/audit/${entryId}/undo/`,
+    /** GET - The caller's own permissions and where they hold them */
+    me: "/api/v1/me/access",
+  },
+
+  // ============================================
   // Career Lab Endpoints
   // ============================================
   careerLab: {
