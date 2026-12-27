@@ -230,6 +230,67 @@ Content-Security-Policy: default-src 'self' blob: data:; connect-src 'self' blob
 
 **Not changed.** The status pills and the `?status=` URL filter on Manage Events still offer no "Rejected" choice.
 
+### Access 1–3. Access control screens
+
+**What changed.** Admins get Access control under Management (`/dashboard/management/access`), built from the access control centre mock and coded against `mulearn-rs/docs/architecture/roles-editor-api.md`:
+
+- **Overview**: role tiles, the last six audit entries, and a link to Check.
+- **Roles**: All, System, Access and Labels chips; search; and Create role.
+- **Role detail**, in four tabs:
+  - **Permissions** groups the grants by area. A rule select offers only the role's `allowed` rules. Pills mark sensitive permissions and draft changes (Adding, Changing, Removing). Bundles tick a set at once. "Preview impact" calls `grants/preview/` and shows who the change reaches before `PUT grants/`. The tab is read-only for the Admins role (`read_only`) and for callers without `access.edit`.
+  - **People** lists the holders in pages. Give takes a person, an interest group when the role's scope is `ig` or `ig_campus`, and an optional end time. Take back asks to confirm.
+  - **Settings** renames the role and edits its description. Delete is offered only when the role is not locked and nobody holds it.
+  - **History** shows the role's audit, with undo.
+- **People**: a person's roles with their states, direct grants (give with a required reason, take back) and everything they can do, with the reason for each.
+- **Permissions**: the catalogue by area. A sheet lists the roles and people that hold each permission.
+- **Check**: a person, a permission and an optional interest group. The answer is Allowed or Not allowed, with the grants that decide it, then everything the person can do.
+- **Audit log**: action filters, a sheet with each entry's before and after, and undo.
+
+The mock's Places screen is left out, and so are the delegated-manager personas: places are D10, and managers below Admins are D3.
+
+**Why.** The roles plan moves access from code to data that Admins edit. These screens are the dashboard side of that plan. Every write goes through the API, which checks `access.view` and `access.edit`. The dashboard hides edit controls when `me/access` lacks `access.edit` everywhere, and it guards the route for Admins as a second line.
+
+**Files.** `src/features/access-control/` (`api/`, `schemas/`, `hooks/`, `lib/`, `components/`, `testing/`), `src/app/(dashboard)/dashboard/management/access/`, `src/api/endpoints.ts` (`access`), `src/lib/auth/route-access.ts`, `src/lib/nav-config.ts`, `src/lib/management-items.ts`, `src/lib/management-sections.ts`, `.changeset/access-control-screens.md`.
+
+**Tests.**
+
+- `access.schema.test.ts`: every contract shape, plus the form rules.
+- `access.api.test.ts`: routes, methods, query strings and strict parsing. A blank save reason is not sent.
+- `access-hooks.test.tsx`: a write leaves the catalogue fresh. `useCanEdit` is true only for `access.edit` everywhere.
+- The grant-draft, label, audit and role-filter tests.
+- `role-permissions-tab.test.tsx`: the draft, the preview, the save, and the read-only cases.
+- `grants-preview-dialog.test.tsx`.
+- `access-dialogs.test.tsx`: assign needs a person, a group for `ig` roles and a future end time. A direct grant needs a reason.
+- `access-views.test.tsx`: the check result, and the overview, delete and nav helpers.
+- `route-access.test.ts`: seven access paths are Admins-only.
+
+Ten hand mutants each fail a test.
+
+**Guesses about the contract.** The dashboard accepts each of these, so a server that settles either way works unless noted:
+
+- **Link state.** A person's link carries a `state` string, and the optional `inactive`, `revoked` and `expired` flags win over it.
+- **Catalogue lists.** `scope_rules`, `scope_kinds` and `role_kinds` are string lists; `{name}` objects are also read.
+- **Nullable fields.** `created_by`, `assigned_by`, `actor`, an entry's `role` and `user`, a role's `key` and `created_at` may be null. A null `actor` reads as "The server".
+- **Direct-grant rules.** They come from the catalogue entry's `scopes` through the same map as roles (`ig` and `ig_campus` to `assigned`, `campus` to `own_campus`, and so on). Rust may allow fewer.
+- **Rule select.** It always offers `allowed[permission]` from the role detail. The server is the only judge.
+- **Scope in `me/access`.** It is `"everywhere"` or `{igs: [id]}`. Only `access.edit` with `"everywhere"` turns editing on.
+- **Paging.** It uses `pageIndex`, `perPage` and `search` on `roles/{id}/people/` and `audit/`. `roles/` is not paged, and its search runs in the browser.
+- **Query names.** The check takes `user`, `permission` and `ig`. The audit filters are `role`, `user` and `action`, and the action values are the write actions (`role.create` … `grant.delete`). `seed`, `sync` and `break_glass` entries are shown but have no filter chip.
+- **Audit entry contents.** `before` and `after` are free JSON. A direct grant's permission is read from `after.permission`, else `before.permission`.
+- **Write bodies.** Undo is `POST audit/{id}/undo/` with `{}`. `expires_at` is sent as a UTC ISO time. `me/access` is called without a trailing slash, as the contract writes it.
+
+**What the Rust API needs to add for the mock.** None of these block the screens:
+
+- A list of people who hold access roles. The mock's People list has none, so the page searches for a person and then shows them.
+- Pending requests, "needs attention", blocked attempts and changes this week, for the overview.
+- A person's campus in the person view.
+- A request id on audit entries.
+- The caller's own user id in `me/access`, so the dashboard can grey out changes to one's own access. Today the server's 403 says no.
+- Server-side search on `roles/`.
+- Places (D10).
+
+**Not changed.** Nothing outside these screens reads the new grants yet. The other screens still use the role names in the token.
+
 ## Dashboard calls that Rust does not serve
 
 **Method.** Every `/api/v1/...` path in `src` (not tests) was compared with every route the Rust server mounts. The Rust routes were read from the `.route(...)` calls in `mulearn-rs/crates/*/src`, with prefix constants, route closures, `path!` macros and loops resolved. Four routers build part of a path from a method call (`Kind::segment`, `Level::path`, `Show::slug`, `referral::PREFIX`), so those were filled in by hand from the source. A `${...}` in a dashboard path matches any one path segment. Query strings were ignored. The check compares paths only, not methods. Of 530 distinct dashboard paths, these are not mounted by Rust:
@@ -244,6 +305,7 @@ Content-Security-Policy: default-src 'self' blob: data:; connect-src 'self' blob
 | `auth/google/login/callback/` | `src/features/auth/api/auth.api.ts` | Authserver route; served by neither backend. |
 | `dashboard/ig/{id}/cover-image/` | `src/features/manage-ig/api/manage-ig.api.ts` | Django has it only on `staging` and `production`, not on `dev`. Rust, like Django `dev`, takes IG images as `cover_media_id` and `icon_media_id` in the IG write, after an upload through `POST media/uploads/` (`mulearn-rs/docs/modules/groups/README.md`, `mulearn-rs/docs/modules/platform/media.md`). Not changed on this branch. |
 | `dashboard/ig/{id}/icon-image/` | `src/features/manage-ig/api/manage-ig.api.ts` | As above. |
+| `dashboard/access/...` (14 paths) and `me/access` | `src/features/access-control/api/access.api.ts` | Added by Access 1, coded to `roles-editor-api.md`. They answer 404 until the Rust roles editor mounts them. |
 
 The six `auth/` paths are the authserver's own routes (`authserver` `muauth` URLs). The dashboard sends them to `NEXT_PUBLIC_DJANGO_API_URL`, so in a deploy they must reach the authserver some other way, such as a proxy rule on the API host. This branch does not show how. Against a local Rust backend only password login works, because Rust forwards `auth/user-authentication/`. Token refresh, OTP login and Google login answer 404 unless something routes those paths to an authserver.
 
