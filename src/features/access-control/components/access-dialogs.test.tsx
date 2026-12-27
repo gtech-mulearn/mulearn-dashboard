@@ -6,10 +6,12 @@ const mocks = vi.hoisted(() => ({
   assign: vi.fn(),
   give: vi.fn(),
   roles: [] as unknown[],
+  manage: false,
 }));
 
 vi.mock("../hooks/use-access-queries", () => ({
   useRoles: () => ({ data: mocks.roles, isLoading: false }),
+  useHoldsEverywhere: () => mocks.manage,
   useCatalogue: () => ({ data: catalogue, isLoading: false }),
   useIgOptions: () => ({
     data: [webGroup],
@@ -51,11 +53,12 @@ beforeEach(() => {
 });
 
 describe("givableRoles", () => {
-  it("leaves out the Admins role and labels", () => {
+  it("leaves out the Admins role and labels, and system roles without role.manage", () => {
     const reviewer = role();
-    expect(
-      givableRoles([admins, reviewer, role({ id: "x", kind: "label" })]),
-    ).toEqual([reviewer]);
+    const judges = role({ id: "j", kind: "system" });
+    const all = [admins, reviewer, role({ id: "x", kind: "label" }), judges];
+    expect(givableRoles(all, false)).toEqual([reviewer]);
+    expect(givableRoles(all, true)).toEqual([reviewer, judges]);
   });
 });
 
@@ -132,7 +135,12 @@ describe("AssignRoleDialog", () => {
   });
 
   it("asks for a role when none is fixed and offers only givable ones", () => {
-    mocks.roles = [admins, role(), role({ id: "r-l", kind: "label" })];
+    mocks.roles = [
+      admins,
+      role(),
+      role({ id: "r-l", kind: "label" }),
+      role({ id: "r-sys", kind: "system" }),
+    ];
     render(<AssignRoleDialog open onOpenChange={vi.fn()} person={ravi} />);
     const select = screen.getByRole("combobox", {
       name: "Role",

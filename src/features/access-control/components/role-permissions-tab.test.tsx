@@ -197,4 +197,16 @@ describe("RolePermissionsTab", () => {
     expect(screen.getByText(/Student is a label/)).toBeInTheDocument();
     expect(screen.queryByText("location.view")).not.toBeInTheDocument();
   });
+
+  it("shows no grant list for a role that only marks accounts", () => {
+    renderTab(
+      roleDetail({
+        role: role({ kind: "system", title: "Suspended", marks: true }),
+      }),
+    );
+    expect(
+      screen.getByText(/Suspended only marks accounts/),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("checkbox")).not.toBeInTheDocument();
+  });
 });

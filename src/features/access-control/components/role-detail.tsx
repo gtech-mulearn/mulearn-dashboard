@@ -14,8 +14,14 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { QueryErrorState } from "@/components/ui/query-error-state";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { useCanEdit, useCatalogue, useRole } from "../hooks/use-access-queries";
+import {
+  useCanEdit,
+  useCatalogue,
+  useHoldsEverywhere,
+  useRole,
+} from "../hooks/use-access-queries";
 import { relativeTime, roleKindLabel, scopeKindLabel } from "../lib/labels";
+import { canHandOut } from "../lib/role-rules";
 import type { Role } from "../schemas/access.schema";
 import { ACCESS_BASE } from "./access-shell";
 import { LoadingRows, SectionCard } from "./access-ui";
@@ -85,6 +91,7 @@ export function RoleDetailView({ roleId }: { roleId: string }) {
   const detail = useRole(roleId);
   const catalogue = useCatalogue();
   const canEdit = useCanEdit();
+  const canManageRoles = useHoldsEverywhere("role.manage");
   const [assigning, setAssigning] = useState(false);
 
   if (detail.isLoading || catalogue.isLoading) return <LoadingRows rows={8} />;
@@ -101,7 +108,7 @@ export function RoleDetailView({ roleId }: { roleId: string }) {
     );
 
   const { role } = detail.data;
-  const canAssign = canEdit && !role.read_only && role.kind !== "label";
+  const canAssign = canEdit && canHandOut(role, canManageRoles);
   // A new key whenever the saved grants change, so the draft restarts.
   const grantsKey = detail.data.grants
     .map((g) => `${g.permission}:${g.scope_rule}`)
@@ -155,7 +162,7 @@ export function RoleDetailView({ roleId }: { roleId: string }) {
             />
           </TabsContent>
           <TabsContent value="people" className="pt-4">
-            <RolePeopleTab role={role} canEdit={canEdit} />
+            <RolePeopleTab role={role} canChange={canAssign} />
           </TabsContent>
           <TabsContent value="settings" className="pt-4">
             <RoleSettingsTab role={role} canEdit={canEdit} />

@@ -24,8 +24,9 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { localInputToUtcIso } from "@/lib/datetime";
 import { useAssignRole } from "../hooks/use-access-mutations";
-import { useRoles } from "../hooks/use-access-queries";
+import { useHoldsEverywhere, useRoles } from "../hooks/use-access-queries";
 import { needsGroup, scopeKindLabel } from "../lib/labels";
+import { canHandOut } from "../lib/role-rules";
 import {
   AssignFormSchema,
   type Person,
@@ -39,9 +40,12 @@ type Errors = Partial<
   Record<"user_id" | "ig_id" | "expires_at" | "role", string>
 >;
 
-/** Roles the editor can give: not the Admins role, not labels. */
-export function givableRoles(roles: readonly Role[]): Role[] {
-  return roles.filter((role) => !role.read_only && role.kind !== "label");
+/** Roles the editor can give (see canHandOut). */
+export function givableRoles(
+  roles: readonly Role[],
+  canManageRoles: boolean,
+): Role[] {
+  return roles.filter((role) => canHandOut(role, canManageRoles));
 }
 
 export function AssignRoleDialog({
@@ -79,6 +83,7 @@ function AssignForm({
   onDone: () => void;
 }) {
   const roles = useRoles();
+  const canManageRoles = useHoldsEverywhere("role.manage");
   const assign = useAssignRole();
   const [roleId, setRoleId] = useState<string | undefined>(fixedRole?.id);
   const [person, setPerson] = useState<Person | null>(fixedPerson ?? null);
@@ -150,10 +155,12 @@ function AssignForm({
                 setIgId(undefined);
               }}
               placeholder={roles.isLoading ? "Loading roles…" : "Choose a role"}
-              options={givableRoles(roles.data ?? []).map((r) => ({
-                value: r.id,
-                label: `${r.title} · ${scopeKindLabel(r.scope_kind)}`,
-              }))}
+              options={givableRoles(roles.data ?? [], canManageRoles).map(
+                (r) => ({
+                  value: r.id,
+                  label: `${r.title} · ${scopeKindLabel(r.scope_kind)}`,
+                }),
+              )}
             />
             {errors.role && <FieldError text={errors.role} />}
           </div>

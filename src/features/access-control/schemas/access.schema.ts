@@ -107,6 +107,8 @@ export const RoleSchema = z.object({
   locked: z.boolean(),
   /** True for the Admins role only: nothing about it changes here. */
   read_only: z.boolean(),
+  /** A role that only marks accounts (Student, member roles, account states): it takes no grants. */
+  marks: z.boolean(),
   holders: z.number(),
   grants: z.number(),
   created_at: z.string().nullable(),

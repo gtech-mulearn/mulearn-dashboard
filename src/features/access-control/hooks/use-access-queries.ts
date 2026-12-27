@@ -102,10 +102,15 @@ export function useMyAccess() {
  * misleads.
  */
 export function useCanEdit(): boolean {
+  return useHoldsEverywhere("access.edit");
+}
+
+/** Whether the caller holds `name` everywhere; unknown counts as no. */
+export function useHoldsEverywhere(name: string): boolean {
   const { data } = useMyAccess();
   return (
     data?.permissions.some(
-      (p) => p.name === "access.edit" && p.scope === "everywhere",
+      (p) => p.name === name && p.scope === "everywhere",
     ) ?? false
   );
 }

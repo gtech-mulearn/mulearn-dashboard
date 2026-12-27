@@ -34,10 +34,11 @@ const PER_PAGE = 20;
 
 export function RolePeopleTab({
   role,
-  canEdit,
+  canChange,
 }: {
   role: Role;
-  canEdit: boolean;
+  /** Whether the caller may give and take back this role (see canHandOut). */
+  canChange: boolean;
 }) {
   const [pageIndex, setPageIndex] = useState(1);
   const [search, setSearch] = useState("");
@@ -50,7 +51,7 @@ export function RolePeopleTab({
   const revoke = useRevokeLink();
   const [assigning, setAssigning] = useState(false);
   const [takingBack, setTakingBack] = useState<Holder | null>(null);
-  const editable = canEdit && !role.read_only && role.kind !== "label";
+  const editable = canChange;
   const holders = people.data?.data ?? [];
 
   return (

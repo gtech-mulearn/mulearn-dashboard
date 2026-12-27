@@ -39,6 +39,7 @@ export function role(overrides: Partial<Role> = {}): Role {
     scope_kind: "none",
     locked: false,
     read_only: false,
+    marks: false,
     holders: 0,
     grants: 1,
     created_at: "2026-12-01T10:00:00Z",

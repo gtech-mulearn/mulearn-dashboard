@@ -29,6 +29,7 @@ import {
   toggleBundle,
 } from "../lib/grant-draft";
 import { groupByArea, matches, scopeRuleLabel } from "../lib/labels";
+import { noGrantsReason } from "../lib/role-rules";
 import type {
   Catalogue,
   CatalogueEntry,
@@ -85,8 +86,8 @@ export function RolePermissionsTab({
   const preview = usePreviewGrants(role.id);
   const save = useSaveGrants(role.id);
 
-  const isLabel = role.kind === "label";
-  const editable = canEdit && !role.read_only && !isLabel;
+  const noGrants = noGrantsReason(role);
+  const editable = canEdit && !role.read_only && !noGrants;
   const diff = diffDraft(saved, draft);
   const changes = diffSize(diff);
   const changeOf = (name: string) =>
@@ -110,14 +111,7 @@ export function RolePermissionsTab({
     setReviewing(true);
   };
 
-  if (isLabel) {
-    return (
-      <InfoNote>
-        {role.title} is a label: boards, ranks and member lists read it, and it
-        grants no permission. Labels take no grants.
-      </InfoNote>
-    );
-  }
+  if (noGrants) return <InfoNote>{noGrants}</InfoNote>;
 
   return (
     <div className="space-y-4">
