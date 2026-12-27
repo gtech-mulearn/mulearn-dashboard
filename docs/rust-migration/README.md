@@ -291,6 +291,20 @@ Ten hand mutants each fail a test.
 
 **Not changed.** Nothing outside these screens reads the new grants yet. The other screens still use the role names in the token.
 
+### Access 4. The editor shows the server's new refusals first
+
+**What changed.** The roles editor now refuses some things it used to accept, and the screens say so before a click:
+
+- **Roles that only mark accounts** (Student, an interest group's member role, Mulearner, Pre Member, Suspended) take no grants, whatever their kind. The role JSON carries `marks`, and the Permissions tab shows why in place of the grant list (`noGrantsReason`).
+- **System roles** are given and taken back only by holders of `role.manage` as well as `access.edit`. The Give button, the People tab's take-back buttons and the assign dialog's role list follow `canHandOut`.
+- **Sensitive permissions on scoped roles.** The server no longer lists them in a role's `allowed`, so their boxes are disabled with the existing "can't be given on a role of this kind" note.
+
+**Why.** An independent review of the editor found ways around its rules (security ids ACC-1, ACC-2 and ACC-4 in mulearn-rs). The server refuses these writes either way. The screens now match it.
+
+**Files.** `src/features/access-control/lib/role-rules.ts` (`canHandOut`, `noGrantsReason`), `schemas/access.schema.ts` (`marks`), `hooks/use-access-queries.ts` (`useHoldsEverywhere`), `components/role-detail.tsx`, `role-people-tab.tsx`, `role-permissions-tab.tsx`, `assign-role-dialog.tsx`, `testing/fixtures.ts`.
+
+**Tests.** `role-rules.test.ts` (who may hand out which role; the reason for labels and marker roles), `role-permissions-tab.test.tsx` (a marker role shows its reason and no checkbox), `access-dialogs.test.tsx` (system roles are offered only with `role.manage`).
+
 ## Dashboard calls that Rust does not serve
 
 **Method.** Every `/api/v1/...` path in `src` (not tests) was compared with every route the Rust server mounts. The Rust routes were read from the `.route(...)` calls in `mulearn-rs/crates/*/src`, with prefix constants, route closures, `path!` macros and loops resolved. Four routers build part of a path from a method call (`Kind::segment`, `Level::path`, `Show::slug`, `referral::PREFIX`), so those were filled in by hand from the source. A `${...}` in a dashboard path matches any one path segment. Query strings were ignored. The check compares paths only, not methods. Of 530 distinct dashboard paths, these are not mounted by Rust:
