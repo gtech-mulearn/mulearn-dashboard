@@ -141,6 +141,11 @@ export const routeAccessMap: Record<string, RouteConfig> = {
   "/dashboard/management/manage-roles": {
     roles: ADMIN_ROLES,
   },
+  // Access control (role editor). The API checks access.view / access.edit;
+  // the title check stays until clients read /me/access (plan, step 7).
+  "/dashboard/management/access": {
+    roles: ADMIN_ROLES,
+  },
   "/dashboard/management/organizations": {
     roles: MANAGEMENT_ROLES,
   },

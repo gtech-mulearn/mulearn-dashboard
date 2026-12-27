@@ -47,6 +47,7 @@ describe("management workspaces per role", () => {
     expect(groupIds(groups)).toEqual(["platform"]);
     expect(ids(groups, "platform")).toEqual(
       [
+        "access-control",
         "admin-problem-statements",
         "interest-groups-manage",
         "manage-events",
@@ -171,6 +172,7 @@ describe("row order inside Management", () => {
     const rows = groupsFor([ROLES.ADMIN])[0].items.map((item) => item.id);
     expect(rows).toEqual([
       "management",
+      "access-control",
       "admin-problem-statements",
       "notifications-manage",
       "url-shortener",

@@ -19,7 +19,9 @@ import {
   ClipboardCheck,
   FileSpreadsheet,
   FlaskConical,
+  Eye,
   GraduationCap,
+  KeyRound,
   Link as LinkIcon,
   ListTodo,
   type LucideIcon,
@@ -342,11 +344,55 @@ export const SYSTEM_ITEMS: readonly ManagementSection[] = [
   },
 ];
 
+export const ACCESS_ITEMS: readonly ManagementSection[] = [
+  {
+    title: "Roles",
+    description: "Every role, what it allows and who holds it.",
+    href: "/dashboard/management/access/roles",
+    icon: Shield,
+    iconBg: "bg-success/15 text-success",
+    roles: ADMIN_ROLES,
+  },
+  {
+    title: "People's access",
+    description: "A person's roles, direct grants and everything they can do.",
+    href: "/dashboard/management/access/people",
+    icon: Users,
+    iconBg: "bg-brand-blue/15 text-brand-blue",
+    roles: ADMIN_ROLES,
+  },
+  {
+    title: "Permissions",
+    description: "Every permission the backend checks, and who holds it.",
+    href: "/dashboard/management/access/permissions",
+    icon: KeyRound,
+    iconBg: "bg-warning/15 text-warning",
+    roles: ADMIN_ROLES,
+  },
+  {
+    title: "Access Check",
+    description: "Whether someone can do something, and which grant decides.",
+    href: "/dashboard/management/access/check",
+    icon: Eye,
+    iconBg: "bg-brand-purple/15 text-brand-purple",
+    roles: ADMIN_ROLES,
+  },
+  {
+    title: "Access Audit Log",
+    description: "Every change to roles and access, with undo.",
+    href: "/dashboard/management/access/audit",
+    icon: ScrollText,
+    iconBg: "bg-destructive/15 text-destructive",
+    roles: ADMIN_ROLES,
+  },
+];
+
 /** Sections per hub module, keyed by the module's path in management-items. */
 export const SECTIONS_BY_MODULE: Readonly<
   Record<string, readonly ManagementSection[]>
 > = {
   "/dashboard/management/user-management": USER_MANAGEMENT_ITEMS,
+  "/dashboard/management/access": ACCESS_ITEMS,
   "/dashboard/management/verification": VERIFICATION_ITEMS,
   "/dashboard/management/tasks": TASK_ITEMS,
   "/dashboard/management/manage-achievements": ACHIEVEMENT_ITEMS,

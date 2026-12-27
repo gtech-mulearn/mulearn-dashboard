@@ -18,6 +18,23 @@ describe.each([
   });
 });
 
+// Access control: the API grants access.view and access.edit to Admins only
+// (mulearn-rs docs/architecture/roles-editor-api.md), so every page under it
+// is Admin-only, deep links included.
+describe.each([
+  "/dashboard/management/access",
+  "/dashboard/management/access/roles",
+  "/dashboard/management/access/roles/3f1c",
+  "/dashboard/management/access/people",
+  "/dashboard/management/access/permissions",
+  "/dashboard/management/access/check",
+  "/dashboard/management/access/audit",
+])("%s", (path) => {
+  it("is Admin-only", () => {
+    expect(findRouteConfig(path)?.roles).toEqual(ADMIN_ROLES);
+  });
+});
+
 // The backend lets only the zone's or district's own lead in, no Admin
 // (zonal.dashboard and district.dashboard in mulearn-rs
 // crates/platform/src/permission_rules.rs).
