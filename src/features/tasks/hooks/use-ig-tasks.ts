@@ -61,7 +61,6 @@ export function useIgTasks(
   const query = useQuery({
     queryKey: igTasksKeys.list(params),
     queryFn: () => fetchIgTasks(params),
-    placeholderData: (prev) => prev,
     retry: shouldRetryTaskQuery,
     ...options,
   });
