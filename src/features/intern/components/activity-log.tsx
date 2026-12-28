@@ -28,11 +28,12 @@ import {
 import type { TInternTask } from "../types";
 import {
   ActivityDetailDialog,
-  getActivityStatusBadge,
+  getActivityBadge,
   monthlyReviewToActivity,
   timesheetToActivity,
   type UnifiedActivity,
 } from "./activity-detail-dialog";
+import { TaskKarmaChip } from "./task-state-badge";
 
 export function QuestLog() {
   const { data: timesheetHistory, isLoading: isTimesheetLoading } =
@@ -169,11 +170,7 @@ export function QuestLog() {
                           {activity.dateStr}
                         </span>
                         {activity.type === "completed_task" && (
-                          <div className="flex items-center gap-1.5">
-                            <span className="inline-flex items-center rounded bg-success/10 px-1.5 py-0.5 text-xs font-semibold text-success">
-                              +{activity.karma ?? 0} Karma
-                            </span>
-                          </div>
+                          <TaskKarmaChip task={activity.raw as TInternTask} />
                         )}
                       </div>
                     </div>
@@ -184,13 +181,7 @@ export function QuestLog() {
                 </TableCell>
                 <TableCell className="pr-4 py-3 text-right w-[130px]">
                   <div className="flex justify-end items-center">
-                    {getActivityStatusBadge(
-                      activity.status,
-                      activity.karma,
-                      activity.type === "completed_task"
-                        ? (activity.raw as TInternTask).is_verified
-                        : undefined,
-                    )}
+                    {getActivityBadge(activity)}
                   </div>
                 </TableCell>
               </TableRow>

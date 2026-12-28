@@ -4,6 +4,7 @@ import { CheckCircle2, Sparkles, Star, XCircle } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import {
   Dialog,
   DialogContent,
@@ -20,6 +21,7 @@ import {
   formatTaskStatus,
   formatTeam,
   type TAdminMonthlyReview,
+  type TMonthlyReviewReviewPayload,
   type TReviewer,
   type TTimesheet,
   useReviewMonthlyReview,
@@ -415,6 +417,7 @@ export function ReviewDetailDialog({
   onClose,
 }: ReviewDetailDialogProps) {
   const [reviewNote, setReviewNote] = useState("");
+  const [revertOpen, setRevertOpen] = useState(false);
   const reviewMutation = useReviewMonthlyReview(
     selectedMonthlyReview?.id || "",
   );
@@ -430,15 +433,23 @@ export function ReviewDetailDialog({
 
   const isOpen = !!selectedTimesheet || !!selectedMonthlyReview;
   const canReview = selectedMonthlyReview?.status === "PENDING";
+  const canRevert = selectedMonthlyReview?.status === "APPROVED";
   const canSaveNote =
     !!selectedTimesheet &&
     reviewNote.trim().length > 0 &&
     reviewNote.trim() !== (selectedTimesheet.review_note ?? "");
 
-  const handleReview = (action: "approve" | "reject") => {
+  // The server clears a note that isn't sent. For a revert, `reviewNote` still
+  // holds the saved one.
+  const handleReview = (action: TMonthlyReviewReviewPayload["action"]) => {
     reviewMutation.mutate(
       { action, review_note: reviewNote.trim() || undefined },
-      { onSettled: onClose },
+      {
+        onSettled: () => {
+          setRevertOpen(false);
+          onClose();
+        },
+      },
     );
   };
 
@@ -533,6 +544,25 @@ export function ReviewDetailDialog({
                 Save Note
               </Button>
             </>
+          ) : canRevert ? (
+            <>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={onClose}
+                className="gap-2 text-xs h-10 shadow-lg"
+              >
+                Close
+              </Button>
+              <Button
+                type="button"
+                variant="destructive"
+                onClick={() => setRevertOpen(true)}
+                className="gap-2 text-xs h-10 shadow-lg font-semibold"
+              >
+                Revert approval
+              </Button>
+            </>
           ) : (
             <Button
               type="button"
@@ -544,6 +574,16 @@ export function ReviewDetailDialog({
             </Button>
           )}
         </DialogFooter>
+        <ConfirmDialog
+          open={revertOpen}
+          onOpenChange={setRevertOpen}
+          variant="warning"
+          title="Revert this approval?"
+          description="The karma it gave is taken back and the review goes back to pending."
+          confirmLabel="Revert approval"
+          isPending={reviewMutation.isPending}
+          onConfirm={() => handleReview("revert")}
+        />
       </DialogContent>
     </Dialog>
   );

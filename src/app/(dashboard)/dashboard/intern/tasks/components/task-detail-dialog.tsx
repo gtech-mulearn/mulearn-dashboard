@@ -1,6 +1,5 @@
 "use client";
 
-import { Clock } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import {
   Dialog,
@@ -10,19 +9,20 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import { getComplexityColor, type TInternTask } from "@/features/intern";
+  AppraisalResult,
+  getComplexityColor,
+  TaskKarmaChip,
+  TaskStateBadge,
+  TaskSubmissionSummary,
+  type TInternTask,
+} from "@/features/intern";
+import { TaskStatusControl } from "./task-status-control";
 
 interface TaskDetailDialogProps {
   task: TInternTask | null;
   onClose: () => void;
-  onStatusChange: (taskId: string, status: TInternTask["status"]) => void;
-  onTaskUpdate: (updatedTask: TInternTask) => void;
+  onStatusChange: (task: TInternTask, status: TInternTask["status"]) => void;
+  onEditSubmission: (task: TInternTask) => void;
   isStatusUpdating?: boolean;
 }
 
@@ -30,7 +30,7 @@ export function TaskDetailDialog({
   task,
   onClose,
   onStatusChange,
-  onTaskUpdate,
+  onEditSubmission,
   isStatusUpdating = false,
 }: TaskDetailDialogProps) {
   if (!task) return null;
@@ -58,12 +58,7 @@ export function TaskDetailDialog({
                   {task.team.name}
                 </Badge>
               )}
-              <Badge
-                variant="outline"
-                className="bg-success/10 text-success border-success/20 text-xs font-semibold rounded-md px-2 py-0.5"
-              >
-                {task.karma_awarded ?? 0} Karma
-              </Badge>
+              <TaskKarmaChip task={task} />
               <Badge
                 variant="default"
                 className="text-xs font-semibold rounded-md px-2 py-0.5"
@@ -95,110 +90,30 @@ export function TaskDetailDialog({
             </div>
           </div>
 
-          {/* Grid info */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-            <div className="space-y-1 bg-background/25 border border-border/20 p-3 rounded-xl">
-              <p className="text-xs font-medium text-muted-foreground flex items-center gap-1">
-                <Clock className="w-3 h-3 text-muted-foreground/50" />
-                Deadline
-              </p>
-              <p className="text-sm font-semibold text-foreground">
-                {task.deadline
-                  ? new Date(task.deadline).toLocaleDateString(undefined, {
-                      month: "short",
-                      day: "numeric",
-                      year: "numeric",
-                    })
-                  : "No deadline"}
-              </p>
-            </div>
-            <div className="space-y-1 bg-background/25 border border-border/20 p-3 rounded-xl">
-              <p className="text-xs font-medium text-muted-foreground">
-                Created By
-              </p>
-              <p className="text-sm font-semibold text-foreground">
-                {task.created_by_name || task.created_by || "Admin/Intern Lead"}
-              </p>
-            </div>
-            <div className="space-y-1 bg-background/25 border border-border/20 p-3 rounded-xl">
-              <p className="text-xs font-medium text-muted-foreground">Karma</p>
-              <p className="text-sm font-semibold text-foreground">
-                {task.karma_awarded ?? 0}
-              </p>
-            </div>
-            {task.status === "COMPLETED" && task.output_link && (
-              <div className="space-y-1 bg-background/25 border border-border/20 p-3 rounded-xl col-span-1 sm:col-span-2">
-                <p className="text-xs font-medium text-muted-foreground">
-                  Submission Link
-                </p>
-                <a
-                  href={task.output_link}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="text-xs font-semibold text-brand-blue hover:underline break-all"
-                >
-                  {task.output_link}
-                </a>
-              </div>
-            )}
+          <div className="space-y-2">
+            <h4 className="text-xs font-medium text-muted-foreground">
+              Submission
+            </h4>
+            <TaskSubmissionSummary task={task} />
           </div>
 
-          {/* Status Updater inside modal */}
-          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 p-4 rounded-xl border border-border/40 bg-brand-blue/5">
-            <div>
-              <h4 className="text-sm font-semibold text-foreground">
-                Task Status
+          {task.appraisal && (
+            <div className="space-y-2">
+              <h4 className="text-xs font-medium text-muted-foreground">
+                Appraisal
               </h4>
-              <p className="text-xs text-muted-foreground mt-0.5">
-                Update your work progress on this task
-              </p>
+              <AppraisalResult appraisal={task.appraisal} />
             </div>
+          )}
 
-            <div className="flex items-center gap-3 w-full sm:w-auto">
-              <Select
-                value={
-                  [
-                    "WAITING_FOR_REVIEW",
-                    "IN_PROGRESS",
-                    "COMPLETED",
-                    "ON_HOLD",
-                  ].includes(task.status)
-                    ? task.status
-                    : undefined
-                }
-                onValueChange={(val) => {
-                  onStatusChange(task.id, val as TInternTask["status"]);
-                  if (val !== "COMPLETED") {
-                    onTaskUpdate({
-                      ...task,
-                      status: val as TInternTask["status"],
-                    });
-                  }
-                }}
-                disabled={isStatusUpdating}
-              >
-                <SelectTrigger className="h-9 font-medium text-xs w-fit min-w-[130px] px-3 border-border/50 bg-background/50 rounded-lg">
-                  <SelectValue placeholder="TODO" />
-                </SelectTrigger>
-                <SelectContent
-                  position="popper"
-                  className="bg-card font-medium border-border/60"
-                >
-                  <SelectItem value="WAITING_FOR_REVIEW" className="text-xs">
-                    In Review
-                  </SelectItem>
-                  <SelectItem value="IN_PROGRESS" className="text-xs">
-                    In Progress
-                  </SelectItem>
-                  <SelectItem value="COMPLETED" className="text-xs">
-                    Completed
-                  </SelectItem>
-                  <SelectItem value="ON_HOLD" className="text-xs">
-                    On Hold
-                  </SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
+          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 p-4 rounded-xl border border-border/40 bg-brand-blue/5">
+            <TaskStateBadge task={task} />
+            <TaskStatusControl
+              task={task}
+              onStatusChange={onStatusChange}
+              onEditSubmission={onEditSubmission}
+              disabled={isStatusUpdating}
+            />
           </div>
         </div>
       </DialogContent>

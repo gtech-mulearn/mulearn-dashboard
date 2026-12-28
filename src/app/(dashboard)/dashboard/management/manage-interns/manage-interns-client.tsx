@@ -7,6 +7,7 @@ import {
   ArrowUpDown,
   Calendar,
   CheckCircle2,
+  ClipboardCheck,
   Crown,
   Download,
   Eye,
@@ -56,8 +57,10 @@ import {
   TeamBadge,
   TeamFilterSelect,
   UpdateDialog,
+  useAppraisalOverdueCount,
   useDeactivateIntern,
   useExportInterns,
+  useIsAppraiser,
   useIsInternAdmin,
   useManageInternsList,
   useUpdateIntern,
@@ -117,6 +120,9 @@ const statusColorClass: Record<string, string> = {
 
 export function ManageInternsPageClient() {
   const isAdmin = useIsInternAdmin();
+  const isAppraiser = useIsAppraiser();
+  const canSeeAppraisals = isAdmin || isAppraiser;
+  const { data: appraisalCounts } = useAppraisalOverdueCount(canSeeAppraisals);
   const [page, setPage] = useState(1);
   const [perPage, setPerPage] = useState(10);
   const [searchText, setSearchText] = useState("");
@@ -355,6 +361,23 @@ export function ManageInternsPageClient() {
               Tasks
             </Button>
           </Link>
+          {canSeeAppraisals && (
+            <Link href="/dashboard/management/manage-interns/appraisal">
+              <Button
+                size="lg"
+                variant="default"
+                className="gap-2 text-xs shadow-lg"
+              >
+                <ClipboardCheck className="w-4 h-4" />
+                Appraisal
+                {!!appraisalCounts?.overdue && (
+                  <Badge variant="destructive">
+                    {appraisalCounts.overdue} overdue
+                  </Badge>
+                )}
+              </Button>
+            </Link>
+          )}
           <Link href="/dashboard/management/manage-interns/teams">
             <Button
               size="lg"

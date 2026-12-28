@@ -34,10 +34,18 @@ const PaginationSchema: z.ZodType<TPagination> = z.object({
   nextPage: z.number().nullable(),
 });
 
-const paginated = <T extends z.ZodTypeAny>(item: T) =>
+export const paginated = <T extends z.ZodTypeAny>(item: T) =>
   z.object({ data: z.array(item), pagination: PaginationSchema });
 
 const MonthlyReviewStatusSchema = z.enum(["PENDING", "APPROVED", "REJECTED"]);
+export const TaskStatusSchema = z.enum([
+  "NOT_STARTED",
+  "IN_PROGRESS",
+  "COMPLETED",
+  "WAITING_FOR_REVIEW",
+  "ON_HOLD",
+  "OVERDUE",
+]);
 const InternStatusSchema = z.enum([
   "ACTIVE",
   "AT_RISK",
@@ -45,14 +53,14 @@ const InternStatusSchema = z.enum([
   "INACTIVE",
 ]);
 
-const TeamRefSchema: z.ZodType<TTeamRef> = z.object({
+export const TeamRefSchema: z.ZodType<TTeamRef> = z.object({
   id: z.string(),
   name: z.string(),
   code: z.string(),
   is_active: z.boolean().optional(),
 });
 
-const ReviewerSchema: z.ZodType<TReviewer> = z.object({
+export const ReviewerSchema: z.ZodType<TReviewer> = z.object({
   id: z.string(),
   full_name: z.string(),
   muid: z.string(),
@@ -200,14 +208,7 @@ const TimesheetSchema: z.ZodType<TTimesheet> = z.object({
       z.object({
         task_id: z.string(),
         title: z.string(),
-        status: z.enum([
-          "NOT_STARTED",
-          "IN_PROGRESS",
-          "COMPLETED",
-          "WAITING_FOR_REVIEW",
-          "ON_HOLD",
-          "OVERDUE",
-        ]),
+        status: TaskStatusSchema,
         remark: z.string().nullable(),
       }),
     )

@@ -55,4 +55,28 @@ export type {
   TUpdateInternPayload,
   TUpdateTaskPayload,
 } from "./api.types";
+export type {
+  TAppraisalFlag,
+  TAppraisalTask,
+  TApproveTaskPayload,
+  TBulkApproveResponse,
+  TInternActivity,
+  TLeadReportRow,
+  TManageTask,
+  TOverdueCount,
+  TPendingAppraisal,
+  TVerifyTaskPayload,
+} from "./appraisal.types";
 export type { TApiResponse } from "./intern-form-type";
+export type {
+  TAppraisalStatus,
+  TApproveTaskResponse,
+  TComplexityAnswers,
+  TLateReasonStatus,
+  TQuestionnaire,
+  TTaskAppraisal,
+  TTaskComplexity,
+  TTaskKarmaFields,
+  TTaskRating,
+  TTaskReviewFields,
+} from "./task-karma.types";

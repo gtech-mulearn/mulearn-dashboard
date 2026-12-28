@@ -22,6 +22,7 @@ import {
   FELLOW_MANAGEMENT_ROLES,
   hasIgClusterLeadRole,
   hasIgLeadRole,
+  INTERN_APPRAISAL_ROLES,
   INTERN_MANAGEMENT_ROLES,
   isIgCampusLeadRole,
   MANAGEMENT_HUB_ROLES,
@@ -143,6 +144,9 @@ export const routeAccessMap: Record<string, RouteConfig> = {
   },
   "/dashboard/management/manage-interns": {
     roles: INTERN_MANAGEMENT_ROLES,
+  },
+  "/dashboard/management/manage-interns/appraisal": {
+    roles: INTERN_APPRAISAL_ROLES,
   },
   "/dashboard/management/manage-interest-groups": {
     roles: FELLOW_MANAGEMENT_ROLES,

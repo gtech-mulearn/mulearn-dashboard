@@ -8,7 +8,7 @@ import {
   TeamRefListResponseSchema,
 } from "../schemas/api.schemas";
 import type {
-  TInternActivityLog,
+  TInternActivity,
   TInternOverviewStatus,
   TInternTask,
   TInternTaskStatus,
@@ -55,6 +55,8 @@ export interface TInternQueryParams {
   date_to?: string;
   year?: number;
   month?: number;
+  /** Appraisal queue: 1–5, needs `month`. */
+  week?: number;
   /** Missing timesheets: `YYYY-MM-DD` (default today). */
   date?: string;
   /** Missing timesheets: filter on-leave people. */
@@ -105,6 +107,7 @@ export function buildQueryString(params?: TInternQueryParams): string {
   if (params.month !== undefined) {
     searchParams.set("month", String(params.month));
   }
+  if (params.week !== undefined) searchParams.set("week", String(params.week));
   const qStr = searchParams.toString();
   return qStr ? `?${qStr}` : "";
 }
@@ -119,9 +122,9 @@ export const internApi = {
 
   getOverviewActivity: async (
     params?: TInternQueryParams,
-  ): Promise<TPaginatedData<TInternActivityLog>> => {
+  ): Promise<TInternActivity> => {
     const qs = buildQueryString(params);
-    return apiClient.get<TPaginatedData<TInternActivityLog>>(
+    return apiClient.get<TInternActivity>(
       `${endpoints.intern.overviewActivity}${qs}`,
     );
   },
@@ -264,12 +267,14 @@ export const internApi = {
 
   updateMyTaskStatus: async (
     id: string,
-    status: TInternTaskStatus,
+    status?: TInternTaskStatus,
     output_link?: string,
+    late_reason?: string,
   ): Promise<void> => {
     await apiClient.patch(endpoints.intern.taskSubmit(id), {
       status,
       output_link,
+      late_reason,
     });
   },
 

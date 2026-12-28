@@ -64,6 +64,14 @@ export const internKeys = {
     [...internKeys.manage(), "monthly-reviews"] as const,
   manageMonthlyReviews: (params: TInternQueryParams) =>
     [...internKeys.manageMonthlyReviewsAll(), params] as const,
+  /** Not under `manage()`: task changes never affect it. */
+  taskQuestionnaire: () => [...internKeys.all, "task-questionnaire"] as const,
+  appraisalQueue: (params: TInternQueryParams) =>
+    [...internKeys.manage(), "appraisal", "queue", params] as const,
+  appraisalLeadReport: (params: TInternQueryParams) =>
+    [...internKeys.manage(), "appraisal", "lead-report", params] as const,
+  appraisalOverdueCount: () =>
+    [...internKeys.manage(), "appraisal", "overdue-count"] as const,
   manageTaskDetail: (id: string) =>
     [...internKeys.manage(), "tasks", "detail", id] as const,
 };

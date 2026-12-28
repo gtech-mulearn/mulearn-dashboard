@@ -1539,6 +1539,26 @@ export const endpoints = {
       `/api/v1/dashboard/manage-interns/tasks/by-intern/${muid}/`,
     taskVerify: (id: string) =>
       `/api/v1/dashboard/manage-interns/tasks/${id}/verify/`,
+    /** POST `{ note }` - Return a submitted task to the intern */
+    taskSendBack: (id: string) =>
+      `/api/v1/dashboard/manage-interns/tasks/${id}/send-back/`,
+    /** GET - Complexity questionnaire (Admin, Intern Lead, Appraiser) */
+    taskQuestionnaire: "/api/v1/dashboard/manage-interns/tasks/questionnaire/",
+    /** GET - Appraisal queue (Appraiser, Admin) */
+    appraisal: "/api/v1/dashboard/manage-interns/appraisal/",
+    appraisalApprove: (taskId: string) =>
+      `/api/v1/dashboard/manage-interns/appraisal/${taskId}/approve/`,
+    appraisalReturn: (taskId: string) =>
+      `/api/v1/dashboard/manage-interns/appraisal/${taskId}/return/`,
+    /** POST - Admin only */
+    appraisalRevert: (taskId: string) =>
+      `/api/v1/dashboard/manage-interns/appraisal/${taskId}/revert/`,
+    appraisalBulkApprove:
+      "/api/v1/dashboard/manage-interns/appraisal/bulk-approve/",
+    appraisalLeadReport:
+      "/api/v1/dashboard/manage-interns/appraisal/lead-report/",
+    appraisalOverdueCount:
+      "/api/v1/dashboard/manage-interns/appraisal/overdue-count/",
     leave: "/api/v1/dashboard/manage-interns/leave/",
     leaveDetail: (id: string) =>
       `/api/v1/dashboard/manage-interns/leave/${id}/`,

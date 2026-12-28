@@ -15,34 +15,29 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
 import {
+  ComplexityQuestionnaire,
+  getComplexityError,
   getHashtagError,
   getHashtagPrefix,
+  getISTDateString,
   HASHTAG_MAX,
   normalizeHashtag,
+  suggestComplexity,
+  type TComplexityValue,
+  useTaskQuestionnaire,
 } from "@/features/intern";
 
-export const COMPLEXITY_OPTIONS = [
-  "LOW",
-  "MEDIUM",
-  "HIGH",
-  "CRITICAL",
-] as const;
+export const ACCEPTANCE_CRITERIA_MAX = 5000;
 
 export type TaskForm = {
   title: string;
   description: string;
   category: string;
-  complexity: (typeof COMPLEXITY_OPTIONS)[number];
+  acceptance_criteria: string;
+  complexity: TComplexityValue;
   assigned_to: string;
   assigneeName: string;
   assigneeMuid: string;
@@ -65,6 +60,7 @@ interface InternOption {
 const STEPS: StepperStep[] = [
   { id: "task", label: "Task", description: "Intern, title & hashtag" },
   { id: "details", label: "Details", description: "Description & deadline" },
+  { id: "complexity", label: "Complexity", description: "Seven questions" },
   { id: "review", label: "Preview", description: "Confirm & create" },
 ];
 const LAST_STEP = STEPS.length - 1;
@@ -151,7 +147,13 @@ export function AssignTaskDialog({
 
   const prefix = getHashtagPrefix(form.teamCode);
   const fullHashtag = normalizeHashtag(prefix + form.hashtag.trim());
-  const today = new Date().toLocaleDateString("en-CA");
+  const today = getISTDateString();
+  const { data: questionnaire } = useTaskQuestionnaire();
+  const complexity =
+    form.complexity.override ??
+    (questionnaire
+      ? suggestComplexity(questionnaire, form.complexity.answers)?.complexity
+      : undefined);
 
   /** Error message for one step, or null when it can be left. */
   const getStepError = (index: number): string | null => {
@@ -163,10 +165,14 @@ export function AssignTaskDialog({
     }
     if (index === 1) {
       if (!form.description.trim()) return "Description is required.";
+      if (!form.acceptance_criteria.trim()) {
+        return "Describe what done looks like.";
+      }
       if (!form.category.trim()) return "Category is required.";
       if (!form.deadline) return "Deadline is required.";
       if (form.deadline < today) return "Deadline cannot be in the past.";
     }
+    if (index === 2) return getComplexityError(questionnaire, form.complexity);
     return null;
   };
 
@@ -380,6 +386,26 @@ export function AssignTaskDialog({
                   />
                 </div>
 
+                <div className="space-y-2">
+                  <Label htmlFor="assign-task-criteria" className={labelCls}>
+                    What does done look like?{" "}
+                    <span className="text-destructive">*</span>
+                  </Label>
+                  <Textarea
+                    id="assign-task-criteria"
+                    maxLength={ACCEPTANCE_CRITERIA_MAX}
+                    placeholder="The checks this task must pass to be accepted"
+                    value={form.acceptance_criteria}
+                    onChange={(e) =>
+                      onFormChange({
+                        ...form,
+                        acceptance_criteria: e.target.value,
+                      })
+                    }
+                    className="min-h-[90px] max-h-[180px] overflow-y-auto bg-background/50 border-border/50 font-medium resize-none rounded-xl focus-visible:ring-brand-blue"
+                  />
+                </div>
+
                 {/* Team & Category Row */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                   <div className="space-y-2">
@@ -404,47 +430,30 @@ export function AssignTaskDialog({
                   </div>
                 </div>
 
-                {/* Complexity & Deadline Row (karma is set on verify) */}
-                <div className="grid grid-cols-2 gap-4">
-                  <div className="space-y-2">
-                    <Label className={labelCls}>Complexity</Label>
-                    <Select
-                      value={form.complexity}
-                      onValueChange={(v) =>
-                        onFormChange({
-                          ...form,
-                          complexity: v as (typeof COMPLEXITY_OPTIONS)[number],
-                        })
-                      }
-                    >
-                      <SelectTrigger className="w-full h-10 bg-background/50 border-border/50 font-bold text-xs rounded-xl">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent position="popper" className="rounded-xl">
-                        {COMPLEXITY_OPTIONS.map((c) => (
-                          <SelectItem key={c} value={c} className="text-xs">
-                            {c}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </div>
-                  <div className="space-y-2">
-                    <Label className={labelCls}>
-                      Deadline <span className="text-destructive">*</span>
-                    </Label>
-                    <Input
-                      type="date"
-                      min={today}
-                      value={form.deadline}
-                      onChange={(e) =>
-                        onFormChange({ ...form, deadline: e.target.value })
-                      }
-                      className="h-10 bg-background/50 border-border/50 font-bold rounded-xl"
-                    />
-                  </div>
+                <div className="space-y-2">
+                  <Label className={labelCls}>
+                    Deadline <span className="text-destructive">*</span>
+                  </Label>
+                  <Input
+                    type="date"
+                    min={today}
+                    value={form.deadline}
+                    onChange={(e) =>
+                      onFormChange({ ...form, deadline: e.target.value })
+                    }
+                    className="h-10 bg-background/50 border-border/50 font-bold rounded-xl"
+                  />
                 </div>
               </>
+            )}
+
+            {step === 2 && (
+              <ComplexityQuestionnaire
+                value={form.complexity}
+                onChange={(value) =>
+                  onFormChange({ ...form, complexity: value })
+                }
+              />
             )}
 
             {step === LAST_STEP && (
@@ -476,9 +485,10 @@ export function AssignTaskDialog({
                       ],
                       ["Team", form.team || "—"],
                       ["Category", form.category],
-                      ["Complexity", form.complexity],
+                      ["Complexity", complexity ?? "—"],
                       ["Deadline", form.deadline],
                       ["Description", form.description],
+                      ["Done looks like", form.acceptance_criteria],
                     ] as const
                   ).map(([label, value]) => (
                     <div key={label} className="flex gap-4 px-4 py-2.5">
