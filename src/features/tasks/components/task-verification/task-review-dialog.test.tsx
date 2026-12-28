@@ -156,4 +156,30 @@ describe("TaskReviewDialog", () => {
       }),
     );
   });
+
+  it("lets Admins explicitly clear an existing bonus deadline", async () => {
+    hasRoleMock.mockReturnValue(true);
+    reviewTask.mockResolvedValue(undefined);
+
+    render(
+      <TaskReviewDialog
+        task={task}
+        action="approve"
+        open
+        onOpenChange={vi.fn()}
+      />,
+      { wrapper },
+    );
+
+    fireEvent.click(screen.getByText(/Task Settings \(Admin only/i));
+    fireEvent.click(screen.getByLabelText("Clear existing deadline"));
+
+    fireEvent.click(screen.getByRole("button", { name: "Approve & Publish" }));
+    await waitFor(() =>
+      expect(reviewTask).toHaveBeenCalledWith("t1", {
+        action: "approve",
+        bonus_time: null,
+      }),
+    );
+  });
 });

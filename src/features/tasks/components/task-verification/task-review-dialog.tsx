@@ -7,6 +7,7 @@ import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import {
   Dialog,
   DialogContent,
@@ -98,6 +99,7 @@ export function TaskReviewDialog({
   const [variableKarmaTouched, setVariableKarmaTouched] = useState(false);
   const [bonusKarma, setBonusKarma] = useState<string>("");
   const [bonusTime, setBonusTime] = useState<string>("");
+  const [clearBonusTime, setClearBonusTime] = useState(false);
 
   const reasonForm = useForm<ReasonValues>({
     resolver: zodResolver(ReasonSchema),
@@ -113,6 +115,7 @@ export function TaskReviewDialog({
     setVariableKarmaTouched(false);
     setBonusKarma("");
     setBonusTime("");
+    setClearBonusTime(false);
   }
 
   function onApproveSubmit() {
@@ -135,7 +138,9 @@ export function TaskReviewDialog({
           payload.bonus_karma = parsedBonus;
         }
       }
-      if (bonusTime.trim() !== "") {
+      if (clearBonusTime) {
+        payload.bonus_time = null;
+      } else if (bonusTime.trim() !== "") {
         const isoBonusTime = localInputToUtcIso(bonusTime.trim());
         if (isoBonusTime) {
           payload.bonus_time = isoBonusTime;
@@ -323,9 +328,30 @@ export function TaskReviewDialog({
                         <Input
                           id="review-bonus-time"
                           type="datetime-local"
+                          disabled={clearBonusTime}
                           value={bonusTime}
-                          onChange={(e) => setBonusTime(e.target.value)}
+                          onChange={(e) => {
+                            setBonusTime(e.target.value);
+                            if (e.target.value) setClearBonusTime(false);
+                          }}
                         />
+                        <div className="flex items-center gap-2 pt-1">
+                          <Checkbox
+                            id="review-clear-bonus-time"
+                            checked={clearBonusTime}
+                            onCheckedChange={(checked) => {
+                              const shouldClear = checked === true;
+                              setClearBonusTime(shouldClear);
+                              if (shouldClear) setBonusTime("");
+                            }}
+                          />
+                          <Label
+                            htmlFor="review-clear-bonus-time"
+                            className="text-xs font-normal text-muted-foreground"
+                          >
+                            Clear existing deadline
+                          </Label>
+                        </div>
                       </div>
                       <div className="flex items-center gap-2 pt-5">
                         <Switch
