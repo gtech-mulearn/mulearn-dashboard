@@ -182,4 +182,41 @@ describe("TaskReviewDialog", () => {
       }),
     );
   });
+
+  it("preserves a replacement bonus deadline if clear is checked then unchecked", async () => {
+    hasRoleMock.mockReturnValue(true);
+    reviewTask.mockResolvedValue(undefined);
+
+    render(
+      <TaskReviewDialog
+        task={task}
+        action="approve"
+        open
+        onOpenChange={vi.fn()}
+      />,
+      { wrapper },
+    );
+
+    fireEvent.click(screen.getByText(/Task Settings \(Admin only/i));
+    const deadlineInput = screen.getByLabelText(
+      "Bonus Deadline (optional)",
+    ) as HTMLInputElement;
+    fireEvent.change(deadlineInput, { target: { value: "2026-12-31T18:30" } });
+
+    const clearCheckbox = screen.getByLabelText("Clear existing deadline");
+    fireEvent.click(clearCheckbox);
+    expect(deadlineInput).toBeDisabled();
+
+    fireEvent.click(clearCheckbox);
+    expect(deadlineInput).not.toBeDisabled();
+    expect(deadlineInput.value).toBe("2026-12-31T18:30");
+
+    fireEvent.click(screen.getByRole("button", { name: "Approve & Publish" }));
+    await waitFor(() =>
+      expect(reviewTask).toHaveBeenCalledWith("t1", {
+        action: "approve",
+        bonus_time: new Date("2026-12-31T18:30").toISOString(),
+      }),
+    );
+  });
 });

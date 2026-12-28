@@ -340,9 +340,7 @@ export function TaskReviewDialog({
                             id="review-clear-bonus-time"
                             checked={clearBonusTime}
                             onCheckedChange={(checked) => {
-                              const shouldClear = checked === true;
-                              setClearBonusTime(shouldClear);
-                              if (shouldClear) setBonusTime("");
+                              setClearBonusTime(checked === true);
                             }}
                           />
                           <Label
