@@ -1,4 +1,14 @@
 export {
+  useCreateIgTask,
+  useDeleteIgTask,
+  useIgTaskDetail,
+  useIgTaskReferences,
+  useIgTasks,
+  useLeadInterestGroups,
+  useTaskHistory,
+  useUpdateIgTask,
+} from "./use-ig-tasks";
+export {
   useCreateTaskType,
   useDeleteTaskType,
   useTaskTypes,

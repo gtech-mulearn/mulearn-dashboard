@@ -767,6 +767,28 @@ export const endpoints = {
   },
 
   // ============================================
+  // IG Lead Task Creation & Verification Endpoints
+  // Base: /api/v1/dashboard/ig/
+  // ============================================
+  igTasks: {
+    /** GET - List Interest Groups assigned to the caller as IG Lead */
+    leadIgs: "/api/v1/dashboard/ig/?scope=lead",
+    /** GET - List IG tasks scoped to caller's led Interest Group(s) */
+    list: "/api/v1/dashboard/ig/tasks/",
+    /** POST - Create a new IG task (starts inactive & pending verification) */
+    create: "/api/v1/dashboard/ig/tasks/",
+    /** GET - Get single IG task detail with review feedback */
+    detail: (taskId: string) => `/api/v1/dashboard/ig/tasks/${taskId}/`,
+    /** PATCH / PUT - Update and resubmit an IG task for verification */
+    update: (taskId: string) => `/api/v1/dashboard/ig/tasks/${taskId}/`,
+    /** DELETE - Soft-delete an unapproved IG task */
+    delete: (taskId: string) => `/api/v1/dashboard/ig/tasks/${taskId}/`,
+    /** GET - Paginated chronological SystemActionLog audit trail for a task */
+    history: (taskId: string) =>
+      `/api/v1/dashboard/ig/tasks/${taskId}/history/`,
+  },
+
+  // ============================================
   // Impact Projects Endpoints
   // Base: /api/v1/dashboard/ig/<ig_id>/impact-projects/
   // ============================================
