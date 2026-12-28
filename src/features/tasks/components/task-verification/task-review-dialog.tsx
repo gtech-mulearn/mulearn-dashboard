@@ -90,10 +90,13 @@ export function TaskReviewDialog({
   const isAdmin = hasRole([ROLES.ADMIN]);
 
   // Admin-only optional approval overrides (never shown or sent for non-Admins).
+  // Untouched fields stay omitted from the PATCH body so existing values
+  // (e.g. a company task's usage_count) are never reset.
   const [showAdminSettings, setShowAdminSettings] = useState(false);
-  const [usageCount, setUsageCount] = useState<string>("1");
+  const [usageCount, setUsageCount] = useState<string>("");
   const [variableKarma, setVariableKarma] = useState(false);
-  const [bonusKarma, setBonusKarma] = useState<string>("0");
+  const [variableKarmaTouched, setVariableKarmaTouched] = useState(false);
+  const [bonusKarma, setBonusKarma] = useState<string>("");
   const [bonusTime, setBonusTime] = useState<string>("");
 
   const reasonForm = useForm<ReasonValues>({
@@ -105,9 +108,10 @@ export function TaskReviewDialog({
 
   function resetAdminOverrides() {
     setShowAdminSettings(false);
-    setUsageCount("1");
+    setUsageCount("");
     setVariableKarma(false);
-    setBonusKarma("0");
+    setVariableKarmaTouched(false);
+    setBonusKarma("");
     setBonusTime("");
   }
 
@@ -116,17 +120,27 @@ export function TaskReviewDialog({
     const payload: ReviewActionValues = { action: "approve" };
 
     if (isAdmin && showAdminSettings) {
-      const parsedUsage = Number.parseInt(usageCount, 10);
-      if (Number.isFinite(parsedUsage) && parsedUsage >= 1) {
-        payload.usage_count = parsedUsage;
+      if (usageCount.trim() !== "") {
+        const parsedUsage = Number.parseInt(usageCount, 10);
+        if (Number.isFinite(parsedUsage) && parsedUsage >= 1) {
+          payload.usage_count = parsedUsage;
+        }
       }
-      payload.variable_karma = variableKarma;
-      const parsedBonus = Number.parseInt(bonusKarma, 10);
-      payload.bonus_karma =
-        Number.isFinite(parsedBonus) && parsedBonus >= 0 ? parsedBonus : 0;
-      payload.bonus_time = bonusTime.trim()
-        ? (localInputToUtcIso(bonusTime.trim()) ?? null)
-        : null;
+      if (variableKarmaTouched) {
+        payload.variable_karma = variableKarma;
+      }
+      if (bonusKarma.trim() !== "") {
+        const parsedBonus = Number.parseInt(bonusKarma, 10);
+        if (Number.isFinite(parsedBonus) && parsedBonus >= 0) {
+          payload.bonus_karma = parsedBonus;
+        }
+      }
+      if (bonusTime.trim() !== "") {
+        const isoBonusTime = localInputToUtcIso(bonusTime.trim());
+        if (isoBonusTime) {
+          payload.bonus_time = isoBonusTime;
+        }
+      }
     }
 
     review(
@@ -270,54 +284,65 @@ export function TaskReviewDialog({
                 </button>
 
                 {showAdminSettings && (
-                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-2 border-t border-border/60">
-                    <div className="space-y-1.5">
-                      <Label htmlFor="review-usage-count" className="text-xs">
-                        Usage Count
-                      </Label>
-                      <Input
-                        id="review-usage-count"
-                        type="number"
-                        min={1}
-                        value={usageCount}
-                        onChange={(e) => setUsageCount(e.target.value)}
-                      />
-                    </div>
-                    <div className="space-y-1.5">
-                      <Label htmlFor="review-bonus-karma" className="text-xs">
-                        Bonus Karma
-                      </Label>
-                      <Input
-                        id="review-bonus-karma"
-                        type="number"
-                        min={0}
-                        value={bonusKarma}
-                        onChange={(e) => setBonusKarma(e.target.value)}
-                      />
-                    </div>
-                    <div className="space-y-1.5">
-                      <Label htmlFor="review-bonus-time" className="text-xs">
-                        Bonus Deadline (optional)
-                      </Label>
-                      <Input
-                        id="review-bonus-time"
-                        type="datetime-local"
-                        value={bonusTime}
-                        onChange={(e) => setBonusTime(e.target.value)}
-                      />
-                    </div>
-                    <div className="flex items-center gap-2 pt-5">
-                      <Switch
-                        id="review-variable-karma"
-                        checked={variableKarma}
-                        onCheckedChange={setVariableKarma}
-                      />
-                      <Label
-                        htmlFor="review-variable-karma"
-                        className="text-xs font-medium"
-                      >
-                        Variable Karma
-                      </Label>
+                  <div className="space-y-3 pt-2 border-t border-border/60">
+                    <p className="text-xs text-muted-foreground">
+                      Only fields you change are sent; untouched fields keep
+                      their existing values.
+                    </p>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                      <div className="space-y-1.5">
+                        <Label htmlFor="review-usage-count" className="text-xs">
+                          Usage Count
+                        </Label>
+                        <Input
+                          id="review-usage-count"
+                          type="number"
+                          min={1}
+                          placeholder="Keep existing"
+                          value={usageCount}
+                          onChange={(e) => setUsageCount(e.target.value)}
+                        />
+                      </div>
+                      <div className="space-y-1.5">
+                        <Label htmlFor="review-bonus-karma" className="text-xs">
+                          Bonus Karma
+                        </Label>
+                        <Input
+                          id="review-bonus-karma"
+                          type="number"
+                          min={0}
+                          placeholder="Keep existing"
+                          value={bonusKarma}
+                          onChange={(e) => setBonusKarma(e.target.value)}
+                        />
+                      </div>
+                      <div className="space-y-1.5">
+                        <Label htmlFor="review-bonus-time" className="text-xs">
+                          Bonus Deadline (optional)
+                        </Label>
+                        <Input
+                          id="review-bonus-time"
+                          type="datetime-local"
+                          value={bonusTime}
+                          onChange={(e) => setBonusTime(e.target.value)}
+                        />
+                      </div>
+                      <div className="flex items-center gap-2 pt-5">
+                        <Switch
+                          id="review-variable-karma"
+                          checked={variableKarma}
+                          onCheckedChange={(checked) => {
+                            setVariableKarma(checked);
+                            setVariableKarmaTouched(true);
+                          }}
+                        />
+                        <Label
+                          htmlFor="review-variable-karma"
+                          className="text-xs font-medium"
+                        >
+                          Variable Karma
+                        </Label>
+                      </div>
                     </div>
                   </div>
                 )}

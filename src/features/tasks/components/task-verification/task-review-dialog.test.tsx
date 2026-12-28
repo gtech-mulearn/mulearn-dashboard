@@ -99,7 +99,35 @@ describe("TaskReviewDialog", () => {
     );
   });
 
-  it("lets Admins expand and send optional approval overrides", async () => {
+  it("sends only the admin override fields that were edited", async () => {
+    hasRoleMock.mockReturnValue(true);
+    reviewTask.mockResolvedValue(undefined);
+
+    render(
+      <TaskReviewDialog
+        task={task}
+        action="approve"
+        open
+        onOpenChange={vi.fn()}
+      />,
+      { wrapper },
+    );
+
+    fireEvent.click(screen.getByText(/Task Settings \(Admin only/i));
+    fireEvent.change(screen.getByLabelText("Bonus Karma"), {
+      target: { value: "50" },
+    });
+
+    fireEvent.click(screen.getByRole("button", { name: "Approve & Publish" }));
+    await waitFor(() =>
+      expect(reviewTask).toHaveBeenCalledWith("t1", {
+        action: "approve",
+        bonus_karma: 50,
+      }),
+    );
+  });
+
+  it("includes usage_count and variable_karma only when modified", async () => {
     hasRoleMock.mockReturnValue(true);
     reviewTask.mockResolvedValue(undefined);
 
@@ -117,18 +145,14 @@ describe("TaskReviewDialog", () => {
     fireEvent.change(screen.getByLabelText("Usage Count"), {
       target: { value: "3" },
     });
-    fireEvent.change(screen.getByLabelText("Bonus Karma"), {
-      target: { value: "50" },
-    });
+    fireEvent.click(screen.getByLabelText("Variable Karma"));
 
     fireEvent.click(screen.getByRole("button", { name: "Approve & Publish" }));
     await waitFor(() =>
       expect(reviewTask).toHaveBeenCalledWith("t1", {
         action: "approve",
         usage_count: 3,
-        variable_karma: false,
-        bonus_karma: 50,
-        bonus_time: null,
+        variable_karma: true,
       }),
     );
   });
