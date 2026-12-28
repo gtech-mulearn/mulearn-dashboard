@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import type {
   IgTaskItem,
@@ -7,12 +7,14 @@ import type {
 
 const useIgTaskReferencesMock = vi.fn();
 const useIgTaskDetailMock = vi.fn();
+const createMock = vi.fn();
+const updateMock = vi.fn();
 
 vi.mock("../../hooks/use-ig-tasks", () => ({
   useIgTaskReferences: (...args: unknown[]) => useIgTaskReferencesMock(...args),
   useIgTaskDetail: (...args: unknown[]) => useIgTaskDetailMock(...args),
-  useCreateIgTask: () => ({ mutateAsync: vi.fn(), isPending: false }),
-  useUpdateIgTask: () => ({ mutateAsync: vi.fn(), isPending: false }),
+  useCreateIgTask: () => ({ mutateAsync: createMock, isPending: false }),
+  useUpdateIgTask: () => ({ mutateAsync: updateMock, isPending: false }),
 }));
 
 import { IgTaskFormDialog } from "./ig-task-form-dialog";
@@ -131,5 +133,41 @@ describe("IgTaskFormDialog draft preservation", () => {
     expect((screen.getByLabelText("Title *") as HTMLInputElement).value).toBe(
       "Initial Task Title",
     );
+  });
+
+  it("omits untouched level/channel fields when editing only the title after a dropdown failure", async () => {
+    updateMock.mockResolvedValue({});
+    useIgTaskReferencesMock.mockReturnValue({
+      // Simulate levels and channels requests failing (fetchTaskDropdown returns [])
+      data: {
+        ...loadedRefs,
+        levels: [],
+        channels: [],
+      },
+      isLoading: false,
+    });
+    useIgTaskDetailMock.mockReturnValue({ data: baseTask, isLoading: false });
+
+    const onOpenChange = vi.fn();
+    render(
+      <IgTaskFormDialog open onOpenChange={onOpenChange} task={baseTask} />,
+    );
+
+    const titleInput = screen.getByLabelText("Title *") as HTMLInputElement;
+    expect(titleInput.value).toBe("Initial Task Title");
+
+    fireEvent.change(titleInput, { target: { value: "Renamed Task Title" } });
+    fireEvent.click(screen.getByRole("button", { name: "Update & Resubmit" }));
+
+    await waitFor(() =>
+      expect(updateMock).toHaveBeenCalledWith({
+        taskId: "task-1",
+        data: { title: "Renamed Task Title" },
+      }),
+    );
+    const sentPayload = updateMock.mock.calls[0][0].data;
+    expect("level" in sentPayload).toBe(false);
+    expect("channel" in sentPayload).toBe(false);
+    expect(onOpenChange).toHaveBeenCalledWith(false);
   });
 });

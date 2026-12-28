@@ -82,7 +82,7 @@ export function IgTasksView() {
   const leadIgs = leadIgsData?.data ?? [];
   const hasNoLeadIgs = !igsLoading && leadIgs.length === 0;
 
-  const { data, isLoading } = useIgTasks({
+  const { data, isLoading, isPlaceholderData } = useIgTasks({
     approval_status: statusTab === "all" ? undefined : statusTab,
     ig_id: igFilter === "all" ? undefined : igFilter,
     pageIndex: page,
@@ -90,6 +90,8 @@ export function IgTasksView() {
     search: search.trim() || undefined,
     sortBy: sort || undefined,
   });
+
+  const isTableLoading = isLoading || isPlaceholderData;
 
   const { mutateAsync: deleteTask, isPending: isDeleting } = useDeleteIgTask();
 
@@ -102,9 +104,9 @@ export function IgTasksView() {
     }
   }, [searchParams]);
 
-  const tasks = data?.data ?? [];
+  const tasks = isTableLoading ? [] : (data?.data ?? []);
   const totalPages = data?.totalPages ?? 1;
-  const totalItems = data?.totalItems ?? 0;
+  const totalItems = isTableLoading ? 0 : (data?.totalItems ?? 0);
 
   const handleSort = (column: string) => {
     setSort((prev) => nextSortState(prev, column));
@@ -243,7 +245,7 @@ export function IgTasksView() {
 
           <Table
             rows={tableRows}
-            isLoading={isLoading}
+            isLoading={isTableLoading}
             page={page}
             perPage={perPage}
             columnOrder={COLUMN_ORDER}
@@ -290,16 +292,19 @@ export function IgTasksView() {
                     icon={Eye}
                     label="View task details"
                     onClick={() => setViewTask(item)}
+                    disabled={isTableLoading}
                   />
                   <RowActionButton
                     icon={Edit2}
                     label="Edit and resubmit task"
                     onClick={() => setEditTask(item)}
+                    disabled={isTableLoading}
                   />
                   <RowActionButton
                     icon={History}
                     label="View audit history"
                     onClick={() => setHistoryTask(item)}
+                    disabled={isTableLoading}
                   />
 
                   <Tooltip>
@@ -310,7 +315,7 @@ export function IgTasksView() {
                           size="icon"
                           className="h-8 w-8 text-destructive hover:bg-destructive/10"
                           onClick={() => setDeleteTarget(item)}
-                          disabled={isApproved}
+                          disabled={isApproved || isTableLoading}
                           aria-label="Delete task"
                         >
                           <Trash2 className="h-4 w-4" />
@@ -333,7 +338,7 @@ export function IgTasksView() {
               action={true}
             />
             <div>
-              {!isLoading && totalItems > 0 && (
+              {!isTableLoading && totalItems > 0 && (
                 <Pagination
                   currentPage={page}
                   totalPages={totalPages}
