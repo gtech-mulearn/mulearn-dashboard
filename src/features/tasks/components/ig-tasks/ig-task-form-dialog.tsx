@@ -253,7 +253,20 @@ export function IgTaskFormDialog({
     const payload = toIgTaskPayload(values);
     try {
       if (isEdit && activeTask) {
-        await update({ taskId: activeTask.id, data: payload });
+        // Send only fields the user actually edited so failed/empty reference
+        // dropdowns (e.g. levels or channels returning []) never wipe saved
+        // values by sending null on PATCH.
+        const patch: Partial<typeof payload> = {};
+        for (const key of FIELD_NAMES) {
+          const dirty = dirtyFields[key];
+          const isFieldDirty = Array.isArray(dirty)
+            ? dirty.some(Boolean)
+            : Boolean(dirty);
+          if (isFieldDirty) {
+            (patch as Record<string, unknown>)[key] = payload[key];
+          }
+        }
+        await update({ taskId: activeTask.id, data: patch });
       } else {
         await create(payload);
       }
