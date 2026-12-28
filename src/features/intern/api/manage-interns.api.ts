@@ -10,20 +10,22 @@ import {
   TeamResponseSchema,
   TimesheetResponseSchema,
 } from "../schemas/api.schemas";
+import { QuestionnaireResponseSchema } from "../schemas/task-karma.schemas";
 import type {
   TAdminMonthlyReview,
   TBulkImportResponse,
   TCreateTaskPayload,
   TInternDetail,
-  TInternTask,
   TLeaveRequest,
   TLeaveReviewPayload,
   TManageInternItem,
+  TManageTask,
   TMissingMonthlyReviews,
   TMissingTimesheets,
   TMonthlyReviewReviewPayload,
   TOnboardInternPayload,
   TPaginatedData,
+  TQuestionnaire,
   TReassignInternsPayload,
   TReassignInternsResponse,
   TTeam,
@@ -31,6 +33,7 @@ import type {
   TTimesheet,
   TUpdateInternPayload,
   TUpdateTaskPayload,
+  TVerifyTaskPayload,
 } from "../types";
 import { buildQueryString, type TInternQueryParams } from "./intern.api";
 
@@ -154,15 +157,15 @@ export const manageInternsApi = {
   // ── Task Management ────────────────────────────────────────
   getTasksList: async (
     params?: TInternQueryParams,
-  ): Promise<TPaginatedData<TInternTask>> => {
+  ): Promise<TPaginatedData<TManageTask>> => {
     const qs = buildQueryString(params);
-    return apiClient.get<TPaginatedData<TInternTask>>(
+    return apiClient.get<TPaginatedData<TManageTask>>(
       `${endpoints.manageInterns.tasks}${qs}`,
     );
   },
 
-  getTaskDetail: async (id: string): Promise<TInternTask> => {
-    return apiClient.get<TInternTask>(endpoints.manageInterns.taskDetail(id));
+  getTaskDetail: async (id: string): Promise<TManageTask> => {
+    return apiClient.get<TManageTask>(endpoints.manageInterns.taskDetail(id));
   },
 
   createTask: async (payload: TCreateTaskPayload): Promise<void> => {
@@ -182,17 +185,29 @@ export const manageInternsApi = {
 
   verifyTask: async (
     id: string,
-    payload: { karma_awarded: number },
+    payload: TVerifyTaskPayload,
   ): Promise<void> => {
     await apiClient.post(endpoints.manageInterns.taskVerify(id), payload);
+  },
+
+  sendBackTask: async (id: string, note: string): Promise<void> => {
+    await apiClient.post(endpoints.manageInterns.taskSendBack(id), { note });
+  },
+
+  getQuestionnaire: async (): Promise<TQuestionnaire> => {
+    const res = await apiClient.get(
+      endpoints.manageInterns.taskQuestionnaire,
+      QuestionnaireResponseSchema,
+    );
+    return res.response;
   },
 
   getTasksByIntern: async (
     muid: string,
     params?: TInternQueryParams,
-  ): Promise<TPaginatedData<TInternTask>> => {
+  ): Promise<TPaginatedData<TManageTask>> => {
     const qs = buildQueryString(params);
-    return apiClient.get<TPaginatedData<TInternTask>>(
+    return apiClient.get<TPaginatedData<TManageTask>>(
       `${endpoints.manageInterns.tasksByIntern(muid)}${qs}`,
     );
   },
@@ -295,7 +310,7 @@ export const manageInternsApi = {
     return res.response;
   },
 
-  /** Approve or reject a `PENDING` monthly review. */
+  /** Approve or reject a `PENDING` review, or revert an `APPROVED` one. */
   reviewMonthlyReview: async (
     id: string,
     payload: TMonthlyReviewReviewPayload,

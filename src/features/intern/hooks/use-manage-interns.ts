@@ -14,9 +14,9 @@ import { ROLES } from "@/lib/auth/roles";
 import { manageInternsApi, type TInternQueryParams } from "../api";
 import type {
   TCreateTaskPayload,
-  TInternTask,
   TLeaveRequest,
   TLeaveReviewPayload,
+  TManageTask,
   TMonthlyReviewReviewPayload,
   TOnboardInternPayload,
   TPaginatedData,
@@ -24,6 +24,7 @@ import type {
   TTeamPayload,
   TUpdateInternPayload,
   TUpdateTaskPayload,
+  TVerifyTaskPayload,
 } from "../types";
 import { internKeys } from "./query-keys";
 
@@ -337,13 +338,13 @@ export function useVerifyTask() {
   return useMutation({
     mutationFn: ({
       id,
-      karma_awarded,
+      payload,
     }: {
       id: string;
-      karma_awarded: number;
-    }) => manageInternsApi.verifyTask(id, { karma_awarded }),
+      payload: TVerifyTaskPayload;
+    }) => manageInternsApi.verifyTask(id, payload),
     onSuccess: async () => {
-      toast.success("Task verified successfully!");
+      toast.success("Task verified. It is now waiting for appraisal.");
       await queryClient.invalidateQueries({ queryKey: internKeys.manage() });
     },
     onError: (error) => {
@@ -354,8 +355,34 @@ export function useVerifyTask() {
   });
 }
 
+export function useSendBackTask() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, note }: { id: string; note: string }) =>
+      manageInternsApi.sendBackTask(id, note),
+    onSuccess: async () => {
+      toast.success("Task sent back to the intern.");
+      await queryClient.invalidateQueries({ queryKey: internKeys.manage() });
+    },
+    onError: (error) => {
+      toast.error(
+        getApiResponseError(error, { fallback: "Failed to send back task" }),
+      );
+    },
+  });
+}
+
+/** The questions, points and limits rarely change, so they are kept for an hour. */
+export function useTaskQuestionnaire() {
+  return useQuery({
+    queryKey: internKeys.taskQuestionnaire(),
+    queryFn: () => manageInternsApi.getQuestionnaire(),
+    staleTime: 60 * 60 * 1000,
+  });
+}
+
 export function useTasksByIntern(muid: string, params?: TInternQueryParams) {
-  return useQuery<TPaginatedData<TInternTask>>({
+  return useQuery<TPaginatedData<TManageTask>>({
     queryKey: [
       ...internKeys.manage(),
       "tasks",
@@ -369,7 +396,7 @@ export function useTasksByIntern(muid: string, params?: TInternQueryParams) {
 }
 
 export function useManageTaskDetail(id: string) {
-  return useQuery<TInternTask>({
+  return useQuery<TManageTask>({
     queryKey: internKeys.manageTaskDetail(id),
     queryFn: () => manageInternsApi.getTaskDetail(id),
     enabled: !!id,
@@ -526,9 +553,11 @@ export function useReviewMonthlyReview(id: string) {
       manageInternsApi.reviewMonthlyReview(id, payload),
     onSuccess: async (_data, variables) => {
       toast.success(
-        variables.action === "approve"
-          ? "Monthly review approved"
-          : "Monthly review rejected",
+        {
+          approve: "Monthly review approved",
+          reject: "Monthly review rejected",
+          revert: "Monthly review reverted",
+        }[variables.action],
       );
       await refresh();
     },
@@ -538,10 +567,13 @@ export function useReviewMonthlyReview(id: string) {
           fallback: "Failed to review monthly review",
         }),
       );
-      // Someone else already reviewed it: reload the list.
+      // Someone else already reviewed or reverted it: reload the list.
       if (
         error instanceof ApiError &&
-        error.message === "Pending monthly review not found."
+        [
+          "Pending monthly review not found.",
+          "Approved monthly review not found.",
+        ].includes(error.message)
       ) {
         await refresh();
       }

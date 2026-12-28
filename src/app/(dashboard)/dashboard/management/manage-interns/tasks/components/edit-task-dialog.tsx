@@ -11,24 +11,22 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
 import { Spinner } from "@/components/ui/spinner";
 import { Textarea } from "@/components/ui/textarea";
-import { HASHTAG_MAX } from "@/features/intern";
 import {
+  ComplexityQuestionnaire,
+  getISTDateString,
+  HASHTAG_MAX,
+  type TManageTask,
+} from "@/features/intern";
+import {
+  ACCEPTANCE_CRITERIA_MAX,
   CategoryInput,
-  COMPLEXITY_OPTIONS,
   type TaskForm,
 } from "./assign-task-dialog";
 
 interface EditTaskDialogProps {
-  editTask: { id: string; is_verified?: boolean } | null;
+  editTask: TManageTask | null;
   form: TaskForm;
   categorySuggestions: string[];
   isPending: boolean;
@@ -46,6 +44,10 @@ export function EditTaskDialog({
   onFormChange,
   onSubmit,
 }: EditTaskDialogProps) {
+  const isLocked = !!editTask?.is_locked;
+  const today = getISTDateString();
+  const deadline = editTask?.deadline?.slice(0, 10);
+  const isDeadlinePassed = !!deadline && deadline < today;
   return (
     <Dialog open={!!editTask} onOpenChange={(o) => !o && onClose()}>
       <DialogContent
@@ -91,6 +93,26 @@ export function EditTaskDialog({
               />
             </div>
 
+            <div className="space-y-2">
+              <Label
+                htmlFor="edit-task-criteria"
+                className="text-xs font-medium text-muted-foreground"
+              >
+                What does done look like?
+              </Label>
+              <Textarea
+                id="edit-task-criteria"
+                maxLength={ACCEPTANCE_CRITERIA_MAX}
+                required={!!editTask?.acceptance_criteria}
+                disabled={isLocked}
+                value={form.acceptance_criteria}
+                onChange={(e) =>
+                  onFormChange({ ...form, acceptance_criteria: e.target.value })
+                }
+                className="min-h-[90px] max-h-[180px] overflow-y-auto bg-background/50 border-border/50 font-medium resize-none rounded-xl focus-visible:ring-brand-blue"
+              />
+            </div>
+
             {/* Hashtag */}
             <div className="space-y-2">
               <Label
@@ -111,7 +133,7 @@ export function EditTaskDialog({
               />
               {editTask?.is_verified && (
                 <p className="text-xs text-muted-foreground">
-                  Revoke verification to change the hashtag.
+                  The hashtag can't change on a verified task.
                 </p>
               )}
             </div>
@@ -142,47 +164,46 @@ export function EditTaskDialog({
               </div>
             </div>
 
-            {/* Complexity & Deadline Row (karma is set on verify) */}
-            <div className="grid grid-cols-2 gap-4">
-              <div className="space-y-2">
-                <Label className="text-xs font-medium text-muted-foreground">
-                  Complexity
-                </Label>
-                <Select
+            <div className="space-y-2">
+              <Label className="text-xs font-medium text-muted-foreground">
+                Deadline <span className="text-destructive">*</span>
+              </Label>
+              <Input
+                type="date"
+                required
+                min={isLocked || isDeadlinePassed ? undefined : today}
+                disabled={isLocked || isDeadlinePassed}
+                value={form.deadline}
+                onChange={(e) =>
+                  onFormChange({ ...form, deadline: e.target.value })
+                }
+                className="h-10 bg-background/50 border-border/50 font-bold rounded-xl"
+              />
+              {!isLocked && isDeadlinePassed && (
+                <p className="text-xs text-muted-foreground">
+                  The deadline has passed, so it can't move. If the intern has a
+                  good reason, accept it when you verify the task.
+                </p>
+              )}
+            </div>
+
+            <div className="space-y-2">
+              <p className="text-xs font-medium text-muted-foreground">
+                Complexity: {editTask?.complexity}
+              </p>
+              {isLocked ? (
+                <p className="text-xs text-muted-foreground">
+                  The deadline, complexity and "done" description can't change
+                  after the task was submitted.
+                </p>
+              ) : (
+                <ComplexityQuestionnaire
                   value={form.complexity}
-                  onValueChange={(v) =>
-                    onFormChange({
-                      ...form,
-                      complexity: v as (typeof COMPLEXITY_OPTIONS)[number],
-                    })
+                  onChange={(value) =>
+                    onFormChange({ ...form, complexity: value })
                   }
-                >
-                  <SelectTrigger className="w-full h-10 bg-background/50 border-border/50 font-bold text-xs rounded-xl">
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent position="popper" className="rounded-xl">
-                    {COMPLEXITY_OPTIONS.map((c) => (
-                      <SelectItem key={c} value={c} className="text-xs">
-                        {c}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </div>
-              <div className="space-y-2">
-                <Label className="text-xs font-medium text-muted-foreground">
-                  Deadline <span className="text-destructive">*</span>
-                </Label>
-                <Input
-                  type="date"
-                  required
-                  value={form.deadline}
-                  onChange={(e) =>
-                    onFormChange({ ...form, deadline: e.target.value })
-                  }
-                  className="h-10 bg-background/50 border-border/50 font-bold rounded-xl"
                 />
-              </div>
+              )}
             </div>
           </div>
           <DialogFooter className="pt-4 border-t border-border/20">

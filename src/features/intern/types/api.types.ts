@@ -1,3 +1,9 @@
+import type {
+  TComplexityAnswers,
+  TTaskComplexity,
+  TTaskKarmaFields,
+} from "./task-karma.types";
+
 export interface TPagination {
   count: number;
   totalPages: number;
@@ -80,7 +86,8 @@ export interface TInternActivityLog {
   id: string;
   task_title: string;
   hashtag: string;
-  source: "TASK_VERIFIED" | "DAILY_LOG" | "MONTHLY_REVIEW";
+  /** `TASK_VERIFIED` rows are from before appraisals existed. */
+  source: "TASK_VERIFIED" | "TASK_APPRAISED" | "DAILY_LOG" | "MONTHLY_REVIEW";
   karma: number;
   created_at: string;
 }
@@ -279,12 +286,12 @@ export interface TMonthlyReviewPayload {
   suggestions?: string | null;
 }
 
-export interface TInternTask {
+export interface TInternTask extends TTaskKarmaFields {
   id: string;
   title: string;
   description: string;
   category: string;
-  complexity: "LOW" | "MEDIUM" | "HIGH" | "CRITICAL";
+  complexity: TTaskComplexity;
   /** Null on tasks created before hashtags. */
   hashtag: string | null;
   karma_awarded?: number;
@@ -431,7 +438,11 @@ export interface TCreateTaskPayload {
   description: string;
   category: string;
   hashtag: string;
-  complexity: string;
+  acceptance_criteria: string;
+  complexity_answers: TComplexityAnswers;
+  /** Left out: the server uses the suggested level. */
+  complexity?: TTaskComplexity;
+  complexity_override_reason?: string;
   assigned_to: string;
   deadline: string;
 }
@@ -441,7 +452,10 @@ export interface TUpdateTaskPayload {
   title?: string;
   description?: string;
   category?: string;
-  complexity?: string;
+  acceptance_criteria?: string;
+  complexity_answers?: TComplexityAnswers;
+  complexity?: TTaskComplexity;
+  complexity_override_reason?: string;
   assigned_to?: string;
   deadline?: string;
   status?: string;
@@ -489,7 +503,8 @@ export interface TLeaveReviewPayload {
 }
 
 export interface TMonthlyReviewReviewPayload {
-  action: "approve" | "reject";
+  /** `revert` is for approved reviews only; it takes the karma back. */
+  action: "approve" | "reject" | "revert";
   /** Max 300 characters. */
   review_note?: string;
 }

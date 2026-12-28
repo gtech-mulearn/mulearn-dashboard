@@ -31,12 +31,13 @@ import {
 import type { TInternTask } from "../types";
 import {
   ActivityDetailDialog,
-  getActivityStatusBadge,
+  getActivityBadge,
   monthlyReviewToActivity,
   timesheetToActivity,
   type UnifiedActivity,
 } from "./activity-detail-dialog";
 import { KarmaHistory } from "./karma-history";
+import { TaskKarmaChip } from "./task-state-badge";
 
 const LONG_DATE_FORMAT: Intl.DateTimeFormatOptions = {
   weekday: "short",
@@ -368,11 +369,7 @@ export function QuestLogHistory() {
                         </span>
                         <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 mt-1">
                           {activity.type === "completed_task" && (
-                            <div className="flex items-center gap-1.5">
-                              <span className="inline-flex items-center rounded bg-success/10 px-1.5 py-0.5 text-xs font-semibold text-success">
-                                +{activity.karma ?? 0} Karma
-                              </span>
-                            </div>
+                            <TaskKarmaChip task={activity.raw as TInternTask} />
                           )}
                         </div>
                       </div>
@@ -390,13 +387,7 @@ export function QuestLogHistory() {
                   </TableCell>
                   <TableCell className="pr-6 py-4 text-right">
                     <div className="flex justify-end items-center">
-                      {getActivityStatusBadge(
-                        activity.status,
-                        activity.karma,
-                        activity.type === "completed_task"
-                          ? (activity.raw as TInternTask).is_verified
-                          : undefined,
-                      )}
+                      {getActivityBadge(activity)}
                     </div>
                   </TableCell>
                 </TableRow>

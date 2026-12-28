@@ -157,11 +157,15 @@ export const INTERN_MANAGEMENT_ROLES = [
   ROLES.INTERN_LEAD,
 ] as const;
 
+/** Appraisers decide task karma; Admins read the queue and revert. */
+export const INTERN_APPRAISAL_ROLES = [ROLES.ADMIN, ROLES.APPRAISER] as const;
+
 export const USER_MANAGEMENT_HUB_ROLES = [
   ROLES.ADMIN,
   ROLES.ASSOCIATE,
   ROLES.INTERN_LEAD,
   ROLES.FELLOW,
+  ROLES.APPRAISER,
 ] as const;
 
 export const COMMUNITY_SETTINGS_HUB_ROLES = [
@@ -190,6 +194,7 @@ export const MANAGEMENT_HUB_ROLES = [
   ROLES.INTERN_LEAD,
   ROLES.TECH_TEAM,
   ROLES.DISCORD_MODERATOR,
+  ROLES.APPRAISER,
 ] as const;
 
 /** Roles that can manage campus-level operations */

@@ -74,6 +74,13 @@ function fromType({
   ) {
     return "/dashboard/intern/monthly-review";
   }
+  // Both go to the Lead who verified the task.
+  if (type === "INTERN_TASK_ADJUSTED" || type === "INTERN_TASK_RETURNED") {
+    return "/dashboard/management/manage-interns/tasks";
+  }
+  if (type === "INTERN_APPRAISAL_OVERDUE") {
+    return "/dashboard/management/manage-interns/appraisal";
+  }
 
   switch (entity_type) {
     case "learning_circle":

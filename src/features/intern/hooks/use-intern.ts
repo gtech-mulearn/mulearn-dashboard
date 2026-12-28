@@ -318,14 +318,21 @@ export function useUpdateTaskStatus() {
       id,
       status,
       outputLink,
+      lateReason,
     }: {
       id: string;
-      status: TInternTaskStatus;
+      /** Left out when only the link or late reason changes. */
+      status?: TInternTaskStatus;
       outputLink?: string;
-    }) => internApi.updateMyTaskStatus(id, status, outputLink),
+      lateReason?: string;
+    }) => internApi.updateMyTaskStatus(id, status, outputLink, lateReason),
     onSuccess: async () => {
       toast.success("Task status updated!");
-      await queryClient.invalidateQueries({ queryKey: internKeys.tasks() });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: internKeys.tasks() }),
+        // The timesheet prefill carries each task's status.
+        queryClient.invalidateQueries({ queryKey: internKeys.timesheets() }),
+      ]);
       await queryClient.invalidateQueries({
         queryKey: internKeys.overviewStatus(),
       });

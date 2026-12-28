@@ -46,6 +46,7 @@ import {
   ActivityDetailDialog,
   getISTDateString,
   InternPageHeader,
+  isSubmittedStatus,
   TIMESHEET_TASK_STATUS_OPTIONS,
   type TInternTaskStatus,
   type TTimesheet,
@@ -452,6 +453,10 @@ export function TimesheetPageClient() {
                         const selectedTask = prefillTasks.find(
                           (t) => t.task_id === row.task_id,
                         );
+                        // The server keeps a submitted task's status.
+                        const isSubmitted =
+                          !!selectedTask &&
+                          isSubmittedStatus(selectedTask.status);
                         return (
                           <div
                             key={row.key}
@@ -460,18 +465,22 @@ export function TimesheetPageClient() {
                             <div className="flex flex-col sm:flex-row gap-3">
                               <Select
                                 value={row.task_id}
-                                onValueChange={(val) =>
+                                onValueChange={(val) => {
+                                  const picked = prefillTasks.find(
+                                    (t) => t.task_id === val,
+                                  );
+                                  // A row left on a submitted status is
+                                  // reset, unless the picked task allows it.
                                   updateTaskRow(row.key, {
                                     task_id: val,
                                     status:
-                                      row.status === "COMPLETED" &&
-                                      !prefillTasks.find(
-                                        (t) => t.task_id === val,
-                                      )?.output_link
-                                        ? "IN_PROGRESS"
-                                        : row.status,
-                                  })
-                                }
+                                      picked && isSubmittedStatus(picked.status)
+                                        ? picked.status
+                                        : isSubmittedStatus(row.status)
+                                          ? "IN_PROGRESS"
+                                          : row.status,
+                                  });
+                                }}
                               >
                                 <SelectTrigger className="w-full sm:flex-1 bg-background/50 border-border/50 !h-10 font-bold">
                                   <SelectValue placeholder="Pick a task..." />
@@ -499,6 +508,7 @@ export function TimesheetPageClient() {
                               </Select>
                               <Select
                                 value={row.status}
+                                disabled={isSubmitted}
                                 onValueChange={(val) =>
                                   updateTaskRow(row.key, {
                                     status: val as TInternTaskStatus,
@@ -514,7 +524,7 @@ export function TimesheetPageClient() {
                                       key={opt.value}
                                       value={opt.value}
                                       disabled={
-                                        opt.value === "COMPLETED" &&
+                                        isSubmittedStatus(opt.value) &&
                                         !selectedTask?.output_link
                                       }
                                       className="font-medium text-xs"
@@ -535,11 +545,19 @@ export function TimesheetPageClient() {
                                 <Trash2 className="w-4 h-4" />
                               </Button>
                             </div>
-                            {selectedTask && !selectedTask.output_link && (
+                            {isSubmitted ? (
                               <p className="text-xs text-muted-foreground">
-                                Add an output link on the Tasks page to mark
-                                this task completed.
+                                Already submitted, so its status can't change
+                                here.
                               </p>
+                            ) : (
+                              selectedTask &&
+                              !selectedTask.output_link && (
+                                <p className="text-xs text-muted-foreground">
+                                  Submit this task on the Tasks page to mark it
+                                  completed.
+                                </p>
+                              )
                             )}
                             <Input
                               placeholder="Remark (optional)"

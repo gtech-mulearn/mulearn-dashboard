@@ -25,7 +25,6 @@ import {
   useEditMonthlyReview,
   useEditTimesheet,
   useMonthlyReviewPrefill,
-  useUpdateTaskStatus,
 } from "../hooks/use-intern";
 import {
   MONTHLY_REVIEW_FIELD_MAX,
@@ -33,10 +32,10 @@ import {
 } from "../schemas/intern-form-schema";
 import type {
   TInternTask,
-  TInternTaskStatus,
   TMonthlyReview,
   TMonthlyReviewPayload,
   TMonthlyReviewStatus,
+  TTaskAppraisal,
   TTimesheet,
   TTimesheetUpdatePayload,
 } from "../types";
@@ -46,6 +45,11 @@ import {
   formatTaskStatus,
   isTimesheetEditable,
 } from "../utils/intern-helpers";
+import { TaskKarmaChip, TaskStateBadge } from "./task-state-badge";
+import {
+  AppraisalResult,
+  TaskSubmissionSummary,
+} from "./task-submission-summary";
 
 export type UnifiedActivity = {
   id: string;
@@ -113,11 +117,16 @@ export function timesheetToActivity(
   };
 }
 
-export function getActivityStatusBadge(
-  status: string,
-  _karma: number | null,
-  isVerified?: boolean,
-) {
+/** Tasks have more states than their `status`, so they get their own badge. */
+export function getActivityBadge(activity: UnifiedActivity) {
+  return activity.type === "completed_task" ? (
+    <TaskStateBadge task={activity.raw as TInternTask} />
+  ) : (
+    getActivityStatusBadge(activity.status)
+  );
+}
+
+export function getActivityStatusBadge(status: string) {
   switch (status) {
     case "SUBMITTED":
       return (
@@ -135,19 +144,6 @@ export function getActivityStatusBadge(
       return (
         <div className="bg-success/15 text-success border border-success/30 font-semibold text-xs rounded-full px-2.5 py-0.5 flex items-center gap-1 shrink-0">
           Approved
-        </div>
-      );
-    case "COMPLETED":
-      if (isVerified) {
-        return (
-          <div className="bg-success/15 text-success border border-success/30 font-semibold text-xs rounded-full px-2.5 py-0.5 flex items-center gap-1 shrink-0">
-            Completed
-          </div>
-        );
-      }
-      return (
-        <div className="bg-warning/15 text-warning border border-warning/30 font-semibold text-xs rounded-full px-2.5 py-0.5 shrink-0">
-          Pending
         </div>
       );
     case "PENDING":
@@ -180,8 +176,6 @@ export function ActivityDetailDialog({
   selectedItem,
   onClose,
 }: ActivityDetailDialogProps) {
-  const updateTaskStatusMutation = useUpdateTaskStatus();
-
   const [isEditMode, setIsEditMode] = useState(false);
 
   // Form states for Timesheet
@@ -251,16 +245,6 @@ export function ActivityDetailDialog({
     : ![mrReview, mrLearnings, mrChallenges, mrNextPlan].some((v) => v.trim())
       ? "Write your monthly review, or fill in learnings, challenges faced or next month's plan."
       : null;
-
-  const handleTaskStatusChange = (
-    taskId: string,
-    status: TInternTaskStatus,
-  ) => {
-    updateTaskStatusMutation.mutate(
-      { id: taskId, status },
-      { onSuccess: () => onClose() },
-    );
-  };
 
   const handleSaveChanges = () => {
     if (!selectedItem) return;
@@ -356,24 +340,16 @@ export function ActivityDetailDialog({
                     Status
                   </p>
                   <div className="flex items-center gap-2 mt-1">
-                    {getActivityStatusBadge(
-                      selectedItem.status,
-                      selectedItem.karma,
-                      selectedItem.type === "completed_task"
-                        ? (selectedItem.raw as TInternTask).is_verified
-                        : undefined,
-                    )}
+                    {getActivityBadge(selectedItem)}
                   </div>
                 </div>
 
                 {selectedItem.type === "completed_task" && (
                   <div className="text-right">
                     <p className="text-xs font-medium text-muted-foreground">
-                      Karma Earned
+                      Karma
                     </p>
-                    <p className="text-sm font-semibold text-foreground mt-0.5 tabular-nums">
-                      +{selectedItem.karma ?? 0} Karma
-                    </p>
+                    <TaskKarmaChip task={selectedItem.raw as TInternTask} />
                   </div>
                 )}
               </div>
@@ -443,44 +419,17 @@ export function ActivityDetailDialog({
                     />
                   </div>
 
-                  <div className="space-y-1.5 p-3 rounded-xl border border-brand-blue/30 bg-brand-blue/5">
-                    <Label className="text-xs font-semibold text-brand-blue">
-                      Task Status
-                    </Label>
-                    <Select
-                      value={(selectedItem.raw as TInternTask).status}
-                      onValueChange={(val) => {
-                        handleTaskStatusChange(
-                          selectedItem.id,
-                          val as TInternTaskStatus,
-                        );
-                      }}
-                    >
-                      <SelectTrigger className="w-full bg-background/50 border-border/50 font-medium text-xs mt-1">
-                        <SelectValue />
-                      </SelectTrigger>
-                      <SelectContent
-                        position="popper"
-                        className="bg-card font-bold border-border/60"
-                      >
-                        <SelectItem
-                          value="WAITING_FOR_REVIEW"
-                          className="text-xs"
-                        >
-                          In Review
-                        </SelectItem>
-                        <SelectItem value="IN_PROGRESS" className="text-xs">
-                          In Progress
-                        </SelectItem>
-                        <SelectItem value="COMPLETED" className="text-xs">
-                          Completed
-                        </SelectItem>
-                        <SelectItem value="ON_HOLD" className="text-xs">
-                          On Hold
-                        </SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
+                  <TaskSubmissionSummary
+                    task={selectedItem.raw as TInternTask}
+                  />
+                  {(selectedItem.raw as TInternTask).appraisal && (
+                    <AppraisalResult
+                      appraisal={
+                        (selectedItem.raw as TInternTask)
+                          .appraisal as TTaskAppraisal
+                      }
+                    />
+                  )}
                 </div>
               )}
 
