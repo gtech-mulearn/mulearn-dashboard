@@ -71,6 +71,8 @@ export function AppraisalList({ status }: { status: "PENDING" | "APPROVED" }) {
       sortOrder: sort?.order,
     });
   const bulkMutation = useBulkApproveTasks();
+  /** Rows on screen may not match the filters yet, so they can't be selected. */
+  const isStaleRows = isPlaceholderData || searchText.trim() !== search;
 
   const tasks = data?.data ?? [];
   const totalPages = data?.pagination.totalPages ?? 1;
@@ -141,7 +143,7 @@ export function AppraisalList({ status }: { status: "PENDING" | "APPROVED" }) {
                 <Checkbox
                   aria-label={`Select ${task.title}`}
                   checked={selected.has(task.id)}
-                  disabled={!canBulkApprove(task)}
+                  disabled={isStaleRows || !canBulkApprove(task)}
                   onCheckedChange={(c) => setSelection([task], c === true)}
                 />
               );
@@ -278,7 +280,7 @@ export function AppraisalList({ status }: { status: "PENDING" | "APPROVED" }) {
           <Button
             variant="outline"
             size="sm"
-            disabled={selectable.length === 0}
+            disabled={isStaleRows || selectable.length === 0}
             onClick={() => setSelection(selectable, !isPageSelected)}
           >
             {isPageSelected ? "Unselect page" : "Select page"}
