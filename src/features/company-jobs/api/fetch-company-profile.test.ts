@@ -53,6 +53,25 @@ describe("fetchCompanyProfile", () => {
     );
   });
 
+  it("takes the co-admin path when the backend refuses as HTTP 400 + statusCode 404", async () => {
+    // company/status/ answers a non-owner with get_failure_response(status_code=404).
+    const notFound = {
+      hasError: true,
+      statusCode: 404,
+      message: {},
+      response: {},
+    };
+    fetchCompanyOnboardingStatus.mockRejectedValue(
+      new ApiError(400, "Bad Request", notFound),
+    );
+    apiGet.mockResolvedValueOnce({ response: { id: "c1", name: "Acme" } });
+    expect(await fetchCompanyProfile()).toMatchObject({ id: "c1" });
+    apiGet.mockRejectedValueOnce(new ApiError(400, "Bad Request", notFound));
+    await expect(fetchCompanyProfile()).rejects.toBeInstanceOf(
+      NoCompanyAccessError,
+    );
+  });
+
   it("keeps the owner's verified path", async () => {
     fetchCompanyOnboardingStatus.mockResolvedValue({ status: "verified" });
     apiGet.mockResolvedValue({ response: { id: "c1", name: "Acme" } });

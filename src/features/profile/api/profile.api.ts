@@ -50,6 +50,7 @@ import {
   type VCCredentialInfo,
   type VCSubjectInfo,
 } from "../schemas";
+import { CollegeChangeResponseSchema } from "../schemas/profile.schema";
 
 // ============================================
 // User Profile
@@ -412,15 +413,25 @@ export async function getOrganizationsAndDepartments(
   };
 }
 
+/** A college change: whether it waits for the campus, and the backend's text. */
+export interface CollegeChangeResult {
+  pending: boolean;
+  message?: string;
+}
+
 export async function editCollege(
   org_id: string,
   department_id: string,
-): Promise<void> {
-  await apiClient.patch(
+): Promise<CollegeChangeResult> {
+  const res = await apiClient.patch(
     endpoints.college.edit,
     { org_id, department_id },
-    EmptyResponseSchema,
+    CollegeChangeResponseSchema,
   );
+  return {
+    pending: res.response?.verified === false,
+    message: res.message?.general?.[0],
+  };
 }
 
 // ============================================

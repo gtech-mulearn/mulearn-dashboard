@@ -27,10 +27,14 @@ export const AchievementSchema = z.object({
 
 export type Achievement = z.infer<typeof AchievementSchema>;
 
-/** User's earned achievement - matches UserAchievementsSerializer */
+/**
+ * User's earned achievement - matches UserAchievementsSerializer. The Rust
+ * backend leaves out the internal `user_id` (W2-IGA-48, mulearn-rs
+ * crates/achievements/src/holders.rs); Django still sends it.
+ */
 export const UserAchievementSchema = z.object({
   id: z.string(),
-  user_id: z.string(),
+  user_id: z.string().optional(),
   achievement: AchievementSchema,
   is_issued: z.boolean().default(false),
   vc_url: z.string().nullable(),

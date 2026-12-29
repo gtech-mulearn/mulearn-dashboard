@@ -29,7 +29,8 @@ export type EventStatus =
   | "published"
   | "ongoing"
   | "completed"
-  | "cancelled";
+  | "cancelled"
+  | "rejected";
 
 export type ViewerInterestStatus = "interested" | "none";
 

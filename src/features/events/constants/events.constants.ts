@@ -78,6 +78,11 @@ export const EVENT_STATUS_MAP: Record<
     label: "Cancelled",
     className: "ig-status-cancelled",
   },
+  // Django's reject action (admin_views.py, Event.Status.REJECTED) sets this.
+  rejected: {
+    label: "Rejected",
+    className: "ig-status-cancelled",
+  },
 };
 
 export const EVENT_STATUS_DOT_STYLES: Record<string, string> = {
@@ -89,6 +94,7 @@ export const EVENT_STATUS_DOT_STYLES: Record<string, string> = {
   ongoing: "bg-primary",
   completed: "bg-muted-foreground",
   cancelled: "bg-destructive",
+  rejected: "bg-destructive",
 };
 
 export type { ManagePanelSectionValue } from "./events.ui.constants";

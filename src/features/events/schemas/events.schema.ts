@@ -282,6 +282,7 @@ export const eventListParamsSchema = z.object({
       "ongoing",
       "completed",
       "cancelled",
+      "rejected",
     ])
     .optional(),
   ig_id: z.string().uuid().optional(),

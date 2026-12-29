@@ -13,6 +13,7 @@ import {
   BookOpen,
   Building,
   Home,
+  KeyRound,
   ListTodo,
   type LucideIcon,
   Settings2,
@@ -51,6 +52,15 @@ export const MANAGEMENT_ITEMS: readonly ManagementItem[] = [
     path: "/dashboard/management/user-management",
     color: "bg-chart-1/10 text-chart-1",
     roles: USER_MANAGEMENT_HUB_ROLES,
+  },
+  {
+    icon: KeyRound,
+    title: "Access Control",
+    description:
+      "Roles, what each allows, who holds them, access checks and the audit log.",
+    path: "/dashboard/management/access",
+    color: "bg-chart-2/10 text-chart-2",
+    roles: ADMIN_ROLES,
   },
   {
     icon: ShieldCheck,

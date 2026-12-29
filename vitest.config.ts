@@ -10,7 +10,6 @@ export default defineConfig({
     setupFiles: ["./src/test-setup.ts"],
     env: {
       NEXT_PUBLIC_DJANGO_API_URL: "http://localhost:8000",
-      NEXT_PUBLIC_DISCORD_AUTH_URL: "http://localhost:3000",
     },
   },
   resolve: {

@@ -20,10 +20,15 @@ const nullableNumberSchema = z
 // District Details
 // ============================================
 
+// Shapes of mulearn-rs crates/campus/src/region/ (details.rs, top.rs,
+// levels.rs, students.rs, colleges.rs). A district without members is not
+// ranked and a member without a wallet has no karma and no rank: those are
+// null, not 0. Rows carry no `user_id` and colleges no `lead_number`
+// (W3-ZD-10).
 export const DistrictDetailsSchema = z.object({
   district: z.string(),
   zone: z.string(),
-  rank: numberSchema,
+  rank: nullableNumberSchema,
   district_lead: z.string().nullable(),
   karma: numberSchema,
   total_members: numberSchema,
@@ -66,12 +71,11 @@ export const DistrictStudentLevelResponseSchema = ApiResponseSchema(
 // ============================================
 
 export const DistrictStudentItemSchema = z.object({
-  user_id: z.string(),
   full_name: z.string(),
   muid: z.string(),
-  karma: numberSchema,
-  rank: numberSchema,
-  level: z.string(),
+  karma: nullableNumberSchema,
+  rank: nullableNumberSchema,
+  level: z.string().nullable(),
 });
 
 export const DistrictPaginationSchema = z.object({
@@ -110,7 +114,6 @@ export const DistrictCollegeItemSchema = z.object({
   code: z.string(),
   level: nullableNumberSchema,
   lead: z.string().nullable(),
-  lead_number: z.string().nullable(),
 });
 
 export const DistrictCollegeDetailsDataSchema = z.object({

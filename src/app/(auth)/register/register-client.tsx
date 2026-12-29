@@ -3,8 +3,9 @@
  *
  * 📍 src/app/(auth)/register/register-client.tsx
  *
- * Orchestrates the 3-step signup flow:
+ * Orchestrates the signup flow:
  *   Step 1 — Basic info (name, email, password)
+ *   Step 1b — Verify the email with a 6-digit code (not for Google signups)
  *   Step 2 — Role selection
  *   Step 3 — Role-specific details
  *
@@ -18,6 +19,13 @@
 import { useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
+import { getApiErrorCode } from "@/api/errors";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import {
   buildCompanySignupPayload,
   type CompanyDetailsValues,
@@ -31,6 +39,7 @@ import {
   useCompanyRegister,
   useRegister,
 } from "@/features/auth";
+import { SignupEmailVerifyStep } from "@/features/email-verification/components/signup-email-verify-step";
 import {
   useCollegeSearch,
   useCommunities,
@@ -50,7 +59,7 @@ interface RegisterClientProps {
   initialTempToken?: string | null;
 }
 
-type RegistrationStep = "basic" | "role" | "details";
+type RegistrationStep = "basic" | "verify" | "role" | "details";
 
 export function RegisterClient({
   redirectUri,
@@ -83,6 +92,12 @@ export function RegisterClient({
     }
     return null;
   });
+  // The signup proof from register/email-code/verify/. Kept in memory only,
+  // never stored in the browser; it is valid for an hour.
+  const [emailVerificationToken, setEmailVerificationToken] = useState<
+    string | null
+  >(null);
+  const [reverifyOpen, setReverifyOpen] = useState(false);
   const searchParams = useSearchParams();
   const [selectedRole, setSelectedRole] = useState<Role | null>(null);
   const hasClearedParams = useRef(false);
@@ -124,9 +139,34 @@ export function RegisterClient({
     email: string;
     password: string;
   }) => {
+    const sameEmail =
+      basicData?.email.trim().toLowerCase() ===
+      values.email.trim().toLowerCase();
+    const keepToken = Boolean(sameEmail && emailVerificationToken);
+    if (!keepToken) setEmailVerificationToken(null);
     setBasicData(values);
+    setStep(keepToken ? "role" : "verify");
+  };
+
+  const handleEmailVerified = (token: string) => {
+    setEmailVerificationToken(token);
     setStep("role");
   };
+
+  const handleReverified = (token: string) => {
+    setEmailVerificationToken(token);
+    setReverifyOpen(false);
+    toast.success("Email confirmed. Submit again to create your account.");
+  };
+
+  // Sent with every password signup; a Google signup proves the address
+  // with its tempToken instead.
+  const signupProof = () => ({
+    ...(isGoogleSignup && tempToken ? { tempToken } : {}),
+    ...(!isGoogleSignup && emailVerificationToken
+      ? { email_verification_token: emailVerificationToken }
+      : {}),
+  });
 
   const handleRoleSubmit = (role: Role) => {
     setSelectedRole(role);
@@ -170,9 +210,24 @@ export function RegisterClient({
 
       // ── Student / Mentor / Enabler: generic register endpoint ─
       await handleGenericSignup(values);
-    } catch {
-      // Handled by useRegister/useCompanyRegister/useCreateOrganization/
-      // useSelectOrganization's own onError toasts.
+    } catch (error) {
+      if (getApiErrorCode(error) === "email_verification_required") {
+        if (isGoogleSignup) {
+          // Google did not vouch for the address (email_verified false), and
+          // a Google signup cannot carry a code's token instead.
+          toast.error(
+            "Google hasn't verified this email address. Sign up with your email and a password instead.",
+          );
+          return;
+        }
+        // The hour-long proof expired. Confirm the email again in a dialog
+        // over the details form, which stays mounted so nothing typed is
+        // lost.
+        setEmailVerificationToken(null);
+        setReverifyOpen(true);
+      }
+      // Anything else: handled by useRegister/useCompanyRegister/
+      // useCreateOrganization/useSelectOrganization's own onError toasts.
     }
   };
 
@@ -210,7 +265,7 @@ export function RegisterClient({
         role: roleId,
       },
       referral: referralId ? { muid: referralId } : undefined,
-      ...(isGoogleSignup && tempToken ? { tempToken } : {}),
+      ...signupProof(),
     });
 
     // 2. Register the company
@@ -280,7 +335,7 @@ export function RegisterClient({
         ...(mentorTier ? { preferred_mentor_tier: mentorTier } : {}),
       },
       referral: referralId ? { muid: referralId } : undefined,
-      ...(isGoogleSignup && tempToken ? { tempToken } : {}),
+      ...signupProof(),
     });
 
     // 3. Now authenticated — handle org linking for student / enabler
@@ -442,6 +497,16 @@ export function RegisterClient({
     );
   }
 
+  if (step === "verify" && basicData) {
+    return (
+      <SignupEmailVerifyStep
+        email={basicData.email}
+        onVerified={handleEmailVerified}
+        onEditEmail={handleBackToBasic}
+      />
+    );
+  }
+
   if (step === "role") {
     return (
       <RegisterRoleSelection
@@ -455,22 +520,45 @@ export function RegisterClient({
 
   if (step === "details" && selectedRole) {
     return (
-      <RegisterRoleDetails
-        role={selectedRole}
-        onSubmit={handleDetailsSubmit}
-        onBack={handleBackToRole}
-        isLoading={isLoading}
-        colleges={colleges.data ?? []}
-        departments={departments.data ?? []}
-        companies={companies.data ?? []}
-        communities={communities.data ?? []}
-        isLoadingColleges={colleges.isFetching}
-        isLoadingDepartments={departments.isFetching}
-        isLoadingCompanies={companies.isLoading}
-        isLoadingCommunities={communities.isLoading}
-        onCollegeSearchChange={setCollegeSearch}
-        onDepartmentSearchChange={setDepartmentSearch}
-      />
+      <>
+        <RegisterRoleDetails
+          role={selectedRole}
+          onSubmit={handleDetailsSubmit}
+          onBack={handleBackToRole}
+          isLoading={isLoading}
+          colleges={colleges.data ?? []}
+          departments={departments.data ?? []}
+          companies={companies.data ?? []}
+          communities={communities.data ?? []}
+          isLoadingColleges={colleges.isFetching}
+          isLoadingDepartments={departments.isFetching}
+          isLoadingCompanies={companies.isLoading}
+          isLoadingCommunities={communities.isLoading}
+          onCollegeSearchChange={setCollegeSearch}
+          onDepartmentSearchChange={setDepartmentSearch}
+        />
+        <Dialog open={reverifyOpen} onOpenChange={setReverifyOpen}>
+          <DialogContent className="sm:max-w-md">
+            <DialogTitle className="sr-only">
+              Confirm your email again
+            </DialogTitle>
+            <DialogDescription>
+              Your email confirmation expired after an hour. Enter the new code
+              to finish. Your details are kept.
+            </DialogDescription>
+            {reverifyOpen && basicData ? (
+              <SignupEmailVerifyStep
+                email={basicData.email}
+                onVerified={handleReverified}
+                onEditEmail={() => {
+                  setReverifyOpen(false);
+                  handleBackToBasic();
+                }}
+              />
+            ) : null}
+          </DialogContent>
+        </Dialog>
+      </>
     );
   }
 

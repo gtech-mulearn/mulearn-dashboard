@@ -27,5 +27,4 @@ export {
   updateCompanyRegistration,
   uploadCompanyAsset,
   uploadVerificationDocument,
-  validateRegistrationData,
 } from "./register.api";

@@ -78,7 +78,6 @@ In **each** Netlify site (Site settings → Environment variables), set:
 |---|---|
 | `BACKEND_URL` | **Runtime.** Read per-request by `src/api/server.ts`. Set only here — the workflow cannot provide it to the deployed runtime. |
 | `NEXT_PUBLIC_DJANGO_API_URL` | Backstop, if a build ever runs on Netlify's builders |
-| `NEXT_PUBLIC_DISCORD_AUTH_URL` | Backstop |
 | `NEXT_PUBLIC_CDN_URL` | Backstop (optional) |
 
 Use each environment's own values — the staging site points at the staging backend.
@@ -92,7 +91,6 @@ In **each**, add these **variables**:
 | Variable | Required | Notes |
 |---|---|---|
 | `NEXT_PUBLIC_DJANGO_API_URL` | yes | Build fails without it |
-| `NEXT_PUBLIC_DISCORD_AUTH_URL` | yes | Build fails without it |
 | `NEXT_PUBLIC_CDN_URL` | no | Silently absent if unset |
 
 And these **secrets**:
@@ -119,7 +117,6 @@ verify the app compiles. Dev-backend values are fine:
 | Variable |
 |---|
 | `NEXT_PUBLIC_DJANGO_API_URL` |
-| `NEXT_PUBLIC_DISCORD_AUTH_URL` |
 
 ## Step 6 — Branch protection
 

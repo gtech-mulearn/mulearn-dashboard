@@ -64,8 +64,10 @@ export const PERMISSIONS = {
   "campus:transfer_role": [ROLES.CAMPUS_LEAD],
 
   // ── Zonal & District ─────────────────────────────────────
-  "zonal:view": [ROLES.ADMIN, ROLES.ZONAL_CAMPUS_LEAD],
-  "district:view": [ROLES.ADMIN, ROLES.DISTRICT_CAMPUS_LEAD],
+  // The lead only: the backend lets no Admin in (zonal.dashboard and
+  // district.dashboard in mulearn-rs crates/platform/src/permission_rules.rs).
+  "zonal:view": [ROLES.ZONAL_CAMPUS_LEAD],
+  "district:view": [ROLES.DISTRICT_CAMPUS_LEAD],
 
   // ── Interest Groups ──────────────────────────────────────
   "ig:manage": [ROLES.ADMIN],
@@ -120,7 +122,6 @@ export const PERMISSIONS = {
     ROLES.CAMPUS_LEAD,
     ROLES.COMPANY,
   ],
-  "hackathons:manage": [ROLES.ADMIN],
 
   // ── Roles Management ──────────────────────────────────────
   "roles:manage": [ROLES.ADMIN],

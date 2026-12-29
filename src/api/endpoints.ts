@@ -51,13 +51,17 @@ export const endpoints = {
   register: {
     /** POST - Create new user account */
     create: "/api/v1/register/",
-    /** PUT - Validate registration data before submit */
-    validate: "/api/v1/register/validate/",
     /** POST - Verify email doesn't exist */
     emailVerification: "/api/v1/register/email-verification/",
+    /** POST {email} - Email a 6-digit code to a signup address */
+    emailCode: "/api/v1/register/email-code/",
+    /** POST {email, code} - Trade a signup code for an email_verification_token */
+    emailCodeVerify: "/api/v1/register/email-code/verify/",
     /** POST - Validate Learning Circle user before registration */
     lcUserValidation: "/api/v1/register/lc/user-validation/",
-    /** GET - Initiate Discord connection during registration */
+    /** GET {url} - Discord's authorize URL with a signed state (auth) */
+    connectDiscordStart: "/api/v1/register/connect-discord/start/",
+    /** GET ?code=&state= - Link the Discord account Discord sent back (auth) */
     connectDiscord: "/api/v1/register/connect-discord/",
     /** GET - Detect user's country from IP */
     userCountry: "/api/v1/register/user-country/",
@@ -65,6 +69,23 @@ export const endpoints = {
     userState: "/api/v1/register/user-state/",
     /** GET - Detect user's zone from IP */
     userZone: "/api/v1/register/user-zone/",
+  },
+
+  // ============================================
+  // Email Verification Endpoints
+  // (mulearn-rs crates/email_verification/src/lib.rs)
+  // ============================================
+  emailVerification: {
+    /** GET - {email, verified, verified_at, via, has_password} */
+    status: "/api/v1/email-verification/status/",
+    /** POST - Email a code to the current address */
+    verifyRequest: "/api/v1/email-verification/verify/request/",
+    /** POST {code} - Confirm the current address */
+    verifyConfirm: "/api/v1/email-verification/verify/confirm/",
+    /** POST {new_email, current_password?} - Start an email change (code goes to the new address) */
+    changeRequest: "/api/v1/email-verification/change/request/",
+    /** POST {code} - Finish an email change */
+    changeConfirm: "/api/v1/email-verification/change/confirm/",
   },
 
   // ============================================
@@ -869,7 +890,6 @@ export const endpoints = {
 
     /** Audit & Logs */
     auditLogs: (muid: string) => `/api/v1/dashboard/achievement/audit/${muid}/`,
-    auditLogsAll: "/api/v1/dashboard/achievement/audit/",
     bulkIssue: "/api/v1/dashboard/achievement/bulk-issue/",
     bulkIssueTemplate: "/api/v1/dashboard/achievement/bulk-issue/template/",
     issuedLog: "/api/v1/dashboard/achievement/issued-log/",
@@ -984,31 +1004,6 @@ export const endpoints = {
     /** GET - Export meeting attendees as CSV (owner/lead only) */
     meetingReportExport: (id: string) =>
       `/api/v1/dashboard/learningcircle/meeting/report/export/${id}/`,
-  },
-
-  // ============================================
-  // Integrations - Courses (Wadhwani + OpenGrad)
-  // ============================================
-  integrations: {
-    wadhwani: {
-      /** POST - Get client token */
-      token: "/api/v1/integrations/wadhwani/auth-token/",
-      /** POST - Get course list */
-      courses: "/api/v1/integrations/wadhwani/course-details/",
-      /** POST - Enroll/Login to course */
-      enroll: "/api/v1/integrations/wadhwani/user-login/",
-      /** GET - Wadhwani Sheet URL */
-      sheet:
-        "https://opensheet.elk.sh/1LEvZozIVVquXjSvtptQcjiU0_WFaxVuEYBCYyCdsCtY/sheet",
-    },
-    openGrad: {
-      /** POST - Get client token */
-      token: "/api/v1/integrations/OpenGrad/auth-token/",
-      /** POST - Get course list */
-      courses: "/api/v1/integrations/OpenGrad/course-details/",
-      /** POST - Enroll/Login to course */
-      enroll: "/api/v1/integrations/OpenGrad/user-login/",
-    },
   },
 
   // ============================================
@@ -1358,6 +1353,52 @@ export const endpoints = {
     baseTemplate: "/api/v1/dashboard/roles/base-template/",
     /** POST - Bulk assign from Excel upload */
     bulkAssignExcel: "/api/v1/dashboard/roles/bulk-assign-excel/",
+  },
+
+  // ============================================
+  // Access Control (role editor, Rust only)
+  // Contract: mulearn-rs docs/architecture/roles-editor-api.md
+  // Reads need access.view, writes access.edit; me needs only a login.
+  // ============================================
+  access: {
+    /** GET - Permissions, bundles, scope rules, scope kinds, role kinds */
+    catalogue: "/api/v1/dashboard/access/catalogue/",
+    /** GET - Every role | POST - Create an access role */
+    roles: "/api/v1/dashboard/access/roles/",
+    /** GET - Role, grants, allowed rules | PATCH - Rename | DELETE - Delete */
+    role: (roleId: string) => `/api/v1/dashboard/access/roles/${roleId}/`,
+    /** POST - What a new grant set would change (writes nothing) */
+    grantsPreview: (roleId: string) =>
+      `/api/v1/dashboard/access/roles/${roleId}/grants/preview/`,
+    /** PUT - Replace the role's grants */
+    grants: (roleId: string) =>
+      `/api/v1/dashboard/access/roles/${roleId}/grants/`,
+    /** GET - Held links (paged) | POST - Give the role */
+    rolePeople: (roleId: string) =>
+      `/api/v1/dashboard/access/roles/${roleId}/people/`,
+    /** DELETE - Take the role back (revokes the link) */
+    roleLink: (roleId: string, linkId: string) =>
+      `/api/v1/dashboard/access/roles/${roleId}/people/${linkId}/`,
+    /** GET - A person's links, direct grants and effective access */
+    person: (userId: string) => `/api/v1/dashboard/access/people/${userId}/`,
+    /** POST - Give a permission directly */
+    personGrants: (userId: string) =>
+      `/api/v1/dashboard/access/people/${userId}/grants/`,
+    /** DELETE - Take a direct grant back */
+    personGrant: (userId: string, grantId: string) =>
+      `/api/v1/dashboard/access/people/${userId}/grants/${grantId}/`,
+    /** GET - Roles and direct grants that give one permission */
+    permission: (name: string) =>
+      `/api/v1/dashboard/access/permissions/${encodeURIComponent(name)}/`,
+    /** GET - Can a person do this (?user=&permission=&ig=) */
+    check: "/api/v1/dashboard/access/check/",
+    /** GET - Audit entries, newest first (?role=&user=&action=, paged) */
+    audit: "/api/v1/dashboard/access/audit/",
+    /** POST - Reverse one audit entry */
+    undo: (entryId: string) =>
+      `/api/v1/dashboard/access/audit/${entryId}/undo/`,
+    /** GET - The caller's own permissions and where they hold them */
+    me: "/api/v1/me/access",
   },
 
   // ============================================

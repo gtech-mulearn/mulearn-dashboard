@@ -72,4 +72,3 @@ jobs:
           # Repo-level vars (dev-backend values). PR builds verify
           # compilability, not environment wiring.
           NEXT_PUBLIC_DJANGO_API_URL: ${{ vars.NEXT_PUBLIC_DJANGO_API_URL }}
-          NEXT_PUBLIC_DISCORD_AUTH_URL: ${{ vars.NEXT_PUBLIC_DISCORD_AUTH_URL }}

@@ -26,6 +26,7 @@ import {
   Handshake,
   HeartHandshake,
   Home,
+  KeyRound,
   Layers,
   LayoutDashboard,
   LineChart,
@@ -187,6 +188,7 @@ export interface NavGroup {
 const GROUP_ROW_ORDER: Partial<Record<NavGroupId, readonly string[]>> = {
   platform: [
     "management",
+    "access-control",
     "admin-problem-statements",
     "notifications-manage",
     "url-shortener",
@@ -585,6 +587,15 @@ export const NAV_ITEMS: readonly NavItem[] = [
     section: "management",
     group: "platform",
     roles: MANAGEMENT_HUB_ROLES,
+  },
+  {
+    id: "access-control",
+    title: "Access Control",
+    href: "/dashboard/management/access",
+    icon: KeyRound,
+    section: "management",
+    group: "platform",
+    roles: ADMIN_ROLES,
   },
   {
     // Admin's row for the same page Company reaches via company-problem-statements.

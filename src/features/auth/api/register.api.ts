@@ -88,21 +88,6 @@ export function checkEmailExists(email: string) {
 }
 
 /**
- * Validate registration data before final submit
- * Use this for real-time validation
- */
-export async function validateRegistrationData(data: Partial<RegisterRequest>) {
-  // This endpoint returns validation errors if any
-  // On success, it returns an empty response
-  return apiClient.put(
-    endpoints.register.validate,
-    data,
-    // We expect a generic response here
-    EmailVerificationResponseSchema,
-  );
-}
-
-/**
  * Convert file to base64 Data URL for company verification document, logo, or gallery assets.
  * Accepts PDF, JPG, JPEG, PNG, GIF, and WEBP files up to 10MB.
  */

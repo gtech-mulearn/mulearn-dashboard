@@ -204,14 +204,15 @@ export const CAMPUS_MANAGEMENT_ROLES = [
   ROLES.ENABLER,
 ] as const;
 
-/** Roles that can view zonal dashboards */
-export const ZONAL_ROLES = [ROLES.ADMIN, ROLES.ZONAL_CAMPUS_LEAD] as const;
+/**
+ * Roles that can view zonal dashboards. Admins are not let in by the backend
+ * (mulearn-rs crates/platform/src/permission_rules.rs, `zonal.dashboard`): the
+ * page shows the caller's own zone.
+ */
+export const ZONAL_ROLES = [ROLES.ZONAL_CAMPUS_LEAD] as const;
 
-/** Roles that can view district dashboards */
-export const DISTRICT_ROLES = [
-  ROLES.ADMIN,
-  ROLES.DISTRICT_CAMPUS_LEAD,
-] as const;
+/** Roles that can view district dashboards (`district.dashboard`, likewise). */
+export const DISTRICT_ROLES = [ROLES.DISTRICT_CAMPUS_LEAD] as const;
 
 /**
  * Roles that can view IG dashboards (static values only).

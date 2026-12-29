@@ -82,6 +82,12 @@ export const RegisterRequestSchema = z.object({
    * When present, mulearnbackend verifies it and skips password auth.
    */
   tempToken: z.string().optional(),
+  /**
+   * Signed proof that this email's signup code was entered, from
+   * POST register/email-code/verify/. Required for a password signup
+   * (mulearn-rs docs/modules/accounts/signup.md, step 2).
+   */
+  email_verification_token: z.string().optional(),
 });
 
 /**
