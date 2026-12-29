@@ -9,13 +9,22 @@
 
 export type { TInternQueryParams } from "./api";
 export { internApi, manageInternsApi } from "./api";
-export type { TInternTeamValue, UnifiedActivity } from "./components";
+export type {
+  TComplexityValue,
+  TInternTeamValue,
+  UnifiedActivity,
+} from "./components";
 export {
   ActiveQuests,
   ActivityDetailDialog,
+  AppraisalResult,
+  ComplexityAnswers,
+  ComplexityQuestionnaire,
   EliteLeaders,
+  EMPTY_COMPLEXITY,
   EMPTY_INTERN_TEAM,
   getActivityStatusBadge,
+  getComplexityError,
   InternDetailDialog,
   InternHeader,
   InternPageHeader,
@@ -23,14 +32,19 @@ export {
   InternsStats,
   InternTeamFields,
   isInternTeamValid,
+  LateReasonDecision,
   LeaveFormDialog,
   MonthlyReviewForm,
   monthlyReviewToActivity,
   OnboardDialog,
   QuestLog,
   QuestLogHistory,
+  RatingSelect,
   ReasonDialog,
   ReassignDialog,
+  TaskKarmaChip,
+  TaskStateBadge,
+  TaskSubmissionSummary,
   TeamBadge,
   TeamFilterSelect,
   timesheetToActivity,
@@ -39,6 +53,16 @@ export {
   useManageTeamOptions,
 } from "./components";
 export { internKeys } from "./hooks/query-keys";
+export {
+  useAppraisalLeadReport,
+  useAppraisalOverdueCount,
+  useAppraisalQueue,
+  useApproveTask,
+  useBulkApproveTasks,
+  useIsAppraiser,
+  useReturnTask,
+  useRevertAppraisal,
+} from "./hooks/use-appraisal";
 export {
   getFieldErrors,
   getMonthlyReviewErrorWindow,
@@ -100,6 +124,8 @@ export {
   useReviewLeave,
   useReviewMonthlyReview,
   useSaveTimesheetReviewNote,
+  useSendBackTask,
+  useTaskQuestionnaire,
   useTasksByIntern,
   useUpdateIntern,
   useUpdateTask,
@@ -116,6 +142,9 @@ export {
 export type {
   TAdminMonthlyReview,
   TApiResponse,
+  TAppraisalFlag,
+  TAppraisalTask,
+  TBulkApproveResponse,
   TCreateTaskPayload,
   TInternActivityLog,
   TInternDetail,
@@ -123,6 +152,7 @@ export type {
   TInternStatus,
   TInternTask,
   TInternTaskStatus,
+  TLateReasonStatus,
   TLeaderboardMe,
   TLeaderboardRow,
   TLeaveBalance,
@@ -131,6 +161,7 @@ export type {
   TLeaveReviewPayload,
   TLeaveSubmitPayload,
   TManageInternItem,
+  TManageTask,
   TMissingMonthlyReviewRow,
   TMissingTimesheetRow,
   TMonthlyReview,
@@ -147,6 +178,8 @@ export type {
   TPaginatedData,
   TPagination,
   TReviewer,
+  TTaskComplexity,
+  TTaskRating,
   TTeam,
   TTeamMember,
   TTeamPayload,
@@ -179,3 +212,13 @@ export {
   resolveInternStatus,
   TIMESHEET_TASK_STATUS_OPTIONS,
 } from "./utils/intern-helpers";
+export {
+  calculateKarma,
+  getLateCut,
+  suggestComplexity,
+  TASK_COMPLEXITIES,
+} from "./utils/task-karma";
+export {
+  isAwaitingLead,
+  isSubmittedStatus,
+} from "./utils/task-state";

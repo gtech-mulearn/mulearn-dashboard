@@ -48,6 +48,7 @@ import {
   ADMIN_ROLES,
   DISCORD_MODERATION_ROLES,
   FELLOW_MANAGEMENT_ROLES,
+  INTERN_APPRAISAL_ROLES,
   INTERN_MANAGEMENT_ROLES,
   MANAGEMENT_ROLES,
   TECH_ROLES,
@@ -87,6 +88,14 @@ export const USER_MANAGEMENT_ITEMS: readonly ManagementSection[] = [
     icon: Users,
     iconBg: "bg-brand-blue/15 text-brand-blue",
     roles: INTERN_MANAGEMENT_ROLES,
+  },
+  {
+    title: "Intern Appraisal",
+    description: "Decide the karma for verified intern tasks.",
+    href: "/dashboard/management/manage-interns/appraisal",
+    icon: ClipboardCheck,
+    iconBg: "bg-success/15 text-success",
+    roles: INTERN_APPRAISAL_ROLES,
   },
   {
     title: "Role Verification",

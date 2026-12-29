@@ -84,6 +84,20 @@ describe("resolveNotificationHref", () => {
     }
   });
 
+  it("sends intern task appraisal notices to the page that acts on them", () => {
+    for (const type of ["INTERN_TASK_ADJUSTED", "INTERN_TASK_RETURNED"]) {
+      expect(
+        resolveNotificationHref(item(type, "intern_task", "t1"), O)?.href,
+      ).toBe("/dashboard/management/manage-interns/tasks");
+    }
+    expect(
+      resolveNotificationHref(
+        item("INTERN_APPRAISAL_OVERDUE", "intern_task_appraisal", "appraisal"),
+        O,
+      )?.href,
+    ).toBe("/dashboard/management/manage-interns/appraisal");
+  });
+
   it("returns null for an unknown type with no URL", () => {
     expect(resolveNotificationHref(item("X"), O)).toBeNull();
   });

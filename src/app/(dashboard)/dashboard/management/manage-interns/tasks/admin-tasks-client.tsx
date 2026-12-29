@@ -20,13 +20,16 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Spinner } from "@/components/ui/spinner";
-import type { TInternTask, TUpdateTaskPayload } from "@/features/intern";
+import type { TManageTask, TUpdateTaskPayload } from "@/features/intern";
 import {
-  formatTaskStatus,
+  EMPTY_COMPLEXITY,
   getComplexityColor,
+  getComplexityError,
   getHashtagError,
   getHashtagPrefix,
   normalizeHashtag,
+  TaskKarmaChip,
+  TaskStateBadge,
   TeamBadge,
   TeamFilterSelect,
   useCreateTask,
@@ -34,30 +37,25 @@ import {
   useManageInternsList,
   useManageTaskDetail,
   useManageTasks,
+  useTaskQuestionnaire,
   useUpdateTask,
-  useVerifyTask,
 } from "@/features/intern";
 import { useDebounce } from "@/hooks/use-debounce";
 import { getApiResponseError } from "@/hooks/use-get-error";
 import {
   AssignTaskDialog,
-  type COMPLEXITY_OPTIONS,
   type TaskForm,
 } from "./components/assign-task-dialog";
 import { EditTaskDialog } from "./components/edit-task-dialog";
-import {
-  type ReviewForm,
-  ReviewTaskDialog,
-} from "./components/review-task-dialog";
-
-// ── Helpers ───────────────────────────────────────────────────
+import { ReviewTaskDialog } from "./components/review-task-dialog";
 
 // ── Blank form ────────────────────────────────────────────────
 const blankForm: TaskForm = {
   title: "",
   description: "",
   category: "",
-  complexity: "MEDIUM",
+  acceptance_criteria: "",
+  complexity: EMPTY_COMPLEXITY,
   assigned_to: "",
   assigneeName: "",
   assigneeMuid: "",
@@ -66,6 +64,35 @@ const blankForm: TaskForm = {
   hashtag: "",
   deadline: "",
 };
+
+/** The complexity fields to send for an edit, or null when nothing changed. */
+function getComplexityChanges(
+  task: TManageTask,
+  { answers, override, overrideReason }: TaskForm["complexity"],
+): Partial<TUpdateTaskPayload> | null {
+  const saved = task.complexity_answers ?? {};
+  const answersChanged = Object.keys(answers).some(
+    (key) => answers[key] !== saved[key],
+  );
+  if (!answersChanged) {
+    const savedOverride =
+      task.suggested_complexity && task.complexity !== task.suggested_complexity
+        ? task.complexity
+        : null;
+    const reasonChanged =
+      override !== null &&
+      overrideReason.trim() !== (task.complexity_override_reason ?? "");
+    if (override === savedOverride && !reasonChanged) return null;
+  }
+  return {
+    complexity_answers: answersChanged ? answers : undefined,
+    // Back to the suggestion: with new answers the server works it out itself.
+    complexity:
+      override ??
+      (answersChanged ? undefined : (task.suggested_complexity ?? undefined)),
+    complexity_override_reason: override ? overrideReason.trim() : undefined,
+  };
+}
 
 // ── Page Component ────────────────────────────────────────────
 export function AdminTasksPageClient() {
@@ -96,36 +123,15 @@ export function AdminTasksPageClient() {
 
   // Dialogs
   const [createOpen, setCreateOpen] = useState(false);
-  const [editTask, setEditTask] = useState<TInternTask | null>(null);
+  const [editTask, setEditTask] = useState<TManageTask | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<string | null>(null);
-  const [reviewTarget, setReviewTarget] = useState<TInternTask | null>(null);
-  const [reviewForm, setReviewForm] = useState<ReviewForm>({
-    status: "",
-    karma: "",
-    remark: "",
-  });
-
-  const [revokeConfirmOpen, setRevokeConfirmOpen] = useState(false);
+  const [reviewTarget, setReviewTarget] = useState<TManageTask | null>(null);
   const [reviewTaskId, setReviewTaskId] = useState<string | null>(null);
-  const [initializedTaskId, setInitializedTaskId] = useState<string | null>(
-    null,
-  );
   const {
     data: taskDetail,
     isFetching: isFetchingDetail,
     error: fetchDetailError,
   } = useManageTaskDetail(reviewTaskId || "");
-
-  useEffect(() => {
-    if (taskDetail && reviewTaskId && initializedTaskId !== reviewTaskId) {
-      setReviewForm({
-        status: taskDetail.status,
-        karma: taskDetail.karma_awarded ? String(taskDetail.karma_awarded) : "",
-        remark: taskDetail.remark ?? "",
-      });
-      setInitializedTaskId(reviewTaskId);
-    }
-  }, [taskDetail, reviewTaskId, initializedTaskId]);
 
   useEffect(() => {
     if (fetchDetailError) {
@@ -136,7 +142,6 @@ export function AdminTasksPageClient() {
       );
       setReviewTarget(null);
       setReviewTaskId(null);
-      setInitializedTaskId(null);
     }
   }, [fetchDetailError]);
 
@@ -196,8 +201,7 @@ export function AdminTasksPageClient() {
   const createMutation = useCreateTask();
   const updateMutation = useUpdateTask(editTask?.id ?? "");
   const deleteMutation = useDeleteTask();
-  const reviewMutation = useUpdateTask(reviewTarget?.id ?? "");
-  const verifyMutation = useVerifyTask();
+  const { data: questionnaire } = useTaskQuestionnaire();
 
   const tasks = tasksData?.data ?? [];
 
@@ -227,7 +231,7 @@ export function AdminTasksPageClient() {
         column: "karma_awarded",
         Label: "Karma",
         isSortable: false,
-        width: "w-20",
+        width: "w-28",
       },
       { column: "status", Label: "Status", isSortable: true, width: "w-40" },
       {
@@ -252,7 +256,7 @@ export function AdminTasksPageClient() {
       column: string,
       row: import("@/components/dashboard/table/Table").Data,
     ) => {
-      const task = row as unknown as TInternTask;
+      const task = row as unknown as TManageTask;
       switch (column) {
         case "title":
           return (
@@ -300,29 +304,13 @@ export function AdminTasksPageClient() {
             </div>
           );
         case "karma_awarded":
-          return (
-            <span className="text-xs font-bold text-foreground">
-              {task.karma_awarded ?? 0}
-            </span>
+          return task.is_verified ? (
+            <TaskKarmaChip task={task} />
+          ) : (
+            <span className="text-xs text-muted-foreground">—</span>
           );
         case "status":
-          return (
-            <div className="flex items-center gap-1.5">
-              <div
-                className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold transition-colors focus:outline-none focus:ring-2 focus:ring-ring focus:ring-offset-2 gap-1.5 ${
-                  task.status === "COMPLETED" && task.is_verified
-                    ? "bg-success/10 border-success/30 text-success"
-                    : task.status === "WAITING_FOR_REVIEW"
-                      ? "bg-warning/10 border-warning/30 text-warning"
-                      : task.status === "IN_PROGRESS"
-                        ? "bg-brand-blue/10 border-brand-blue/30 text-brand-blue"
-                        : "text-foreground border-border"
-                }`}
-              >
-                {formatTaskStatus(task.status)}
-              </div>
-            </div>
-          );
+          return <TaskStateBadge task={task} />;
         case "deadline":
           return (
             <span className="text-xs font-bold text-foreground">
@@ -343,13 +331,23 @@ export function AdminTasksPageClient() {
   );
 
   // ── Open edit dialog with pre-filled values ───────────────
-  const openEdit = useCallback((task: TInternTask) => {
+  const openEdit = useCallback((task: TManageTask) => {
     setEditTask(task);
     setForm({
       title: task.title,
       description: task.description,
       category: task.category,
-      complexity: task.complexity as (typeof COMPLEXITY_OPTIONS)[number],
+      acceptance_criteria: task.acceptance_criteria ?? "",
+      complexity: {
+        answers: task.complexity_answers ?? {},
+        // Older tasks have no suggestion to differ from.
+        override:
+          task.suggested_complexity &&
+          task.complexity !== task.suggested_complexity
+            ? task.complexity
+            : null,
+        overrideReason: task.complexity_override_reason ?? "",
+      },
       assigned_to: task.assigned_to,
       assigneeName: task.assigned_to_name ?? "",
       assigneeMuid: "",
@@ -362,18 +360,13 @@ export function AdminTasksPageClient() {
 
   const customActionRender = useCallback(
     (row: import("@/components/dashboard/table/Table").Data) => {
-      const task = row as unknown as TInternTask;
+      const task = row as unknown as TManageTask;
       return (
         <div className="flex items-center justify-center gap-1">
           <Button
             size="icon"
             variant="ghost"
-            onClick={async () => {
-              setReviewForm({
-                status: task.status,
-                karma: task.karma_awarded ? String(task.karma_awarded) : "",
-                remark: "",
-              });
+            onClick={() => {
               setReviewTarget(task);
               setReviewTaskId(task.id);
             }}
@@ -391,15 +384,17 @@ export function AdminTasksPageClient() {
           >
             <Edit className="w-3.5 h-3.5" />
           </Button>
-          <Button
-            size="icon-sm"
-            variant="ghost"
-            onClick={() => setDeleteTarget(task.id)}
-            className="rounded-md text-muted-foreground hover:bg-muted hover:text-destructive"
-            title="Delete Task"
-          >
-            <Trash2 className="w-3.5 h-3.5" />
-          </Button>
+          {!task.is_verified && (
+            <Button
+              size="icon-sm"
+              variant="ghost"
+              onClick={() => setDeleteTarget(task.id)}
+              className="rounded-md text-muted-foreground hover:bg-muted hover:text-destructive"
+              title="Delete Task"
+            >
+              <Trash2 className="w-3.5 h-3.5" />
+            </Button>
+          )}
         </div>
       );
     },
@@ -412,6 +407,7 @@ export function AdminTasksPageClient() {
     if (
       !form.title ||
       !form.description ||
+      !form.acceptance_criteria.trim() ||
       !form.category ||
       !form.assigned_to ||
       !form.deadline
@@ -428,13 +424,24 @@ export function AdminTasksPageClient() {
       toast.error(hashtagError);
       return;
     }
+    const complexityError = getComplexityError(questionnaire, form.complexity);
+    if (complexityError) {
+      toast.error(complexityError);
+      return;
+    }
+    const { answers, override, overrideReason } = form.complexity;
     createMutation.mutate(
       {
         title: form.title,
         description: form.description,
         category: form.category,
         hashtag,
-        complexity: form.complexity,
+        acceptance_criteria: form.acceptance_criteria.trim(),
+        complexity_answers: answers,
+        complexity: override ?? undefined,
+        complexity_override_reason: override
+          ? overrideReason.trim()
+          : undefined,
         assigned_to: form.assigned_to,
         deadline: form.deadline,
       },
@@ -461,14 +468,32 @@ export function AdminTasksPageClient() {
         return;
       }
     }
+    // Only what changed is sent: resending an untouched complexity or deadline
+    // makes the server check it again, which fails on older or submitted tasks.
+    const complexityPayload = getComplexityChanges(editTask, form.complexity);
+    if (complexityPayload) {
+      const error = getComplexityError(questionnaire, form.complexity);
+      if (error) {
+        toast.error(error);
+        return;
+      }
+    }
+    const criteria = form.acceptance_criteria.trim();
     updateMutation.mutate(
       {
         hashtag: hashtag && hashtag !== editTask.hashtag ? hashtag : undefined,
         title: form.title || undefined,
         description: form.description || undefined,
         category: form.category || undefined,
-        complexity: form.complexity || undefined,
-        deadline: form.deadline || undefined,
+        acceptance_criteria:
+          criteria && criteria !== editTask.acceptance_criteria
+            ? criteria
+            : undefined,
+        ...complexityPayload,
+        deadline:
+          form.deadline && form.deadline !== editTask.deadline?.slice(0, 10)
+            ? form.deadline
+            : undefined,
       },
       {
         onSuccess: () => {
@@ -490,66 +515,6 @@ export function AdminTasksPageClient() {
   const closeReview = () => {
     setReviewTarget(null);
     setReviewTaskId(null);
-    setInitializedTaskId(null);
-  };
-
-  // Fresh server copy when loaded; the row data otherwise.
-  const reviewCurrent = taskDetail ?? reviewTarget;
-
-  const submitReview = () => {
-    if (!reviewTarget) return;
-    const payload: TUpdateTaskPayload = {
-      // karma_awarded is set only by the verify endpoint.
-      status: reviewForm.status || undefined,
-      // Send "" so clearing the remark actually removes it.
-      remark: reviewForm.remark,
-    };
-    reviewMutation.mutate(payload, {
-      onSuccess: () => {
-        setRevokeConfirmOpen(false);
-        closeReview();
-      },
-    });
-  };
-
-  const handleVerifySubmit = () => {
-    // Backend revokes the awarded karma when a verified task's status changes.
-    if (
-      reviewCurrent?.is_verified &&
-      reviewForm.status !== reviewCurrent.status
-    ) {
-      setRevokeConfirmOpen(true);
-      return;
-    }
-    submitReview();
-  };
-
-  const handleVerifyAndAward = async () => {
-    if (!reviewCurrent) return;
-    const karma = Number(reviewForm.karma || 0);
-    if (!Number.isInteger(karma) || karma < 0) {
-      toast.error("Karma must be a whole number of 0 or more.");
-      return;
-    }
-    // Verify doesn't save status or remark, so save them first. Must run
-    // before verify: a status change on a verified task revokes its karma.
-    const patch: TUpdateTaskPayload = {};
-    if (reviewForm.status && reviewForm.status !== reviewCurrent.status) {
-      patch.status = reviewForm.status;
-    }
-    if (reviewForm.remark !== (reviewCurrent.remark ?? "")) {
-      patch.remark = reviewForm.remark;
-    }
-    try {
-      if (Object.keys(patch).length) await reviewMutation.mutateAsync(patch);
-      await verifyMutation.mutateAsync({
-        id: reviewCurrent.id,
-        karma_awarded: karma,
-      });
-      closeReview();
-    } catch {
-      // The hooks toast the error; keep the dialog open to retry.
-    }
   };
 
   return (
@@ -747,36 +712,19 @@ export function AdminTasksPageClient() {
       />
 
       <ReviewTaskDialog
-        reviewTarget={taskDetail || reviewTarget}
-        reviewForm={reviewForm}
-        isFetchingDetail={
-          isFetchingDetail && (!taskDetail || taskDetail.id !== reviewTaskId)
-        }
-        isReviewPending={reviewMutation.isPending}
-        isVerifyPending={verifyMutation.isPending}
-        deleteTarget={deleteTarget}
-        isDeletePending={deleteMutation.isPending}
+        task={reviewTarget && (taskDetail ?? reviewTarget)}
+        isLoading={isFetchingDetail && taskDetail?.id !== reviewTaskId}
         onClose={closeReview}
-        onReviewFormChange={setReviewForm}
-        onVerifySubmit={handleVerifySubmit}
-        onVerifyAndAward={handleVerifyAndAward}
-        onDeleteClose={() => setDeleteTarget(null)}
-        onDelete={handleDelete}
       />
 
       <ConfirmDialog
-        open={revokeConfirmOpen}
-        onOpenChange={setRevokeConfirmOpen}
-        variant="warning"
-        title="Revoke karma?"
-        description={`This task is verified. Changing its status removes the ${
-          reviewCurrent?.karma_awarded ?? 0
-        } karma awarded to ${
-          reviewCurrent?.assigned_to_name || "the intern"
-        } and un-verifies the task.`}
-        confirmLabel="Change status"
-        isPending={reviewMutation.isPending}
-        onConfirm={submitReview}
+        open={!!deleteTarget}
+        onOpenChange={(open) => !open && setDeleteTarget(null)}
+        title="Delete task?"
+        description="This is permanent and can't be undone."
+        confirmLabel="Delete task"
+        isPending={deleteMutation.isPending}
+        onConfirm={handleDelete}
       />
     </div>
   );

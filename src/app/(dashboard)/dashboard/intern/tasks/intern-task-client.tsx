@@ -2,7 +2,6 @@
 
 import { CheckCircle2, Clock, Search } from "lucide-react";
 import { useState } from "react";
-import { toast } from "sonner";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import {
@@ -15,21 +14,33 @@ import {
 import { Spinner } from "@/components/ui/spinner";
 import { StateDisplay } from "@/components/ui/state-display";
 import {
+  formatTaskStatus,
   InternPageHeader,
+  isSubmittedStatus,
+  TaskKarmaChip,
+  TaskStateBadge,
   type TInternTask,
   useInternTasks,
   useUpdateTaskStatus,
 } from "@/features/intern";
 import { useDebounce } from "@/hooks/use-debounce";
-import { SubmitDeliverableDialog } from "./components/submit-deliverable-dialog";
+import {
+  SubmitDeliverableDialog,
+  type TSubmission,
+} from "./components/submit-deliverable-dialog";
 import { TaskDetailDialog } from "./components/task-detail-dialog";
+import {
+  EDITABLE_STATUSES,
+  TaskStatusControl,
+} from "./components/task-status-control";
 
 export function InternTasksPageClient() {
   const [searchText, setSearchText] = useState("");
   const debouncedSearch = useDebounce(searchText, 300);
   const [statusFilter, setStatusFilter] = useState("ALL");
   const [page, setPage] = useState(1);
-  const [selectedTask, setSelectedTask] = useState<TInternTask | null>(null);
+  const [selectedTaskId, setSelectedTaskId] = useState<string | null>(null);
+  const [submission, setSubmission] = useState<TSubmission | null>(null);
 
   const { data: tasksResponse, isLoading } = useInternTasks({
     page,
@@ -39,62 +50,23 @@ export function InternTasksPageClient() {
 
   const updateStatusMutation = useUpdateTaskStatus();
 
-  const [completingTaskId, setCompletingTaskId] = useState<string | null>(null);
-  const [outputLink, setOutputLink] = useState("");
-  const [isSubmitLinkOpen, setIsSubmitLinkOpen] = useState(false);
-
   const tasks = tasksResponse?.data || [];
   const filteredTasks = tasks.filter((t) => {
     return statusFilter === "ALL" || t.status === statusFilter;
   });
 
-  const handleStatusChange = (
-    taskId: string,
-    newStatus: TInternTask["status"],
-  ) => {
-    if (newStatus === "COMPLETED") {
-      setCompletingTaskId(taskId);
-      setOutputLink("");
-      setIsSubmitLinkOpen(true);
-    } else {
-      updateStatusMutation.mutate({ id: taskId, status: newStatus });
-    }
-  };
+  // Read from the list, so the open dialog follows every change.
+  const selectedTask = tasks.find((t) => t.id === selectedTaskId) ?? null;
 
-  const handleConfirmComplete = () => {
-    if (!completingTaskId) return;
-    if (!outputLink.trim()) {
-      toast.error("Please enter a submission URL");
-      return;
-    }
-    try {
-      const url = new URL(outputLink.trim());
-      if (url.protocol !== "http:" && url.protocol !== "https:") {
-        toast.error("Submission link must start with http:// or https://");
-        return;
-      }
-    } catch {
-      toast.error("Please enter a valid URL (e.g. https://github.com/...)");
-      return;
-    }
-    updateStatusMutation.mutate(
-      { id: completingTaskId, status: "COMPLETED", outputLink },
-      {
-        onSuccess: () => {
-          setIsSubmitLinkOpen(false);
-          setCompletingTaskId(null);
-          setOutputLink("");
-          if (selectedTask && selectedTask.id === completingTaskId) {
-            setSelectedTask((prev) =>
-              prev
-                ? { ...prev, status: "COMPLETED", output_link: outputLink }
-                : null,
-            );
-          }
-        },
-      },
-    );
+  const handleStatusChange = (
+    task: TInternTask,
+    status: TInternTask["status"],
+  ) => {
+    if (isSubmittedStatus(status)) setSubmission({ task, status });
+    else updateStatusMutation.mutate({ id: task.id, status });
   };
+  const handleEditSubmission = (task: TInternTask) =>
+    setSubmission({ task, status: null });
 
   return (
     <div className="w-full space-y-6">
@@ -134,18 +106,11 @@ export function InternTasksPageClient() {
               <SelectItem value="ALL" className="text-xs">
                 All Statuses
               </SelectItem>
-              <SelectItem value="WAITING_FOR_REVIEW" className="text-xs">
-                In Review
-              </SelectItem>
-              <SelectItem value="IN_PROGRESS" className="text-xs">
-                In Progress
-              </SelectItem>
-              <SelectItem value="COMPLETED" className="text-xs">
-                Completed
-              </SelectItem>
-              <SelectItem value="ON_HOLD" className="text-xs">
-                On Hold
-              </SelectItem>
+              {EDITABLE_STATUSES.map((status) => (
+                <SelectItem key={status} value={status} className="text-xs">
+                  {formatTaskStatus(status)}
+                </SelectItem>
+              ))}
             </SelectContent>
           </Select>
         </div>
@@ -165,10 +130,11 @@ export function InternTasksPageClient() {
               key={task.id}
               data-slot="card"
               className="border-border/40 bg-card/30 backdrop-blur-md shadow-lg overflow-hidden flex flex-col justify-between transition-all hover:shadow-xl cursor-pointer hover:border-brand-blue/30"
-              onClick={() => setSelectedTask(task)}
+              onClick={() => setSelectedTaskId(task.id)}
             >
               <CardHeader className="pb-3">
                 <div className="flex items-center justify-between gap-2 mb-2">
+                  <TaskStateBadge task={task} />
                   {task.deadline && (
                     <div className="flex items-center gap-1 text-xs text-muted-foreground font-mono font-medium">
                       <Clock className="w-3 h-3" />
@@ -192,54 +158,16 @@ export function InternTasksPageClient() {
                 {/* biome-ignore lint/a11y/useKeyWithClickEvents: stopPropagation container */}
                 {/* biome-ignore lint/a11y/noStaticElementInteractions: stopPropagation container */}
                 <div
-                  className="flex items-center justify-end gap-2 mt-2"
+                  className="flex items-center justify-between gap-2 mt-2 min-h-8"
                   onClick={(e) => e.stopPropagation()}
                 >
-                  <div className="flex items-center gap-2">
-                    <Select
-                      value={
-                        [
-                          "WAITING_FOR_REVIEW",
-                          "IN_PROGRESS",
-                          "COMPLETED",
-                          "ON_HOLD",
-                        ].includes(task.status)
-                          ? task.status
-                          : undefined
-                      }
-                      onValueChange={(val) =>
-                        handleStatusChange(
-                          task.id,
-                          val as TInternTask["status"],
-                        )
-                      }
-                      disabled={updateStatusMutation.isPending}
-                    >
-                      <SelectTrigger className="h-8 font-medium text-xs w-fit min-w-[110px] px-3 border-border/50 bg-background/50 rounded-lg">
-                        <SelectValue placeholder="TODO" />
-                      </SelectTrigger>
-                      <SelectContent
-                        position="popper"
-                        className="bg-card font-medium border-border/60"
-                      >
-                        <SelectItem
-                          value="WAITING_FOR_REVIEW"
-                          className="text-xs"
-                        >
-                          In Review
-                        </SelectItem>
-                        <SelectItem value="IN_PROGRESS" className="text-xs">
-                          In Progress
-                        </SelectItem>
-                        <SelectItem value="COMPLETED" className="text-xs">
-                          Completed
-                        </SelectItem>
-                        <SelectItem value="ON_HOLD" className="text-xs">
-                          On Hold
-                        </SelectItem>
-                      </SelectContent>
-                    </Select>
-                  </div>
+                  {task.is_verified ? <TaskKarmaChip task={task} /> : <span />}
+                  <TaskStatusControl
+                    task={task}
+                    onStatusChange={handleStatusChange}
+                    onEditSubmission={handleEditSubmission}
+                    disabled={updateStatusMutation.isPending}
+                  />
                 </div>
               </CardContent>
             </Card>
@@ -260,24 +188,15 @@ export function InternTasksPageClient() {
 
       <TaskDetailDialog
         task={selectedTask}
-        onClose={() => setSelectedTask(null)}
+        onClose={() => setSelectedTaskId(null)}
         onStatusChange={handleStatusChange}
-        onTaskUpdate={(updated) => setSelectedTask(updated)}
+        onEditSubmission={handleEditSubmission}
         isStatusUpdating={updateStatusMutation.isPending}
       />
 
       <SubmitDeliverableDialog
-        open={isSubmitLinkOpen}
-        outputLink={outputLink}
-        isPending={updateStatusMutation.isPending}
-        onOpenChange={setIsSubmitLinkOpen}
-        onOutputLinkChange={setOutputLink}
-        onCancel={() => {
-          setIsSubmitLinkOpen(false);
-          setCompletingTaskId(null);
-          setOutputLink("");
-        }}
-        onConfirm={handleConfirmComplete}
+        submission={submission}
+        onClose={() => setSubmission(null)}
       />
     </div>
   );

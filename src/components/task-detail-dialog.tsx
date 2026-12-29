@@ -150,16 +150,32 @@ export function TaskDetailDialog({
                 </div>
               )}
 
-              {task.approval_status === "rejected" && task.rejection_reason && (
-                <div className="space-y-2">
-                  <h3 className="text-sm font-medium text-destructive">
-                    Rejection Reason
-                  </h3>
-                  <div className="p-3 bg-destructive/10 text-destructive text-sm rounded-lg border border-destructive/20">
-                    {task.rejection_reason}
+              {(task.approval_status === "rejected" ||
+                task.approval_status === "changes_requested") &&
+                task.rejection_reason && (
+                  <div className="space-y-2">
+                    <h3
+                      className={
+                        task.approval_status === "rejected"
+                          ? "text-sm font-medium text-destructive"
+                          : "text-sm font-medium text-warning"
+                      }
+                    >
+                      {task.approval_status === "rejected"
+                        ? "Rejection Reason"
+                        : "Requested Changes"}
+                    </h3>
+                    <div
+                      className={
+                        task.approval_status === "rejected"
+                          ? "p-3 bg-destructive/10 text-destructive text-sm rounded-lg border border-destructive/20 whitespace-pre-wrap"
+                          : "p-3 bg-warning/10 text-foreground text-sm rounded-lg border border-warning/30 whitespace-pre-wrap"
+                      }
+                    >
+                      {task.rejection_reason}
+                    </div>
                   </div>
-                </div>
-              )}
+                )}
 
               <div className="grid grid-cols-2 gap-4 text-xs text-muted-foreground pt-4 border-t border-border">
                 <div>

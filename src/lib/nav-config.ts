@@ -57,6 +57,7 @@ import {
   ASSOCIATE_MANAGEMENT_ROLES,
   CAMPUS_MANAGEMENT_ROLES,
   DISTRICT_ROLES,
+  hasIgClusterLeadRole,
   hasIgLeadRole,
   IG_ROLES,
   MANAGEMENT_HUB_ROLES,
@@ -195,6 +196,8 @@ const GROUP_ROW_ORDER: Partial<Record<NavGroupId, readonly string[]>> = {
     "manage-events",
     "collaboration-invites",
     "interest-groups-manage",
+    "ig-tasks",
+    "cluster-task-verification",
   ],
 };
 
@@ -551,6 +554,29 @@ export const NAV_ITEMS: readonly NavItem[] = [
     dynamicCheck: (userRoles) =>
       IG_ROLES.some((role) => userRoles.includes(role)) ||
       hasIgLeadRole(userRoles),
+  },
+  {
+    id: "ig-tasks",
+    title: "IG Tasks",
+    href: "/dashboard/ig-tasks",
+    icon: ClipboardCheck,
+    section: "management",
+    group: "platform",
+    roles: [ROLES.IG_LEAD],
+    dynamicCheck: (userRoles) => hasIgLeadRole(userRoles),
+  },
+  {
+    // Shown to IG Cluster Leads who don't have the Management hub (Admins
+    // already reach Task Verification via Management → Verification / Task Hub).
+    id: "cluster-task-verification",
+    title: "Task Verification",
+    href: "/dashboard/management/tasks/task-verification",
+    icon: ShieldCheck,
+    section: "management",
+    group: "platform",
+    roles: [ROLES.IG_CLUSTER_LEAD],
+    dynamicCheck: (userRoles) =>
+      hasIgClusterLeadRole(userRoles) && !userRoles.includes(ROLES.ADMIN),
   },
 
   {

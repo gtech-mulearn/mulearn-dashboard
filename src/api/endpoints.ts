@@ -788,6 +788,28 @@ export const endpoints = {
   },
 
   // ============================================
+  // IG Lead Task Creation & Verification Endpoints
+  // Base: /api/v1/dashboard/ig/
+  // ============================================
+  igTasks: {
+    /** GET - List Interest Groups assigned to the caller as IG Lead */
+    leadIgs: "/api/v1/dashboard/ig/?scope=lead",
+    /** GET - List IG tasks scoped to caller's led Interest Group(s) */
+    list: "/api/v1/dashboard/ig/tasks/",
+    /** POST - Create a new IG task (starts inactive & pending verification) */
+    create: "/api/v1/dashboard/ig/tasks/",
+    /** GET - Get single IG task detail with review feedback */
+    detail: (taskId: string) => `/api/v1/dashboard/ig/tasks/${taskId}/`,
+    /** PATCH / PUT - Update and resubmit an IG task for verification */
+    update: (taskId: string) => `/api/v1/dashboard/ig/tasks/${taskId}/`,
+    /** DELETE - Soft-delete an unapproved IG task */
+    delete: (taskId: string) => `/api/v1/dashboard/ig/tasks/${taskId}/`,
+    /** GET - Paginated chronological SystemActionLog audit trail for a task */
+    history: (taskId: string) =>
+      `/api/v1/dashboard/ig/tasks/${taskId}/history/`,
+  },
+
+  // ============================================
   // Impact Projects Endpoints
   // Base: /api/v1/dashboard/ig/<ig_id>/impact-projects/
   // ============================================
@@ -1558,6 +1580,26 @@ export const endpoints = {
       `/api/v1/dashboard/manage-interns/tasks/by-intern/${muid}/`,
     taskVerify: (id: string) =>
       `/api/v1/dashboard/manage-interns/tasks/${id}/verify/`,
+    /** POST `{ note }` - Return a submitted task to the intern */
+    taskSendBack: (id: string) =>
+      `/api/v1/dashboard/manage-interns/tasks/${id}/send-back/`,
+    /** GET - Complexity questionnaire (Admin, Intern Lead, Appraiser) */
+    taskQuestionnaire: "/api/v1/dashboard/manage-interns/tasks/questionnaire/",
+    /** GET - Appraisal queue (Appraiser, Admin) */
+    appraisal: "/api/v1/dashboard/manage-interns/appraisal/",
+    appraisalApprove: (taskId: string) =>
+      `/api/v1/dashboard/manage-interns/appraisal/${taskId}/approve/`,
+    appraisalReturn: (taskId: string) =>
+      `/api/v1/dashboard/manage-interns/appraisal/${taskId}/return/`,
+    /** POST - Admin only */
+    appraisalRevert: (taskId: string) =>
+      `/api/v1/dashboard/manage-interns/appraisal/${taskId}/revert/`,
+    appraisalBulkApprove:
+      "/api/v1/dashboard/manage-interns/appraisal/bulk-approve/",
+    appraisalLeadReport:
+      "/api/v1/dashboard/manage-interns/appraisal/lead-report/",
+    appraisalOverdueCount:
+      "/api/v1/dashboard/manage-interns/appraisal/overdue-count/",
     leave: "/api/v1/dashboard/manage-interns/leave/",
     leaveDetail: (id: string) =>
       `/api/v1/dashboard/manage-interns/leave/${id}/`,

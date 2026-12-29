@@ -13,15 +13,15 @@ import {
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 
-const REASON_MAX = 300;
-
-/** Confirm dialog that needs a reason (deactivate, status change). */
+/** Confirm dialog that needs a reason or note (deactivate, send back, revert). */
 export function ReasonDialog({
   open,
   onOpenChange,
   title,
   description,
   confirmLabel,
+  label = "Reason",
+  maxLength = 300,
   destructive,
   isPending,
   onConfirm,
@@ -31,6 +31,8 @@ export function ReasonDialog({
   title: string;
   description: string;
   confirmLabel: string;
+  label?: string;
+  maxLength?: number;
   destructive?: boolean;
   isPending?: boolean;
   onConfirm: (reason: string) => void;
@@ -55,16 +57,16 @@ export function ReasonDialog({
             className="text-xs font-medium flex justify-between"
           >
             <span>
-              Reason <span className="text-destructive">*</span>
+              {label} <span className="text-destructive">*</span>
             </span>
             <span className="tabular-nums text-muted-foreground">
-              {reason.length}/{REASON_MAX}
+              {reason.length}/{maxLength}
             </span>
           </Label>
           <Textarea
             id="reason-dialog-input"
             value={reason}
-            maxLength={REASON_MAX}
+            maxLength={maxLength}
             onChange={(e) => setReason(e.target.value)}
             className="min-h-[80px] text-sm resize-none"
           />

@@ -17,6 +17,16 @@ describe("extractDjangoMessage", () => {
       }),
     ).toBe("code: Team code already exists.");
   });
+
+  it("falls back to response field errors when general is empty", () => {
+    expect(
+      extractDjangoMessage({
+        hasError: true,
+        message: { general: [] },
+        response: { deadline: ["Deadline cannot be changed."] },
+      }),
+    ).toBe("deadline: Deadline cannot be changed.");
+  });
 });
 
 const apiError = (data: unknown) => new ApiError(400, "x", data);
