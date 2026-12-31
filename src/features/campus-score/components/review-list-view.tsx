@@ -60,7 +60,12 @@ const COLUMNS = [
     ),
   },
   { column: "lead", Label: "Submitted by", isSortable: false },
-  { column: "submitted_at", Label: "Submitted", isSortable: true },
+  {
+    column: "submitted_at",
+    Label: "Submitted",
+    isSortable: true,
+    wrap: (date: string) => <span className="whitespace-nowrap">{date}</span>,
+  },
 ];
 
 export function ReviewListView({ isAdmin }: { isAdmin: boolean }) {

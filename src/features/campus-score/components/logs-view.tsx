@@ -36,7 +36,11 @@ function LogCell({ column, log }: { column: string; log: CampusScoreLog }) {
   const isTask = log.entity_name === "campus_cvp_task";
   switch (column) {
     case "created_at":
-      return <>{formatDateTime(log.created_at)}</>;
+      return (
+        <span className="whitespace-nowrap">
+          {formatDateTime(log.created_at)}
+        </span>
+      );
     case "actor":
       return (
         <>{log.actor ? `${log.actor.full_name} (${log.actor.muid})` : "—"}</>
