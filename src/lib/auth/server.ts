@@ -18,15 +18,21 @@ import { hasAnyRole, hasPermission } from "./permissions";
 import { ADMIN_ROLES } from "./roles";
 
 /**
- * Check if the user is authenticated (has an access token).
- * Useful for lightweight checks in Server Components/Layouts.
+ * Check if the user has a session: an access token, or a refresh token the
+ * browser can exchange for one (the access token lasts only 15 minutes).
+ * Useful for lightweight checks in Server Components/Layouts; the tokens are
+ * not verified.
  *
- * @returns true if authenticated, false otherwise.
+ * @returns true if there is a session, false otherwise.
  */
 export async function isAuthenticated(): Promise<boolean> {
   const cookieStore = await cookies();
-  return !!cookieStore.get("accessToken")?.value;
+  return !!(
+    cookieStore.get("accessToken")?.value ||
+    cookieStore.get("refreshToken")?.value
+  );
 }
+
 // ─── Types ──────────────────────────────────────────────────
 
 export interface ServerUser {
@@ -129,6 +135,28 @@ export async function requireRole(
   const user = await requireAuth();
 
   if (allowedRoles.length > 0 && !hasAnyRole(user.roles, allowedRoles)) {
+    redirect("/dashboard?unauthorized=true");
+  }
+
+  return user;
+}
+
+/**
+ * Require either a static role from `allowedRoles` OR a dynamic predicate
+ * match (e.g. per-IG `"{code} IGLead"` or cluster-lead roles).
+ * Mirrors `proxy.ts` route-access evaluation on the server.
+ */
+export async function requireRoleOrDynamic(
+  allowedRoles: readonly string[],
+  dynamicCheck: (userRoles: readonly string[]) => boolean,
+): Promise<ServerUser> {
+  const user = await requireAuth();
+
+  const hasStatic =
+    allowedRoles.length > 0 && hasAnyRole(user.roles, allowedRoles);
+  const hasDynamic = dynamicCheck(user.roles);
+
+  if (!hasStatic && !hasDynamic) {
     redirect("/dashboard?unauthorized=true");
   }
 

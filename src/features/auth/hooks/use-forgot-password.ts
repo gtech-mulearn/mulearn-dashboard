@@ -25,8 +25,7 @@ export function useForgotPassword() {
     onError: (error) => {
       toast.error(
         getApiResponseError(error, {
-          fallback:
-            "Failed to send password reset email. Please check your email or MuID",
+          fallback: "Something went wrong. Please try again.",
         }),
       );
     },

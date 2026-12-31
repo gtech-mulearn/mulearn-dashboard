@@ -14,6 +14,8 @@ export { DeleteCircleButton } from "./delete-circle-button";
 export { DeleteMeetingButton } from "./delete-meeting-button";
 export { EditCircleModal } from "./edit-circle-modal";
 export { EditMeetingModal } from "./edit-meeting-modal";
+export { IgCircleList } from "./ig-circle-list";
+export { IgLearningCircles } from "./ig-learning-circles";
 export { InviteLinkView } from "./invite-link-view";
 export {
   InviteManagerCard,

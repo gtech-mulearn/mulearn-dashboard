@@ -113,6 +113,31 @@ describe("proxy preserves the query string across auth detours", () => {
   });
 });
 
+describe("proxy interest group routes", () => {
+  const DETAIL = "/dashboard/interest-groups/ig-1";
+  const CIRCLES = `${DETAIL}/learning-circles`;
+  const RURI = "dashboard/interest-groups/ig-1/learning-circles";
+
+  it("keeps the detail page public", () => {
+    const res = proxy(requestFor(DETAIL, {}));
+    expect(res.headers.get("location")).toBeNull();
+  });
+
+  it("sends a visitor on the circle list to login, and back afterwards", () => {
+    const res = proxy(requestFor(CIRCLES, {}));
+    const location = new URL(res.headers.get("location") as string);
+    expect(location.pathname).toBe("/login");
+    expect(location.searchParams.get("ruri")).toBe(RURI);
+  });
+
+  it("refreshes an expired access token before the circle list renders", () => {
+    const res = proxy(requestFor(CIRCLES, { refreshToken: "r" }));
+    const location = new URL(res.headers.get("location") as string);
+    expect(location.pathname).toBe("/api/auth/refresh");
+    expect(location.searchParams.get("ruri")).toBe(RURI);
+  });
+});
+
 describe("proxy public routes", () => {
   it("allows unauthenticated requests to public profiles (/profile/<slug>)", () => {
     const res = proxy(requestFor("/profile/some-company", {}));

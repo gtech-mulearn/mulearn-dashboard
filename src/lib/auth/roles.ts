@@ -35,6 +35,7 @@ export const ROLES = {
   ENABLER: "Enabler",
   TECH_TEAM: "Tech Team",
   IG_LEAD: "IG Lead",
+  IG_CLUSTER_LEAD: "IG Cluster Lead",
   CAMPUS_ACTIVATION_TEAM: "Campus Activation Team",
   LEAD_ENABLER: "Lead Enabler",
 } as const;
@@ -97,6 +98,38 @@ export function igLeadRole(igCode: string): string {
  */
 export function hasIgLeadRole(roles: readonly string[]): boolean {
   return roles.some((r) => r.endsWith(" IGLead"));
+}
+
+/** Per-cluster IG lead role suffix (`{cluster} ClusterIGLead`). */
+export const IG_CLUSTER_LEAD_SUFFIX = " ClusterIGLead";
+
+/**
+ * Build a dynamic IG Cluster Lead role string.
+ * e.g. `igClusterLeadRole("coder")` → `"coder ClusterIGLead"`.
+ */
+export function igClusterLeadRole(cluster: string): string {
+  return `${cluster}${IG_CLUSTER_LEAD_SUFFIX}`;
+}
+
+/**
+ * Returns true if the user holds an IG Cluster Lead role.
+ * Matches dynamic per-cluster `"{cluster} ClusterIGLead"` (e.g.
+ * `"coder ClusterIGLead"`) as well as the static `"IG Cluster Lead"` role.
+ */
+export function isIgClusterLeadRole(role: string): boolean {
+  return (
+    role.endsWith(IG_CLUSTER_LEAD_SUFFIX) || role === ROLES.IG_CLUSTER_LEAD
+  );
+}
+
+/** True if any role in the array is an IG Cluster Lead role. */
+export function hasIgClusterLeadRole(roles: readonly string[]): boolean {
+  return roles.some(isIgClusterLeadRole);
+}
+
+/** True if the user can review pending tasks (Admin or IG Cluster Lead). */
+export function canVerifyTasks(roles: readonly string[]): boolean {
+  return roles.includes(ROLES.ADMIN) || hasIgClusterLeadRole(roles);
 }
 
 // ─── Role Group Presets ────────────────────────────────────

@@ -501,11 +501,19 @@ export function useJoinCircle() {
 
   return useMutation({
     mutationFn: (circleId: string) => joinCircle(circleId),
-    onSuccess: (_, circleId) => {
+    onSuccess: (message, circleId) => {
       updatePendingJoin(queryClient, circleId, true);
-      // Joining a circle the user was invited to accepts that invitation.
+      // The circle moves between the lists' status filters.
+      queryClient.invalidateQueries({
+        queryKey: [...learningCircleKeys.circles(), "list"],
+      });
+      // Joining a circle the user was invited to accepts that invitation and
+      // makes them a member.
       queryClient.invalidateQueries({
         queryKey: learningCircleKeys.myPendingInvites(),
+      });
+      queryClient.invalidateQueries({
+        queryKey: learningCircleKeys.userCircles(),
       });
       queryClient.invalidateQueries({
         queryKey: learningCircleKeys.circleDetail(circleId),
@@ -513,7 +521,7 @@ export function useJoinCircle() {
       queryClient.invalidateQueries({
         queryKey: learningCircleKeys.circleMembers(circleId),
       });
-      toast.success("Join request sent!");
+      toast.success(message ?? "Join request sent!");
     },
     onError: (error, circleId) => {
       const errMsg = getApiResponseError(error, {
@@ -526,6 +534,9 @@ export function useJoinCircle() {
         lowerMsg.includes("waiting for lead approval")
       ) {
         updatePendingJoin(queryClient, circleId, true);
+        queryClient.invalidateQueries({
+          queryKey: [...learningCircleKeys.circles(), "list"],
+        });
         toast.warning(errMsg);
       } else {
         toast.error(errMsg);

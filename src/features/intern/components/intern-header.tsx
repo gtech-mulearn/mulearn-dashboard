@@ -191,7 +191,7 @@ export function InternHeader() {
             </h1>
             <div className="mt-1.5 flex flex-wrap items-center gap-x-4 gap-y-1">
               <MetaItem icon={Award}>Level {userLevel}</MetaItem>
-              {teamName && <MetaItem icon={Users}>{teamName} team</MetaItem>}
+              {teamName && <MetaItem icon={Users}>{teamName}</MetaItem>}
               {joined && (
                 <MetaItem icon={CalendarDays}>Intern since {joined}</MetaItem>
               )}
