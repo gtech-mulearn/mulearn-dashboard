@@ -181,7 +181,7 @@ export function RecordField({
   description,
   className,
   options,
-  selectedLabel,
+  linked,
   loading,
   placeholder,
   emptyText,
@@ -189,7 +189,8 @@ export function RecordField({
   onPick,
 }: FieldProps & {
   options: Option[];
-  selectedLabel?: string;
+  /** The saved record, named even when a search leaves it out of `options`. */
+  linked?: { id: string; title: string } | null;
   loading?: boolean;
   placeholder?: string;
   emptyText?: string;
@@ -213,7 +214,9 @@ export function RecordField({
                 if (id) onPick?.(id);
               }}
               onSearchChange={onSearch}
-              selectedLabel={selectedLabel}
+              selectedLabel={
+                linked?.id === field.value ? linked?.title : undefined
+              }
               loading={loading}
               placeholder={placeholder}
               emptyText={emptyText}

@@ -85,6 +85,41 @@ export function detailsToForm(
   return Object.fromEntries(entries);
 }
 
+/** What picking a meeting or event fills in. */
+export interface Prefill {
+  title: string;
+  description: string | null;
+  details: SubmissionDetails;
+}
+
+/**
+ * Fills the form from a picked record. Whatever the `last` pick filled in and
+ * the Lead left alone is replaced; words the Lead wrote are kept.
+ */
+export function applyPrefill(
+  current: SubmissionFormValues,
+  next: Prefill,
+  last: Prefill | null,
+): SubmissionFormValues {
+  const text = (value: string, old?: string | null, fresh?: string | null) =>
+    !value || value === old ? (fresh ?? "") : value;
+  const old = detailsToForm(last?.details ?? {});
+  const fresh = detailsToForm(next.details);
+  const details = Object.entries(current.details).map(([k, value]) => {
+    const key = k as DetailKey;
+    const replace =
+      (next.details[key] ?? null) !== null ||
+      String(value) === String(old[key]);
+    return [key, replace ? fresh[key] : value];
+  });
+  return {
+    ...current,
+    title: text(current.title, last?.title, next.title),
+    description: text(current.description, last?.description, next.description),
+    details: Object.fromEntries(details),
+  };
+}
+
 export function toFormValues(submission?: Submission): SubmissionFormValues {
   return {
     title: submission?.title ?? "",

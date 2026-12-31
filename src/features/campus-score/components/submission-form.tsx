@@ -87,50 +87,53 @@ export function SubmissionForm({ type, submission }: SubmissionFormProps) {
   return (
     <Form {...form}>
       <form onSubmit={saveDraft} className="space-y-4" noValidate>
-        <Card>
-          <CardHeader>
-            <CardTitle>Details</CardTitle>
-          </CardHeader>
-          <CardContent className="grid items-start gap-4 sm:grid-cols-2">
-            {type === "LC" && <LcFields linked={linked} />}
-            {type === "CVP" && <CvpFields linked={linked} />}
-            <TextField name="title" className="sm:col-span-2" />
-            <TextField
-              name="description"
-              rows={3}
-              className="sm:col-span-2"
-              description={
-                type === "IP"
-                  ? "Optional, up to 500 characters."
-                  : "Up to 500 characters."
-              }
-            />
-            {type === "MUMENT" && <MumentFields />}
-            {type === "IP" && <IpFields />}
-            <TextField
-              name="drive_url"
-              type="url"
-              className="sm:col-span-2"
-              placeholder="https://drive.google.com/…"
-              description={
-                type === "LC"
-                  ? "A folder with your proof and the participant list. Make sure reviewers can open it."
-                  : "A folder with your proof. Make sure reviewers can open it."
-              }
-            />
-          </CardContent>
-        </Card>
-
-        {type !== "LC" && (
+        {/* Locked while saving: the reset afterwards would drop newer text. */}
+        <fieldset disabled={isPending} className="min-w-0 space-y-4">
           <Card>
             <CardHeader>
-              <CardTitle>{FIELD_LABELS.members}</CardTitle>
+              <CardTitle>Details</CardTitle>
             </CardHeader>
-            <CardContent>
-              <MembersField type={type} />
+            <CardContent className="grid items-start gap-4 sm:grid-cols-2">
+              {type === "LC" && <LcFields linked={linked} />}
+              {type === "CVP" && <CvpFields linked={linked} />}
+              <TextField name="title" className="sm:col-span-2" />
+              <TextField
+                name="description"
+                rows={3}
+                className="sm:col-span-2"
+                description={
+                  type === "IP"
+                    ? "Optional, up to 500 characters."
+                    : "Up to 500 characters."
+                }
+              />
+              {type === "MUMENT" && <MumentFields />}
+              {type === "IP" && <IpFields />}
+              <TextField
+                name="drive_url"
+                type="url"
+                className="sm:col-span-2"
+                placeholder="https://drive.google.com/…"
+                description={
+                  type === "LC"
+                    ? "A folder with your proof and the participant list. Make sure reviewers can open it."
+                    : "A folder with your proof. Make sure reviewers can open it."
+                }
+              />
             </CardContent>
           </Card>
-        )}
+
+          {type !== "LC" && (
+            <Card>
+              <CardHeader>
+                <CardTitle>{FIELD_LABELS.members}</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <MembersField type={type} />
+              </CardContent>
+            </Card>
+          )}
+        </fieldset>
 
         <div className="flex flex-wrap items-center justify-end gap-3">
           {!submission && (
@@ -141,7 +144,8 @@ export function SubmissionForm({ type, submission }: SubmissionFormProps) {
           <Button
             type="submit"
             variant={submission ? "outline" : "default"}
-            disabled={isPending}
+            // After a create, stays off until the edit page has loaded.
+            disabled={isPending || create.isSuccess}
           >
             {submission ? "Save" : "Save draft"}
           </Button>

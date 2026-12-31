@@ -11,7 +11,9 @@ export function RankCard() {
   const campus = overview.data;
   const row = useCampusScoreRow({
     id: campus?.orgId,
-    search: campus?.campusCode || campus?.collegeName,
+    // The overview gives "-" for a campus without a code.
+    search:
+      (campus?.campusCode !== "-" && campus?.campusCode) || campus?.collegeName,
   });
 
   if (overview.isLoading || row.isLoading) {

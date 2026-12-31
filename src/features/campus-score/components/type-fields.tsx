@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { useFormContext } from "react-hook-form";
 import { useDebounce } from "@/hooks/use-debounce";
 import {
@@ -16,7 +16,7 @@ import {
   PROJECT_TYPES,
   PROOF_TYPES,
 } from "../lib/labels";
-import { detailsToForm } from "../lib/submission-form";
+import { applyPrefill, type Prefill } from "../lib/submission-form";
 import type {
   LinkableEvent,
   LinkableMeeting,
@@ -50,40 +50,34 @@ function withLinked(
   ];
 }
 
-function usePrefill() {
+type LinkableRecord = LinkableMeeting | LinkableEvent;
+
+function usePrefill(linked: LinkedRecord | null) {
   const { getValues, setValue } = useFormContext<SubmissionFormValues>();
-  return (record: LinkableMeeting | LinkableEvent) => {
-    const { details, description } = record.prefill;
-    const filled = Object.entries(details).filter(
-      ([, value]) => value !== null && value !== undefined,
-    );
-    const next = detailsToForm(Object.fromEntries(filled));
-    setValue(
-      "details",
-      {
-        ...getValues("details"),
-        ...Object.fromEntries(
-          filled.map(([key]) => [key, next[key as keyof typeof next]]),
-        ),
-      },
-      { shouldDirty: true },
-    );
-    // Never replace words the Lead already wrote.
-    if (!getValues("title")) {
-      setValue("title", record.title, { shouldDirty: true });
-    }
-    if (!getValues("description") && description) {
-      setValue("description", description, { shouldDirty: true });
-    }
+  // shortcut: after a reload only the title of the saved pick is known, not its
+  // description or details; needs the API to return the record's prefill.
+  const last = useRef<Prefill | null>(
+    linked && { title: linked.title, description: null, details: {} },
+  );
+  return (record: LinkableRecord) => {
+    const next = { title: record.title, ...record.prefill };
+    const values = applyPrefill(getValues(), next, last.current);
+    last.current = next;
+    setValue("title", values.title, { shouldDirty: true });
+    setValue("description", values.description, { shouldDirty: true });
+    setValue("details", values.details, { shouldDirty: true });
   };
 }
 
-function MeetingField({ linked }: LinkedProps) {
+interface PickerProps extends LinkedProps {
+  prefill: (record: LinkableRecord) => void;
+}
+
+function MeetingField({ linked, prefill }: PickerProps) {
   const [search, setSearch] = useState("");
   const { data = [], isFetching } = useLinkableMeetings(
     useDebounce(search.trim(), 300),
   );
-  const prefill = usePrefill();
   const options = data.map((m) => ({
     value: m.id,
     label: `${m.title} (${m.circle.title}, ${formatDate(m.meet_time)})`,
@@ -96,9 +90,7 @@ function MeetingField({ linked }: LinkedProps) {
       placeholder="Search meetings"
       emptyText="No meetings to link"
       options={search ? options : withLinked(options, linked, "CIRCLE_MEETING")}
-      selectedLabel={
-        linked?.type === "CIRCLE_MEETING" ? linked.title : undefined
-      }
+      linked={linked?.type === "CIRCLE_MEETING" ? linked : null}
       loading={isFetching}
       onSearch={setSearch}
       onPick={(id) => {
@@ -109,12 +101,11 @@ function MeetingField({ linked }: LinkedProps) {
   );
 }
 
-function EventField({ linked }: LinkedProps) {
+function EventField({ linked, prefill }: PickerProps) {
   const [search, setSearch] = useState("");
   const { data = [], isFetching } = useLinkableEvents(
     useDebounce(search.trim(), 300),
   );
-  const prefill = usePrefill();
   const options = data.map((e) => ({
     value: e.id,
     label: `${e.title} (${formatDate(e.start_datetime)})`,
@@ -127,7 +118,7 @@ function EventField({ linked }: LinkedProps) {
       placeholder="Search events"
       emptyText="No events to link"
       options={search ? options : withLinked(options, linked, "EVENT")}
-      selectedLabel={linked?.type === "EVENT" ? linked.title : undefined}
+      linked={linked?.type === "EVENT" ? linked : null}
       loading={isFetching}
       onSearch={setSearch}
       onPick={(id) => {
@@ -141,6 +132,8 @@ function EventField({ linked }: LinkedProps) {
 export function LcFields({ linked }: LinkedProps) {
   const { watch } = useFormContext<SubmissionFormValues>();
   const programType = watch("details.program_type");
+  // Kept here so it survives a switch between a session and a workshop.
+  const prefill = usePrefill(linked);
   const igs = useIgOptions();
   return (
     <>
@@ -149,8 +142,12 @@ export function LcFields({ linked }: LinkedProps) {
         options={PROGRAM_TYPES}
         className="sm:col-span-2"
       />
-      {programType === "LC_SESSION" && <MeetingField linked={linked} />}
-      {programType === "WORKSHOP" && <EventField linked={linked} />}
+      {programType === "LC_SESSION" && (
+        <MeetingField linked={linked} prefill={prefill} />
+      )}
+      {programType === "WORKSHOP" && (
+        <EventField linked={linked} prefill={prefill} />
+      )}
       <TextField name="details.topic" />
       <RecordField
         name="details.ig_id"

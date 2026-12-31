@@ -1,6 +1,6 @@
 "use client";
 
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { fetchCampusScorePage } from "../api";
 import { type CampusScoreKeyParams, leaderboardKeys } from "./query-keys";
 
@@ -11,7 +11,14 @@ export function useCampusScoreBoard(
   return useQuery({
     queryKey: leaderboardKeys.campusScore(params),
     queryFn: () => fetchCampusScorePage(params),
-    placeholderData: keepPreviousData,
+    // Keep the old rows while paging or searching, but never show one period's
+    // ranks under another.
+    placeholderData: (previous, previousQuery) => {
+      const old = previousQuery?.queryKey[2];
+      return old?.year === params.year && old?.month === params.month
+        ? previous
+        : undefined;
+    },
     // A 400 means "no data for this period": retrying can't change it.
     retry: false,
     ...options,

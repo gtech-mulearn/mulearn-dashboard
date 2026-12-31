@@ -56,6 +56,25 @@ const submission = {
   updated_at: NOW,
   allowed_actions: { edit: true, delete: true, submit: true },
 };
+const lcSubmission = {
+  ...submission,
+  id: "lc1",
+  submission_type: "LC",
+  title: "Meeting A",
+  details: { program_type: "LC_SESSION", circle_meeting_id: "a" },
+  members: [],
+  linked_record: { type: "CIRCLE_MEETING", id: "a", title: "Meeting A" },
+};
+const meetingB = {
+  id: "b",
+  title: "Meeting B",
+  meet_time: NOW,
+  circle: { id: "w1", title: "Web circle" },
+  prefill: {
+    description: null,
+    details: { program_type: "LC_SESSION", circle_meeting_id: "b" },
+  },
+};
 const review = {
   ...submission,
   status: "SUBMITTED",
@@ -86,7 +105,12 @@ const task = {
   approved_campus_count: 0,
 };
 
-const calls: { method: string; path: string; body: unknown }[] = [];
+const calls: {
+  method: string;
+  path: string;
+  search: string;
+  body: unknown;
+}[] = [];
 const json = (status: number, response: unknown, message: unknown = {}) =>
   new Response(
     JSON.stringify({
@@ -98,7 +122,15 @@ const json = (status: number, response: unknown, message: unknown = {}) =>
     { status, headers: { "Content-Type": "application/json" } },
   );
 
-function answer(method: string, path: string): Response {
+function answer(method: string, path: string, search: string): Response {
+  if (path.endsWith("/submissions/lc1/")) return json(200, lcSubmission);
+  if (path.endsWith("/linkable/circle-meetings/")) {
+    return json(200, search.includes("Meeting") ? page(meetingB) : page());
+  }
+  if (path.endsWith("/weekly-karma/")) return json(200, {});
+  if (path.endsWith("/campus-details/")) {
+    return json(200, { org_id: "c1", college_name: "ABC College" });
+  }
   if (path.endsWith("/s1/submit/")) {
     return json(
       400,
@@ -188,13 +220,16 @@ beforeEach(() => {
     "fetch",
     vi.fn(async (url: string, init: RequestInit = {}) => {
       const method = init.method ?? "GET";
-      const path = new URL(url, "http://x").pathname;
+      const { pathname: path, search } = new URL(url, "http://x");
       calls.push({
         method,
         path,
+        search,
         body: init.body ? JSON.parse(String(init.body)) : undefined,
       });
-      return answer(method, path);
+      // Slow enough to see the form while a save is running.
+      if (method === "POST") await new Promise((done) => setTimeout(done, 100));
+      return answer(method, path, search);
     }),
   );
 });
@@ -226,6 +261,40 @@ describe("Campus Lead", () => {
       title: "Sprint",
       members: [],
     });
+  });
+
+  it("locks the form while saving and can't create the draft twice", async () => {
+    show(<NewSubmissionView type="MUMENT" />);
+    fireEvent.change(field("Title"), { target: { value: "Sprint" } });
+    const save = screen.getByRole("button", { name: "Save draft" });
+    fireEvent.click(save);
+    await waitFor(() => expect(field("Title").matches(":disabled")).toBe(true));
+    await waitFor(() => expect(replace).toHaveBeenCalled());
+    await waitFor(() =>
+      expect(field("Title").matches(":disabled")).toBe(false),
+    );
+    expect((save as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  it("names the newly picked meeting, not the saved one", async () => {
+    show(<EditSubmissionView id="lc1" />);
+    const [picker] = (await screen.findAllByDisplayValue(
+      "Meeting A",
+    )) as HTMLInputElement[];
+    fireEvent.change(picker, { target: { value: "Meeting B" } });
+    fireEvent.click(await screen.findByRole("button", { name: /^Meeting B/ }));
+    // The search is cleared, and the unfiltered list doesn't have Meeting B.
+    await waitFor(() => expect(picker.value).toMatch(/^Meeting B/));
+    await new Promise((r) => setTimeout(r, 400));
+    expect(picker.value).toMatch(/^Meeting B/);
+    expect(field("Title").value).toBe("Meeting B");
+  });
+
+  it("searches the board by name when the campus has no code", async () => {
+    show(<SubmissionsView />);
+    await waitFor(() =>
+      expect(calls.some((c) => c.search.includes("search=ABC"))).toBe(true),
+    );
   });
 
   it.each(["LC", "IP", "CVP"] as const)("shows the %s form", (type) => {

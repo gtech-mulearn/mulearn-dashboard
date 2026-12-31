@@ -3,7 +3,7 @@ import { ApiError } from "@/api/errors";
 import { submissionFormSchema } from "../schemas";
 import { describeLog } from "./describe-log";
 import { getFieldErrors } from "./field-errors";
-import { toFormValues, toPayload } from "./submission-form";
+import { applyPrefill, toFormValues, toPayload } from "./submission-form";
 
 const form = (details = {}, rest = {}) => {
   const empty = toFormValues();
@@ -66,6 +66,42 @@ describe("toPayload", () => {
     expect(toPayload("CVP", form({}, { members })).members).toEqual([
       { muid: "anu@mulearn", user_type: "LEAD" },
     ]);
+  });
+});
+
+describe("applyPrefill", () => {
+  const a = {
+    title: "A",
+    description: "About A",
+    details: { circle_meeting_id: "a", topic: "A", participant_count: 24 },
+  };
+  const b = {
+    title: "B",
+    description: null,
+    details: { circle_meeting_id: "b", topic: "B", participant_count: null },
+  };
+
+  it("leaves nothing of the first pick after a second one", () => {
+    const first = applyPrefill(toFormValues(), a, null);
+    expect(first.details.participant_count).toBe("24");
+    const second = applyPrefill(first, b, a);
+    expect(second).toMatchObject({ title: "B", description: "" });
+    expect(second.details).toMatchObject({
+      circle_meeting_id: "b",
+      topic: "B",
+      participant_count: "",
+    });
+  });
+
+  it("keeps what the Lead wrote", () => {
+    const first = applyPrefill(toFormValues(), a, null);
+    first.title = "My title";
+    first.details.participant_count = "30";
+    first.details.proof_types = ["PHOTOS"];
+    const second = applyPrefill(first, b, a);
+    expect(second.title).toBe("My title");
+    expect(second.details.participant_count).toBe("30");
+    expect(second.details.proof_types).toEqual(["PHOTOS"]);
   });
 });
 
