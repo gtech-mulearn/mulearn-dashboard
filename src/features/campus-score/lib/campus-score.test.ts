@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { ApiError } from "@/api/errors";
 import { submissionFormSchema } from "../schemas";
+import { describeLog } from "./describe-log";
 import { getFieldErrors } from "./field-errors";
 import { toFormValues, toPayload } from "./submission-form";
 
@@ -136,5 +137,54 @@ describe("submissionFormSchema", () => {
         form({ start_date: "2026-12-02", end_date: "2026-12-01" }),
       ),
     ).toEqual(["details.end_date"]);
+  });
+});
+
+describe("describeLog", () => {
+  const log = (over: object) =>
+    describeLog({
+      id: "1",
+      action_type: "CVP_TASK_MANAGE",
+      entity_name: "campus_cvp_task",
+      entity_id: "t",
+      old_data: null,
+      new_data: null,
+      remarks: null,
+      actor: null,
+      created_at: "2026-12-31T06:00:58Z",
+      ...over,
+    });
+
+  it("names a created and a deleted task instead of listing fields", () => {
+    expect(
+      log({
+        new_data: { title: "Trees", status: "DRAFT" },
+        remarks: "created",
+      }),
+    ).toEqual(["Created: Trees"]);
+    expect(
+      log({
+        old_data: { deleted_at: null },
+        new_data: { deleted_at: "2026-12-31" },
+        remarks: "deleted",
+      }),
+    ).toEqual(["Deleted"]);
+  });
+
+  it("shows each changed field, with readable statuses", () => {
+    expect(
+      log({
+        old_data: { title: "A", status: "DRAFT" },
+        new_data: { title: "B", status: "ACTIVE" },
+        remarks: "updated",
+      }),
+    ).toEqual(["Title: A → B", "Status: Draft → Active"]);
+    expect(
+      log({
+        entity_name: "campus_submission",
+        old_data: { status: "APPROVED" },
+        new_data: { status: "REVOKED" },
+      }),
+    ).toEqual(["Status: Approved → Revoked"]);
   });
 });

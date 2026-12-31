@@ -1,4 +1,9 @@
-import type { SubmissionListParams } from "../api";
+import type {
+  CvpTaskListParams,
+  LogListParams,
+  ReviewListParams,
+  SubmissionListParams,
+} from "../api";
 
 export const campusScoreKeys = {
   all: ["campus-score"] as const,
@@ -19,4 +24,18 @@ export const campusScoreKeys = {
   linkableEvents: (search: string) =>
     [...campusScoreKeys.linkable(), "events", search] as const,
   openCvpTasks: () => [...campusScoreKeys.linkable(), "cvp-tasks"] as const,
+
+  // Reviewers
+  reviewList: (params: ReviewListParams) =>
+    [...campusScoreKeys.all, "review", "list", params] as const,
+  review: (id: string) =>
+    [...campusScoreKeys.all, "review", "detail", id] as const,
+  cvpTaskLists: () => [...campusScoreKeys.all, "cvp", "list"] as const,
+  cvpTaskList: (params: CvpTaskListParams) =>
+    [...campusScoreKeys.cvpTaskLists(), params] as const,
+  cvpTask: (id: string) =>
+    [...campusScoreKeys.all, "cvp", "detail", id] as const,
+  logs: () => [...campusScoreKeys.all, "logs"] as const,
+  logList: (params: LogListParams) =>
+    [...campusScoreKeys.logs(), params] as const,
 };

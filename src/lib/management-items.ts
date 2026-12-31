@@ -12,6 +12,7 @@ import {
   Bell,
   BookOpen,
   Building,
+  GraduationCap,
   Home,
   ListTodo,
   type LucideIcon,
@@ -87,6 +88,15 @@ export const MANAGEMENT_ITEMS: readonly ManagementItem[] = [
     color: "bg-chart-3/10 text-chart-3",
     // Company reaches this from its own sidebar entry; it has no hub access.
     roles: [ROLES.ADMIN],
+  },
+  {
+    icon: GraduationCap,
+    title: "Campus Score",
+    description:
+      "Review campus submissions, publish volunteer tasks, and see the activity log.",
+    path: "/dashboard/management/campus-score",
+    color: "bg-chart-2/10 text-chart-2",
+    roles: ADMIN_ROLES,
   },
   {
     icon: Building,

@@ -7,8 +7,13 @@
  */
 
 export {
+  CvpTaskDetailView,
+  CvpTasksView,
   EditSubmissionView,
+  LogsView,
   NewSubmissionView,
+  ReviewDetailView,
+  ReviewListView,
   SubmissionDetailView,
   SubmissionsView,
 } from "./components";

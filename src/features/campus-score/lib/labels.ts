@@ -1,6 +1,8 @@
 import type { BadgeProps } from "@/components/ui/badge";
 import type {
   CvpTaskStatus,
+  LOG_ACTIONS,
+  LOG_ENTITIES,
   SubmissionFormValues,
   SubmissionStatus,
   SubmissionType,
@@ -152,3 +154,15 @@ export function fieldLabel(path: string): string {
   const key = path.replace(/^details\./, "").split(".")[0];
   return FIELD_LABELS[key as keyof typeof FIELD_LABELS] ?? key;
 }
+
+export const LOG_ACTION_LABELS: Record<(typeof LOG_ACTIONS)[number], string> = {
+  CAMPUS_SUB_SUBMIT: "Submitted",
+  CAMPUS_SUB_REVIEW: "Reviewed",
+  CAMPUS_POINTS_REVERSE: "Points taken back",
+  CVP_TASK_MANAGE: "Volunteer task changed",
+};
+export const LOG_ENTITY_LABELS: Record<(typeof LOG_ENTITIES)[number], string> =
+  {
+    campus_submission: "Submission",
+    campus_cvp_task: "Volunteer task",
+  };

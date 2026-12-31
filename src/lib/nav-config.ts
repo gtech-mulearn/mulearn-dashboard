@@ -197,6 +197,7 @@ const GROUP_ROW_ORDER: Partial<Record<NavGroupId, readonly string[]>> = {
     "interest-groups-manage",
     "ig-tasks",
     "cluster-task-verification",
+    "campus-score-review",
   ],
 };
 
@@ -585,6 +586,20 @@ export const NAV_ITEMS: readonly NavItem[] = [
     roles: [ROLES.IG_CLUSTER_LEAD],
     dynamicCheck: (userRoles) =>
       hasIgClusterLeadRole(userRoles) && !userRoles.includes(ROLES.ADMIN),
+  },
+  {
+    // For the Campus Activation Team, who don't have the Management hub.
+    // Admins reach the same page through their hub tile.
+    id: "campus-score-review",
+    title: "Campus Score Review",
+    href: "/dashboard/management/campus-score",
+    icon: Trophy,
+    section: "management",
+    group: "platform",
+    roles: [ROLES.CAMPUS_ACTIVATION_TEAM],
+    dynamicCheck: (userRoles) =>
+      userRoles.includes(ROLES.CAMPUS_ACTIVATION_TEAM) &&
+      !userRoles.includes(ROLES.ADMIN),
   },
 
   {

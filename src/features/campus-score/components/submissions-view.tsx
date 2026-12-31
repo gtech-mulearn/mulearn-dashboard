@@ -6,7 +6,7 @@ import { useCallback, useState } from "react";
 import Pagination from "@/components/dashboard/table/pagination";
 import { SearchBar } from "@/components/dashboard/table/SearchBar";
 import { nextSortState } from "@/components/dashboard/table/sort-cycle";
-import Table from "@/components/dashboard/table/Table";
+import Table, { type Data } from "@/components/dashboard/table/Table";
 import THead from "@/components/dashboard/table/Thead";
 import { Button } from "@/components/ui/button";
 import { PageHeader } from "@/components/ui/page-header";
@@ -32,12 +32,13 @@ const COLUMNS = [
     column: "title",
     Label: "Title",
     isSortable: false,
-    wrap: (title: string, id: string) => (
+    // The raw title: Table turns text like "Tree planting 5" into a date.
+    wrap: (_: string, id: string, row: Data) => (
       <Link
         href={`${LEAD_BASE}/${id}`}
         className="font-medium text-foreground hover:underline"
       >
-        {title}
+        {row.title}
       </Link>
     ),
   },

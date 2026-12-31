@@ -84,7 +84,7 @@ function refreshLists(queryClient: QueryClient) {
 }
 
 /** Toast the reason; a 409 also means what is on screen is out of date. */
-function useSubmissionError(fallback: string) {
+export function useMutationError(fallback: string) {
   const queryClient = useQueryClient();
   return (error: unknown) => {
     toast.error(getApiResponseError(error, { fallback }));
@@ -103,7 +103,7 @@ export function useCreateSubmission() {
       refreshLists(queryClient);
       toast.success("Draft saved");
     },
-    onError: useSubmissionError("Failed to save the draft"),
+    onError: useMutationError("Failed to save the draft"),
   });
 }
 
@@ -118,7 +118,7 @@ export function useUpdateSubmission(id: string) {
       refreshLists(queryClient);
       if (!vars.silent) toast.success("Changes saved");
     },
-    onError: useSubmissionError("Failed to save your changes"),
+    onError: useMutationError("Failed to save your changes"),
   });
 }
 
@@ -131,7 +131,7 @@ export function useDeleteSubmission() {
       refreshLists(queryClient);
       toast.success("Draft deleted");
     },
-    onError: useSubmissionError("Failed to delete the draft"),
+    onError: useMutationError("Failed to delete the draft"),
   });
 }
 
@@ -143,6 +143,6 @@ export function useSubmitSubmission(id: string) {
       queryClient.invalidateQueries({ queryKey: campusScoreKeys.all });
       toast.success("Sent for review");
     },
-    onError: useSubmissionError("Failed to submit"),
+    onError: useMutationError("Failed to submit"),
   });
 }

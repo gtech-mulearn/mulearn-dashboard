@@ -83,6 +83,14 @@ describe("management workspaces per role", () => {
     expect(shouldExpandAll(groups)).toBe(false);
   });
 
+  it("Campus Activation Team: the Campus Score review row, hidden for Admins", () => {
+    const groups = groupsFor([ROLES.CAMPUS_ACTIVATION_TEAM]);
+    expect(ids(groups, "platform")).toContain("campus-score-review");
+    expect(
+      ids(groupsFor([ROLES.ADMIN, ROLES.CAMPUS_ACTIVATION_TEAM]), "platform"),
+    ).not.toContain("campus-score-review");
+  });
+
   it("Zonal Campus Lead: Zonal dashboard, twitches and events", () => {
     const groups = groupsFor([ROLES.ZONAL_CAMPUS_LEAD]);
     expect(ids(groups, "platform")).toEqual(
