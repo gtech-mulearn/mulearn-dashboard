@@ -25,6 +25,7 @@ import type {
 } from "../schemas";
 import {
   MultiSelectField,
+  PastDatesFields,
   RecordField,
   SelectField,
   TextField,
@@ -156,8 +157,7 @@ export function LcFields({ linked }: LinkedProps) {
         options={igs}
         placeholder="Search interest groups"
       />
-      <TextField name="details.start_date" type="date" />
-      <TextField name="details.end_date" type="date" />
+      <PastDatesFields />
       <SelectField name="details.mode" options={MODES} />
       <TextField name="details.participant_count" type="number" />
       <MultiSelectField
@@ -176,12 +176,7 @@ export function MumentFields() {
     <>
       <TextField name="details.theme" />
       <TextField name="details.project_count" type="number" />
-      <TextField name="details.start_date" type="date" />
-      <TextField
-        name="details.end_date"
-        type="date"
-        description="At least 30 days after the start."
-      />
+      <PastDatesFields endHint="At least 30 days after the start." />
       <MultiSelectField
         name="details.ig_ids"
         options={igs}

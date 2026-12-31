@@ -37,6 +37,7 @@ import {
   type CvpTaskFormValues,
   type CvpTaskStatus,
 } from "../schemas";
+import { DatePicker } from "./date-picker";
 
 /** Statuses the API accepts from each one: a task never goes back to draft. */
 const NEXT: Record<CvpTaskStatus, CvpTaskStatus[]> = {
@@ -54,8 +55,8 @@ const FIELDS = [
     wide: true,
     rows: 3,
   },
-  { name: "start_date", label: "Start date", type: "date" },
-  { name: "end_date", label: "End date", type: "date" },
+  { name: "start_date", label: "Start date", isDate: true },
+  { name: "end_date", label: "End date", isDate: true },
 ] as const;
 
 interface CvpTaskDialogProps {
@@ -78,6 +79,8 @@ export function CvpTaskDialog({ task, onClose }: CvpTaskDialogProps) {
       status: task?.status ?? "DRAFT",
     },
   });
+
+  const startDate = form.watch("start_date");
 
   const onSubmit = form.handleSubmit((values) =>
     save.mutate(values, {
@@ -120,11 +123,15 @@ export function CvpTaskDialog({ task, onClose }: CvpTaskDialogProps) {
                     <FormControl>
                       {"rows" in f ? (
                         <Textarea rows={f.rows} {...field} />
-                      ) : (
-                        <Input
-                          type={"type" in f ? f.type : "text"}
-                          {...field}
+                      ) : "isDate" in f ? (
+                        <DatePicker
+                          label={f.label}
+                          value={field.value}
+                          onChange={field.onChange}
+                          min={f.name === "end_date" ? startDate : undefined}
                         />
+                      ) : (
+                        <Input {...field} />
                       )}
                     </FormControl>
                     <FormMessage />

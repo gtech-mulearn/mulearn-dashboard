@@ -292,7 +292,21 @@ describe("Reviewer", () => {
     ).toBeTruthy();
     expect(screen.queryByRole("button", { name: "Delete" })).toBeNull();
     fireEvent.click(screen.getByRole("button", { name: "Edit" }));
-    expect(field("Start date").value).toBe("2026-12-26");
+    // The calendar shows the API's day and sends back the day picked.
+    fireEvent.click(
+      screen.getByRole("button", { name: "Start date: 26 Dec 2026" }),
+    );
+    fireEvent.click(
+      await screen.findByRole("button", { name: /December 28th/ }),
+    );
+    fireEvent.click(screen.getByRole("button", { name: "OK" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Save" }));
+    await waitFor(() =>
+      expect(sent("PATCH", "/cvp/tasks/t1/")?.body).toMatchObject({
+        start_date: "2026-12-28",
+        end_date: "2027-01-20",
+      }),
+    );
   });
 
   it("explains each log row", async () => {

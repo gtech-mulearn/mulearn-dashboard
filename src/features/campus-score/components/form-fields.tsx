@@ -1,5 +1,6 @@
 "use client";
 
+import { format } from "date-fns";
 import type { FieldPath } from "react-hook-form";
 import { useFormContext } from "react-hook-form";
 import { Combobox } from "@/components/ui/combobox";
@@ -24,6 +25,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { useInterestGroupsList } from "@/features/interest-groups";
 import { fieldLabel, type Option } from "../lib/labels";
 import type { SubmissionFormValues } from "../schemas";
+import { DatePicker } from "./date-picker";
 
 type Path = FieldPath<SubmissionFormValues>;
 
@@ -41,7 +43,7 @@ export function TextField({
   rows,
   placeholder,
 }: FieldProps & {
-  type?: "text" | "date" | "number" | "url";
+  type?: "text" | "number" | "url";
   /** Renders a textarea with this many rows. */
   rows?: number;
   placeholder?: string;
@@ -74,6 +76,39 @@ export function TextField({
       }}
     />
   );
+}
+
+/** Start and end of work that is already done, so neither can be in the future. */
+export function PastDatesFields({ endHint }: { endHint?: string }) {
+  const { control, watch } = useFormContext<SubmissionFormValues>();
+  const start = watch("details.start_date");
+  const today = format(new Date(), "yyyy-MM-dd");
+  return (["details.start_date", "details.end_date"] as const).map((name) => {
+    const isEnd = name === "details.end_date";
+    return (
+      <FormField
+        key={name}
+        control={control}
+        name={name}
+        render={({ field }) => (
+          <FormItem>
+            <FormLabel>{fieldLabel(name)}</FormLabel>
+            <FormControl>
+              <DatePicker
+                label={fieldLabel(name)}
+                value={field.value}
+                onChange={field.onChange}
+                min={isEnd ? start : undefined}
+                max={today}
+              />
+            </FormControl>
+            {isEnd && endHint && <FormDescription>{endHint}</FormDescription>}
+            <FormMessage />
+          </FormItem>
+        )}
+      />
+    );
+  });
 }
 
 export function SelectField({

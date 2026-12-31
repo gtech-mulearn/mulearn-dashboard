@@ -1,6 +1,6 @@
 "use client";
 
-import { Input } from "@/components/ui/input";
+import { DatePicker } from "./date-picker";
 
 interface DateRangeProps {
   from: string;
@@ -11,23 +11,22 @@ interface DateRangeProps {
 
 export function DateRange({ from, to, onFrom, onTo }: DateRangeProps) {
   return (
-    <div className="flex items-center gap-2">
-      <Input
-        type="date"
-        className="w-40"
-        aria-label="From date"
+    <div className="flex flex-col gap-3 sm:flex-row">
+      <DatePicker
+        label="From date"
+        placeholder="From date"
+        className="sm:w-52"
         value={from}
-        max={to || undefined}
-        onChange={(e) => onFrom(e.target.value)}
+        max={to}
+        onChange={onFrom}
       />
-      <span className="text-sm text-muted-foreground">to</span>
-      <Input
-        type="date"
-        className="w-40"
-        aria-label="To date"
+      <DatePicker
+        label="To date"
+        placeholder="To date"
+        className="sm:w-52"
         value={to}
-        min={from || undefined}
-        onChange={(e) => onTo(e.target.value)}
+        min={from}
+        onChange={onTo}
       />
     </div>
   );
