@@ -721,6 +721,50 @@ export const endpoints = {
   },
 
   // ============================================
+  // Campus Score Endpoints
+  // ============================================
+  campusScore: {
+    /** GET - Own campus submissions (paginated) | POST - Create a draft (Campus Lead) */
+    submissions: "/api/v1/dashboard/campus/campus-score/submissions/",
+    /** GET/PATCH/DELETE - One submission (Campus Lead) */
+    submission: (id: string) =>
+      `/api/v1/dashboard/campus/campus-score/submissions/${encodeURIComponent(id)}/`,
+    /** POST - Submit or resubmit for review (Campus Lead) */
+    submit: (id: string) =>
+      `/api/v1/dashboard/campus/campus-score/submissions/${encodeURIComponent(id)}/submit/`,
+    /** GET - Status history (Campus Lead, CAT, Admin) */
+    timeline: (id: string) =>
+      `/api/v1/dashboard/campus/campus-score/submissions/${encodeURIComponent(id)}/timeline/`,
+    /** GET - Find people to add (query: q, campus_only) */
+    memberSearch: "/api/v1/dashboard/campus/campus-score/members/search/",
+    /** GET - Meetings an LC session can be linked to */
+    linkableMeetings:
+      "/api/v1/dashboard/campus/campus-score/linkable/circle-meetings/",
+    /** GET - Events a workshop can be linked to */
+    linkableEvents: "/api/v1/dashboard/campus/campus-score/linkable/events/",
+    /** GET - CVP tasks the campus can still do (not paginated) */
+    openCvpTasks: "/api/v1/dashboard/campus/campus-score/cvp/open-tasks/",
+    /** GET - Review queue (CAT, Admin) */
+    reviewList: "/api/v1/dashboard/campus/campus-score/review/",
+    /** GET - Review detail (CAT, Admin) */
+    review: (id: string) =>
+      `/api/v1/dashboard/campus/campus-score/review/${encodeURIComponent(id)}/`,
+    /** POST - Review decision (CAT, Admin; revoke is Admin only) */
+    reviewAction: (
+      id: string,
+      action: "approve" | "request-changes" | "reject" | "revoke",
+    ) =>
+      `/api/v1/dashboard/campus/campus-score/review/${encodeURIComponent(id)}/${action}/`,
+    /** GET - CVP tasks | POST - Create one (CAT, Admin) */
+    cvpTasks: "/api/v1/dashboard/campus/campus-score/cvp/tasks/",
+    /** GET/PATCH/DELETE - One CVP task (CAT, Admin) */
+    cvpTask: (id: string) =>
+      `/api/v1/dashboard/campus/campus-score/cvp/tasks/${encodeURIComponent(id)}/`,
+    /** GET - Activity log (Admin) */
+    logs: "/api/v1/dashboard/campus/campus-score/logs/",
+  },
+
+  // ============================================
   // Leaderboard Endpoints
   // ============================================
   leaderboard: {
@@ -732,6 +776,8 @@ export const endpoints = {
     college: "/api/v1/leaderboard/college/",
     /** GET - Monthly college leaderboard */
     collegeMonthly: "/api/v1/leaderboard/college-monthly/",
+    /** GET - Campus Score leaderboard (public; query: year, month) */
+    campusScore: "/api/v1/leaderboard/campus-score/",
   },
 
   // ============================================

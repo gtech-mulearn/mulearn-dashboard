@@ -204,6 +204,15 @@ export const CAMPUS_MANAGEMENT_ROLES = [
   ROLES.ENABLER,
 ] as const;
 
+/** Only the Campus Lead submits work for the Campus Score. */
+export const CAMPUS_SCORE_LEAD_ROLES = [ROLES.CAMPUS_LEAD] as const;
+
+/** Campus Score reviewers. Revoking and the activity log stay Admin only. */
+export const CAMPUS_SCORE_REVIEW_ROLES = [
+  ROLES.ADMIN,
+  ROLES.CAMPUS_ACTIVATION_TEAM,
+] as const;
+
 /** Roles that can view zonal dashboards */
 export const ZONAL_ROLES = [ROLES.ADMIN, ROLES.ZONAL_CAMPUS_LEAD] as const;
 
