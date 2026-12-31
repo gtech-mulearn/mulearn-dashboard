@@ -55,6 +55,7 @@ import {
   ADMIN_ROLES,
   ASSOCIATE_MANAGEMENT_ROLES,
   CAMPUS_MANAGEMENT_ROLES,
+  CAMPUS_SCORE_LEAD_ROLES,
   DISTRICT_ROLES,
   hasIgClusterLeadRole,
   hasIgLeadRole,
@@ -516,6 +517,15 @@ export const NAV_ITEMS: readonly NavItem[] = [
     section: "management",
     group: "regions",
     roles: CAMPUS_MANAGEMENT_ROLES,
+  },
+  {
+    id: "campus-score",
+    title: "Campus Score",
+    href: "/dashboard/campus/score",
+    icon: Trophy,
+    section: "management",
+    group: "regions",
+    roles: CAMPUS_SCORE_LEAD_ROLES,
   },
   {
     id: "zonal",

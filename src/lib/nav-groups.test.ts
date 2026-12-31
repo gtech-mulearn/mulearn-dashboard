@@ -79,7 +79,7 @@ describe("management workspaces per role", () => {
     expect(ids(groups, "platform")).toEqual(
       ["collaboration-invites", "manage-events"].sort(),
     );
-    expect(ids(groups, "regions")).toEqual(["campus-manage"]);
+    expect(ids(groups, "regions")).toEqual(["campus-manage", "campus-score"]);
     expect(shouldExpandAll(groups)).toBe(false);
   });
 

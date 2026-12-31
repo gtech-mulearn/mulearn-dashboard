@@ -32,6 +32,10 @@ interface ComboboxProps {
   onSearchChange?: (search: string) => void;
   selectedLabel?: string;
   loading?: boolean;
+  /** Set by FormControl, so the field's label and error reach the input. */
+  id?: string;
+  "aria-describedby"?: string;
+  "aria-invalid"?: boolean;
 }
 
 export function Combobox({
@@ -48,6 +52,9 @@ export function Combobox({
   onSearchChange,
   selectedLabel,
   loading = false,
+  id,
+  "aria-describedby": ariaDescribedBy,
+  "aria-invalid": ariaInvalid,
 }: ComboboxProps) {
   const [open, setOpen] = React.useState(false);
   const [search, setSearch] = React.useState("");
@@ -110,6 +117,9 @@ export function Combobox({
     <div ref={containerRef} className="relative w-full">
       <div className="relative">
         <Input
+          id={id}
+          aria-describedby={ariaDescribedBy}
+          aria-invalid={ariaInvalid}
           type="text"
           placeholder={placeholder}
           value={displayValue}

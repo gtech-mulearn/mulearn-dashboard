@@ -13,6 +13,8 @@
 import { apiClient } from "@/api/client";
 import { endpoints } from "@/api/endpoints";
 import {
+  type CampusScoreEntry,
+  CampusScorePageResponseSchema,
   type CollegeLeaderboardEntry,
   CollegeLeaderboardPageResponseSchema,
   CollegeLeaderboardResponseSchema,
@@ -103,5 +105,23 @@ export async function fetchCampusLeaderboard(
     endpoint,
     CollegeLeaderboardResponseSchema,
   );
+  return response.response;
+}
+
+export interface CampusScorePeriod {
+  /** Leave both out for the all-time board. */
+  year?: number;
+  /** 1 to 12; needs `year`. */
+  month?: number;
+}
+
+/** Campus Score board: student karma plus approved campus work. */
+export async function fetchCampusScorePage(
+  params: LeaderboardPageParams & CampusScorePeriod,
+): Promise<LeaderboardPage<CampusScoreEntry>> {
+  let url = pagedUrl(endpoints.leaderboard.campusScore, params);
+  if (params.year) url += `&year=${params.year}`;
+  if (params.year && params.month) url += `&month=${params.month}`;
+  const response = await apiClient.get(url, CampusScorePageResponseSchema);
   return response.response;
 }

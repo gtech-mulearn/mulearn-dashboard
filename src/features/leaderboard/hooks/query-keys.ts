@@ -11,10 +11,21 @@ export interface LeaderboardKeyParams {
   perPage: number;
 }
 
+export interface CampusScoreKeyParams {
+  search: string;
+  pageIndex: number;
+  perPage: number;
+  year?: number;
+  month?: number;
+}
+
 export const leaderboardKeys = {
   all: ["leaderboard"] as const,
   students: (params: LeaderboardKeyParams) =>
     [...leaderboardKeys.all, "students", params] as const,
   college: (params: LeaderboardKeyParams) =>
     [...leaderboardKeys.all, "college", params] as const,
+  campusScores: () => [...leaderboardKeys.all, "campus-score"] as const,
+  campusScore: (params: CampusScoreKeyParams) =>
+    [...leaderboardKeys.campusScores(), params] as const,
 };
