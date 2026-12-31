@@ -19,6 +19,7 @@ interface MultiSelectProps {
   disabled?: boolean;
   className?: string;
   dropUp?: boolean;
+  "aria-label"?: string;
 }
 
 export function MultiSelect({
@@ -29,6 +30,7 @@ export function MultiSelect({
   disabled = false,
   className,
   dropUp = false,
+  "aria-label": ariaLabel,
 }: MultiSelectProps) {
   const [open, setOpen] = React.useState(false);
   const [search, setSearch] = React.useState("");
@@ -73,6 +75,7 @@ export function MultiSelect({
     <div ref={containerRef} className={cn("relative w-full", className)}>
       <div
         role="combobox"
+        aria-label={ariaLabel}
         aria-expanded={open}
         tabIndex={disabled ? -1 : 0}
         onClick={() => {

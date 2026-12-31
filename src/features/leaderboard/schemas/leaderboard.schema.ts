@@ -80,6 +80,27 @@ export const CollegeLeaderboardPageResponseSchema = ApiResponseSchema(
   pagedSchema(CollegeLeaderboardEntrySchema),
 );
 
+export const CampusScoreEntrySchema = z.object({
+  rank: z.number(),
+  id: z.string(),
+  code: z.string().nullable(),
+  title: z.string(),
+  student_karma: z.number(),
+  karma_score: z.number(),
+  lc_count: z.number(),
+  mument_count: z.number(),
+  ip_count: z.number(),
+  cvp_count: z.number(),
+  campus_points: z.number(),
+  total_score: z.number(),
+});
+
+export const CampusScorePageResponseSchema = ApiResponseSchema(
+  pagedSchema(CampusScoreEntrySchema),
+);
+
+export type CampusScoreEntry = z.infer<typeof CampusScoreEntrySchema>;
+
 export type LeaderboardPagination = z.infer<typeof LeaderboardPaginationSchema>;
 export type LeaderboardPage<T> = {
   data: T[];

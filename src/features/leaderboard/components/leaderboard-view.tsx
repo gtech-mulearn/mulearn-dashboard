@@ -7,13 +7,13 @@ import { SearchBar } from "@/components/dashboard/table/SearchBar";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Skeleton } from "@/components/ui/skeleton";
 import { LEADERBOARD_PER_PAGE, useLeaderboard } from "../hooks/use-leaderboard";
-import type { Category, TimeFrame } from "../types";
+import type { KarmaCategory, TimeFrame } from "../types";
 import { LeaderboardCard } from "./leaderboard-card";
 import { LeaderboardControls } from "./leaderboard-controls";
 import { Podium } from "./podium";
 
 interface LeaderboardViewProps {
-  category: Category;
+  category: KarmaCategory;
   timeframe: TimeFrame;
 }
 

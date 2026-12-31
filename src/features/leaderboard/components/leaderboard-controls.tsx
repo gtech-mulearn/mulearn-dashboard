@@ -12,7 +12,8 @@ import {
 
 interface LeaderboardControlsProps {
   category: Category;
-  timeframe: TimeFrame;
+  /** Left out by boards that pick their period another way. */
+  timeframe?: TimeFrame;
 }
 
 export function LeaderboardControls({
@@ -53,12 +54,14 @@ export function LeaderboardControls({
             onChange={(val) => updateParam("category", val)}
           />
         </div>
-        <div data-tour-id="page:leaderboard:timeframe">
-          <TimeFrameToggle
-            selected={timeframe}
-            onChange={(val) => updateParam("timeframe", val)}
-          />
-        </div>
+        {timeframe && (
+          <div data-tour-id="page:leaderboard:timeframe">
+            <TimeFrameToggle
+              selected={timeframe}
+              onChange={(val) => updateParam("timeframe", val)}
+            />
+          </div>
+        )}
       </div>
     </div>
   );

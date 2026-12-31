@@ -26,7 +26,21 @@ interface CustomDateTimePickerProps {
   disabled?: boolean;
   hideTime?: boolean;
   minDate?: Date;
+  maxDate?: Date;
+  /** Shown while nothing is picked, instead of today's date. */
+  placeholder?: string;
+  /** Adds a Clear button, which calls `onChange("")`. */
+  clearable?: boolean;
+  /** Classes for the button that opens the picker. */
+  className?: string;
+  /** Set by FormControl, so the field's label and error reach the button. */
+  id?: string;
+  "aria-label"?: string;
+  "aria-describedby"?: string;
+  "aria-invalid"?: boolean;
 }
+
+const startOfDay = (d: Date) => new Date(new Date(d).setHours(0, 0, 0, 0));
 
 const HOURS = Array.from({ length: 24 }, (_, i) =>
   i.toString().padStart(2, "0"),
@@ -259,16 +273,22 @@ export function CustomDateTimePicker({
   disabled,
   hideTime = false,
   minDate,
+  maxDate,
+  placeholder,
+  clearable = false,
+  className,
+  ...triggerProps
 }: CustomDateTimePickerProps) {
   const [open, setOpen] = React.useState(false);
   const [internalDate, setInternalDate] = React.useState<Date | undefined>(
     value ? new Date(value) : undefined,
   );
 
+  // Also on close, so the button never shows a date that wasn't confirmed, and
+  // on a value set from outside (a prefill or a form reset).
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `open` is the trigger
   React.useEffect(() => {
-    if (open) {
-      setInternalDate(value ? new Date(value) : undefined);
-    }
+    setInternalDate(value ? new Date(value) : undefined);
   }, [open, value]);
 
   const date = internalDate;
@@ -315,9 +335,11 @@ export function CustomDateTimePicker({
         <Button
           variant={"outline"}
           disabled={disabled}
+          {...triggerProps}
           className={cn(
             "w-full justify-start text-left font-normal shadow-sm rounded-xl py-6",
             !date && "text-muted-foreground",
+            className,
           )}
         >
           <CalendarIcon className="mr-2 h-4 w-4 shrink-0" />
@@ -333,6 +355,8 @@ export function CustomDateTimePicker({
                 </>
               )}
             </div>
+          ) : placeholder ? (
+            <span className="truncate">{placeholder}</span>
           ) : (
             <div className="flex min-w-0 flex-1 items-center gap-2">
               <span className="truncate">{format(new Date(), "PPP")}</span>
@@ -349,7 +373,9 @@ export function CustomDateTimePicker({
         </Button>
       </DialogTrigger>
       <DialogContent className="w-auto max-w-max p-0 bg-background rounded-2xl shadow-xl overflow-hidden">
-        <DialogTitle className="sr-only">Select Date and Time</DialogTitle>
+        <DialogTitle className="sr-only">
+          {hideTime ? "Select Date" : "Select Date and Time"}
+        </DialogTitle>
         <div className="flex flex-col md:flex-row max-h-[85vh] overflow-y-auto overflow-x-hidden">
           <div
             className={cn(
@@ -360,13 +386,13 @@ export function CustomDateTimePicker({
             <Calendar
               mode="single"
               selected={date}
+              defaultMonth={date ?? maxDate ?? minDate}
               onSelect={handleDateSelect}
               showOutsideDays={false}
-              disabled={
-                minDate
-                  ? { before: new Date(new Date(minDate).setHours(0, 0, 0, 0)) }
-                  : undefined
-              }
+              disabled={[
+                ...(minDate ? [{ before: startOfDay(minDate) }] : []),
+                ...(maxDate ? [{ after: startOfDay(maxDate) }] : []),
+              ]}
               className="text-foreground"
               components={{
                 DayButton: (props: DayButtonProps) => (
@@ -416,10 +442,8 @@ export function CustomDateTimePicker({
               size="sm"
               className="mt-3 w-full"
               disabled={
-                minDate
-                  ? new Date(new Date().setHours(0, 0, 0, 0)) <
-                    new Date(new Date(minDate).setHours(0, 0, 0, 0))
-                  : false
+                (!!minDate && startOfDay(new Date()) < startOfDay(minDate)) ||
+                (!!maxDate && startOfDay(new Date()) > startOfDay(maxDate))
               }
               onClick={() => {
                 const now = new Date();
@@ -453,7 +477,19 @@ export function CustomDateTimePicker({
             </div>
           )}
         </div>
-        <div className="flex justify-end p-3 border-t border-border bg-muted/20">
+        <div className="flex justify-end gap-2 p-3 border-t border-border bg-muted/20">
+          {clearable && value && (
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => {
+                onChange("");
+                setOpen(false);
+              }}
+            >
+              Clear
+            </Button>
+          )}
           <Button type="button" onClick={handleOk}>
             OK
           </Button>

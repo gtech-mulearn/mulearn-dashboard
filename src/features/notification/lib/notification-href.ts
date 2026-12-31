@@ -85,6 +85,9 @@ function fromType({
   switch (entity_type) {
     case "learning_circle":
       return withId("/dashboard/learning-circle");
+    // Goes to the campus's current Lead after each review.
+    case "campus_submission":
+      return withId("/dashboard/campus/score");
     case "company_admin_link":
       return "/dashboard/company/admin";
     case "company":

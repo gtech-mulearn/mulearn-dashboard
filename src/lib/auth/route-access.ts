@@ -15,6 +15,8 @@
 
 import {
   ADMIN_ROLES,
+  CAMPUS_SCORE_LEAD_ROLES,
+  CAMPUS_SCORE_REVIEW_ROLES,
   CAMPUS_SETTINGS_ROLES,
   COMMUNITY_SETTINGS_HUB_ROLES,
   DISCORD_MODERATION_ROLES,
@@ -72,6 +74,10 @@ export const routeAccessMap: Record<string, RouteConfig> = {
     roles: [ROLES.CAMPUS_LEAD, ROLES.LEAD_ENABLER, ROLES.ENABLER],
   },
 
+  "/dashboard/campus/score": {
+    roles: CAMPUS_SCORE_LEAD_ROLES,
+  },
+
   // ── Zonal Dashboard ──────────────────────────────────────
   "/dashboard/zonal": {
     roles: ZONAL_ROLES,
@@ -105,6 +111,12 @@ export const routeAccessMap: Record<string, RouteConfig> = {
   // ── Management Routes ─────────────────────────────────────
   "/dashboard/management": {
     roles: MANAGEMENT_HUB_ROLES,
+  },
+  "/dashboard/management/campus-score": {
+    roles: CAMPUS_SCORE_REVIEW_ROLES,
+  },
+  "/dashboard/management/campus-score/logs": {
+    roles: ADMIN_ROLES,
   },
   "/dashboard/management/user-management": {
     roles: USER_MANAGEMENT_HUB_ROLES,

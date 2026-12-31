@@ -1,4 +1,5 @@
 export type {
+  CampusScoreEntry,
   CollegeLeaderboardEntry,
   CollegeLeaderboardResponse,
   LeaderboardPage,
@@ -8,6 +9,8 @@ export type {
 } from "./leaderboard.schema";
 export {
   ApiResponseSchema,
+  CampusScoreEntrySchema,
+  CampusScorePageResponseSchema,
   CollegeLeaderboardEntrySchema,
   CollegeLeaderboardPageResponseSchema,
   CollegeLeaderboardResponseSchema,

@@ -10,6 +10,7 @@ export { Achievements } from "./achievements";
 export { ActivityHeatmap } from "./activity-heatmap";
 export { Badges } from "./badges";
 export { BasicDetails } from "./basic-details";
+export { CollegeChangeWarning } from "./college-change-warning";
 export { EditInterestGroupsModal } from "./edit-interest-groups-modal";
 export { EditProfileModal } from "./edit-profile-modal";
 export { EligibleAchievementCard } from "./eligible-achievement-card";

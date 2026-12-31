@@ -2,6 +2,7 @@ export type {
   Category,
   CategorySelectorProps,
   GeneralToggleProps,
+  KarmaCategory,
   LeaderboardCardProps,
   LeaderboardData,
   LeaderboardEntry,

@@ -33,6 +33,8 @@ export interface SearchOptions {
   excludedMuids?: string[];
   endpoint?: string;
   queryParam?: "search" | "q";
+  /** Only for endpoints that support it: limit results to the caller's campus. */
+  campusOnly?: boolean;
 }
 
 export function useSearch(options: SearchOptions | string[] = EMPTY_EXCLUDED) {
@@ -47,6 +49,7 @@ export function useSearch(options: SearchOptions | string[] = EMPTY_EXCLUDED) {
     !Array.isArray(options) && options.queryParam
       ? options.queryParam
       : "search";
+  const campusOnly = !Array.isArray(options) && options.campusOnly === true;
 
   const [query, setQuery] = React.useState("");
   const [results, setResults] = React.useState<UserResult[]>([]);
@@ -61,7 +64,8 @@ export function useSearch(options: SearchOptions | string[] = EMPTY_EXCLUDED) {
   }, [serializedExcluded]);
 
   React.useEffect(() => {
-    if (!debouncedQuery.trim()) {
+    // The `q` endpoints answer a 1-character query with a 400.
+    if (debouncedQuery.trim().length < (queryParam === "q" ? 2 : 1)) {
       setResults((prev) => (prev.length === 0 ? prev : []));
       setIsLoading((prev) => (prev ? false : prev));
       return;
@@ -73,6 +77,8 @@ export function useSearch(options: SearchOptions | string[] = EMPTY_EXCLUDED) {
     const params = new URLSearchParams({
       [queryParam]: debouncedQuery.trim(),
     });
+
+    if (campusOnly) params.append("campus_only", "true");
 
     if (endpoint === endpoints.search.users) {
       params.append("perPage", "15");
@@ -103,7 +109,7 @@ export function useSearch(options: SearchOptions | string[] = EMPTY_EXCLUDED) {
     return () => {
       cancelled = true;
     };
-  }, [debouncedQuery, stableExcluded, endpoint, queryParam]);
+  }, [debouncedQuery, stableExcluded, endpoint, queryParam, campusOnly]);
 
   const handleSearch = React.useCallback((val: string) => {
     setQuery(val);
