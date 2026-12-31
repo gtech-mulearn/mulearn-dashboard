@@ -1,5 +1,7 @@
 export type TimeFrame = "monthly" | "overall";
-export type Category = "students" | "campus";
+/** The two karma boards share one view; Campus Score has its own. */
+export type KarmaCategory = "students" | "campus";
+export type Category = KarmaCategory | "campus-score";
 
 export interface LeaderboardEntry {
   id: string;
@@ -11,7 +13,7 @@ export interface LeaderboardEntry {
 }
 
 export type LeaderboardData = {
-  [key in Category]: LeaderboardEntry[];
+  [key in KarmaCategory]: LeaderboardEntry[];
 };
 
 export interface CategorySelectorProps {

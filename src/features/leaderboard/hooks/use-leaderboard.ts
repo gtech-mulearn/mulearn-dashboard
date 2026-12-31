@@ -18,7 +18,7 @@ import type {
   LeaderboardPagination,
   StudentLeaderboardEntry,
 } from "../schemas";
-import type { Category, LeaderboardEntry, TimeFrame } from "../types";
+import type { KarmaCategory, LeaderboardEntry, TimeFrame } from "../types";
 import { leaderboardKeys } from "./query-keys";
 
 export const LEADERBOARD_PER_PAGE = 20;
@@ -65,7 +65,7 @@ export interface LeaderboardResult {
 }
 
 export function useLeaderboard(
-  category: Category,
+  category: KarmaCategory,
   timeframe: TimeFrame,
   search: string,
   pageIndex: number,

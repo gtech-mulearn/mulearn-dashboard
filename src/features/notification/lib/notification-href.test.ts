@@ -140,6 +140,15 @@ describe("resolveNotificationHref", () => {
 });
 
 describe("resolveNotificationHref — action-specific targets", () => {
+  it("opens the reviewed campus submission", () => {
+    expect(
+      resolveNotificationHref(
+        item("CAMPUS_SUBMISSION_APPROVED", "campus_submission", "s1"),
+        O,
+      )?.href,
+    ).toBe("/dashboard/campus/score/s1");
+  });
+
   it("sends a rejected company to its registration form", () => {
     expect(
       resolveNotificationHref(item("COMPANY_REJECTED", "company", "co1"), O)

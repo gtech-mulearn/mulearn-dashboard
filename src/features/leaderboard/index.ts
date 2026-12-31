@@ -18,6 +18,7 @@ export {
 
 // Components
 export {
+  CampusScoreView,
   CategorySelector,
   LeaderboardCard,
   LeaderboardControls,
@@ -60,6 +61,7 @@ export type {
   Category,
   CategorySelectorProps,
   GeneralToggleProps,
+  KarmaCategory,
   LeaderboardCardProps,
   LeaderboardData,
   LeaderboardEntry,

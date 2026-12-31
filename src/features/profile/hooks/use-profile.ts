@@ -7,8 +7,9 @@
  * Profile data rarely changes, so we use a longer stale time.
  */
 
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
+import { authKeys } from "@/features/auth/hooks/query-keys";
 import { getApiResponseError } from "@/hooks/use-get-error";
 import { authStore } from "@/lib/auth";
 import {
@@ -235,6 +236,7 @@ export function useOrganizationData(districtId: string) {
 }
 
 export function useEditCollege(options: { suppressErrorToast?: boolean } = {}) {
+  const queryClient = useQueryClient();
   return useMutation({
     mutationFn: ({
       organization,
@@ -243,6 +245,9 @@ export function useEditCollege(options: { suppressErrorToast?: boolean } = {}) {
       organization: string;
       department: string;
     }) => editCollege(organization, department),
+    // A Campus Lead who moves college loses the role, so reload the roles.
+    onSuccess: () =>
+      queryClient.invalidateQueries({ queryKey: authKeys.userInfo() }),
     onError: (error) => {
       if (!options.suppressErrorToast) {
         toast.error(

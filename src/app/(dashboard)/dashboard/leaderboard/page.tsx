@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import {
+  CampusScoreView,
   type Category,
   LeaderboardView,
   type TimeFrame,
@@ -14,7 +15,7 @@ interface LeaderboardPageProps {
   searchParams: Promise<{ [key: string]: string | string[] | undefined }>;
 }
 
-const validCategories: Category[] = ["students", "campus"];
+const validCategories: Category[] = ["students", "campus", "campus-score"];
 const validTimeframes: TimeFrame[] = ["monthly", "overall"];
 
 export default async function LeaderboardPage(props: LeaderboardPageProps) {
@@ -28,6 +29,8 @@ export default async function LeaderboardPage(props: LeaderboardPageProps) {
   )
     ? (searchParams.timeframe as TimeFrame)
     : "monthly";
+
+  if (category === "campus-score") return <CampusScoreView />;
 
   return (
     <LeaderboardView

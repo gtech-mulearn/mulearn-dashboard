@@ -1,4 +1,4 @@
-import { Building2, Users } from "lucide-react";
+import { Building2, Trophy, Users } from "lucide-react";
 import type { ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import {
@@ -20,6 +20,11 @@ const categories: { value: Category; label: string; icon: ReactNode }[] = [
     value: "campus",
     label: "Campus",
     icon: <Building2 className="w-4 h-4" />,
+  },
+  {
+    value: "campus-score",
+    label: "Campus Score",
+    icon: <Trophy className="w-4 h-4" />,
   },
 ];
 
